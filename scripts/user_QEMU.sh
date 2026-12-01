@@ -38,7 +38,7 @@ VM_NAME="DylanOS_user"
 VM_USERNAME="dylanos_user"
 VM_FULLNAME="DylanOS_user"
 VM_HOSTNAME="dylanos-user"
-VM_PASSWORD="${DYLANOS_VM_PASSWORD:-dylanos}"
+VM_PASSWORD="${DYLANOS_VM_PASSWORD:-DylanOS26}"
 VM_LANGUAGE="es_419"
 VM_KEYBOARD="Español (Latinoamérica)"
 
@@ -98,7 +98,7 @@ Opciones:
       --dry-run        Muestra el plan y el comando de QEMU sin ejecutar nada.
   -h, --help           Muestra esta ayuda y termina.
 
-Contraseña de la cuenta: variable DYLANOS_VM_PASSWORD (por defecto «dylanos»).
+Contraseña de la cuenta: variable DYLANOS_VM_PASSWORD (por defecto «DylanOS26»).
 
 EOF
     exit 0
@@ -537,7 +537,7 @@ boot_vm() {
     else
         echo "[+] Iniciando DylanOS instalado desde el disco persistente..."
         echo "    Usuario: $VM_USERNAME ($VM_FULLNAME)"
-        echo "    Contraseña: la definida en DYLANOS_VM_PASSWORD (por defecto «dylanos»)"
+        echo "    Contraseña: la definida en DYLANOS_VM_PASSWORD (por defecto «DylanOS26»)"
     fi
     echo "    Disco: $VM_DISK"
     echo "    CPU: $VM_CORES núcleos · RAM: $VM_RAM_MB MB"

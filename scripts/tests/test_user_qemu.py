@@ -43,6 +43,7 @@ class UserQemuContractTest(unittest.TestCase):
     def test_cuenta_y_foto(self):
         self.assertIn('VM_USERNAME="dylanos_user"', self.source)
         self.assertIn('VM_FULLNAME="DylanOS_user"', self.source)
+        self.assertIn('DYLANOS_VM_PASSWORD:-DylanOS26', self.source)
         self.assertIn('AVATAR="$ROOT/branding/logo.png"', self.source)
         self.assertIn('"$home/.face"', self.source)
         # Publicada para el login (corre como sddm y no puede leer /home):

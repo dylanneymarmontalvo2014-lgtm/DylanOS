@@ -47,7 +47,7 @@ bash scripts/user_QEMU.sh --install-only  # solo instala en el disco, sin arranc
   de perfil `branding/logo.png` en `~/.face` (también en la pantalla de acceso). El
   acceso «Instalar DylanOS» que el escritorio live deja en el skel no se conserva en
   el sistema instalado.
-- Contraseña: variable `DYLANOS_VM_PASSWORD` (por defecto `dylanos`).
+- Contraseña: variable `DYLANOS_VM_PASSWORD` (por defecto `DylanOS26`).
 - Registro de la instalación: `work/qemu/dylanos-user-install.log`.
 
 ## Instalación desde el instalador propio
