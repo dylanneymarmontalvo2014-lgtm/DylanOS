@@ -99,12 +99,13 @@ if (dentro) {
     var extra = String(dentro.readConfig("extraItems") || "").split(",").filter(function (item) {
         return item.length > 0 && arriba.indexOf(item) < 0;
     });
-    if (extra.length > 0) {
-        dentro.writeConfig("extraItems", extra.join(","));
-    }
     // Lo demás también va escondido: en el dock solo se ve la flecha y los
     // íconos de las apps que usan la bandeja (Steam, Discord…).
     dentro.writeConfig("hiddenItems", arriba.concat(extra).join(","));
+    // extraItems va al último: la bandeja ya cargó su configuración al
+    // crearse y solo la vuelve a leer (con hiddenItems) cuando cambia esta
+    // lista. Al revés, en el primer inicio se colaban el brillo y el teclado.
+    dentro.writeConfig("extraItems", extra.join(","));
 }
 
 // Escritorio: fondo DylanOS (claro u oscuro según el esquema) y el widget
