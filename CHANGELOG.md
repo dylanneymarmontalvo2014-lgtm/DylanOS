@@ -1,3 +1,4 @@
+- Escritorio: diseño **Órbita** en Crimson. La barra de menú de arriba se cambia por islas sueltas: botón redondo del menú, isla negra con la hora y la música (`com.dylanos.isla`) y una píldora a la derecha con Spotlight, red, volumen, batería y el Centro de Control (son solo tres islas porque Plasma le resta al escritorio 64 px por cada una). La bandeja pasa al final del dock y el escritorio estrena el reloj en anillo carmesí con burbujas de CPU, memoria y disco (`com.dylanos.orbita`). Los paneles son píldoras (`scripts/gen-panel-background.py`) y Crimson Glass conserva su transparencia.
 - Store/Explorer: preservar la caché AppStream tras limpiar listas APT e instalar el módulo QML QtQuick.Shapes requerido por el Explorer.
 - Build: mover el lock compartido fuera de work y recuperar la escritura en el directorio antes de elevar privilegios.
 - Build: restaurar permisos ejecutables de los puntos de entrada de preparación, QA y detección del host.

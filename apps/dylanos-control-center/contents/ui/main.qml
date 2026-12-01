@@ -35,20 +35,8 @@ PlasmoidItem {
         Layout.minimumWidth: 38
         Layout.minimumHeight: 26
 
-        // Separadores verticales discretos a los lados como en el preview
-        Rectangle {
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            width: 1; height: 16
-            color: Qt.rgba(1, 1, 1, 0.18)
-        }
-        Rectangle {
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            width: 1; height: 16
-            color: Qt.rgba(1, 1, 1, 0.18)
-        }
-
+        // Va solo en su círculo de la barra superior (diseño Órbita), así que
+        // ya no lleva los separadores de la antigua barra de menú.
         Rectangle {
             id: avatarCircle
             width: 22; height: 22; radius: 11

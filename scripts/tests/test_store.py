@@ -134,8 +134,8 @@ class StoreStructureTest(unittest.TestCase):
         layout = (ROOT / "themes/lookandfeel/org.dylanos.crimson/contents/layouts/org.kde.plasma.desktop-layout.js").read_text(encoding="utf-8")
         self.assertIn('dock.addWidget("com.dylanos.dock")', layout)
         self.assertIn('dock.addWidget("org.kde.plasma.trash")', layout)
-        # la barra superior se oculta bajo ventanas a pantalla completa
-        self.assertIn('menuBar.hiding = "letwindowscover"', layout)
+        # las islas de arriba se esconden cuando una ventana las tapa
+        self.assertIn('panel.hiding = "dodgewindows"', layout)
 
     def test_grub_live_visible_installed_hidden(self):
         iso = (ROOT / "scripts/iso.sh").read_text(encoding="utf-8")

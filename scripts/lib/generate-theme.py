@@ -150,6 +150,21 @@ def glass_frame(prefix="", x=0, y=0, edge=18, size=60, opacity=0.72):
     return "".join(parts)
 
 
+def pill_panel(theme):
+    """Paneles en píldora del diseño Órbita (scripts/gen-panel-background.py).
+
+    Ese script es la única fuente del fondo de los paneles: aquí solo se
+    llama para que regenerar los temas no devuelva el marco cuadrado viejo.
+    """
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "gen_panel_background", ROOT / "scripts/gen-panel-background.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    write(f"{theme}/widgets/panel-background.svg", module.svg(0.96))
+    write(f"{theme}/translucent/widgets/panel-background.svg", module.svg(0.82))
+
+
 def plasma_glass():
     theme = "themes/plasma/DylanOS-Crimson-Glass"
     write(f"{theme}/metadata.json", json.dumps({
@@ -166,7 +181,8 @@ def plasma_glass():
           "X-Plasma-API=5.0\nX-Plasma-FallbackPackage=DylanOS-Crimson\n\n"
           "[ContrastEffect]\nenabled=true\ncontrast=0.16\nintensity=0.72\nsaturation=1.08\n\n"
           "[BlurBehindEffect]\nenabled=true\n")
-    for element, opacity in (("widgets/panel-background", 0.68), ("dialogs/background", 0.76)):
+    pill_panel(theme)
+    for element, opacity in (("dialogs/background", 0.76),):
         hints = ('<rect id="hint-stretch-borders" width="1" height="1" fill="none"/>'
                  '<rect id="hint-apply-color-scheme" width="1" height="1" fill="none"/>')
         write(f"{theme}/{element}.svg",
@@ -256,7 +272,8 @@ def main():
         colors(light)
     write("themes/plasma/DylanOS-Crimson/metadata.json", json.dumps({"KPlugin":{"Id":"DylanOS-Crimson", "Name":"DylanOS Crimson", "Version":"1.0.0", "License":"GPL-3.0-or-later", "Authors":[{"Name":"DylanOS"}]}}, indent=2))
     write("themes/plasma/DylanOS-Crimson/metadata.desktop", "[Desktop Entry]\nName=DylanOS Crimson\nX-KDE-PluginInfo-Name=DylanOS-Crimson\nX-KDE-PluginInfo-License=GPL-3.0-or-later\n\n[ContrastEffect]\nenabled=false\n\n[BlurBehindEffect]\nenabled=true\n")
-    for element in ("widgets/panel-background", "dialogs/background"):
+    pill_panel("themes/plasma/DylanOS-Crimson")
+    for element in ("dialogs/background",):
         write(f"themes/plasma/DylanOS-Crimson/{element}.svg", '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80">' + frame("#242429", edge=16, size=48) + '<rect id="hint-stretch-borders" width="1" height="1" fill="none"/><rect id="hint-apply-color-scheme" width="1" height="1" fill="none"/></svg>')
         write(f"themes/plasma/DylanOS-Crimson/translucent/{element}.svg", '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><g opacity="0.84">' + frame("#242429", edge=16, size=48) + '</g><rect id="hint-stretch-borders" width="1" height="1" fill="none"/><rect id="hint-apply-color-scheme" width="1" height="1" fill="none"/></svg>')
     aurorae()

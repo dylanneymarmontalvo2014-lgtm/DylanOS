@@ -253,6 +253,9 @@ def stage(destination, installer_dist=None, version=None):
         ("apps/com.dylanos.activeapp", "/usr/share/plasma/plasmoids/com.dylanos.activeapp"),
         ("apps/com.dylanos.dock", "/usr/share/plasma/plasmoids/com.dylanos.dock"),
         ("apps/com.dylanos.search", "/usr/share/plasma/plasmoids/com.dylanos.search"),
+        # Diseño Órbita: la isla negra de arriba y el reloj en anillo.
+        ("apps/com.dylanos.isla", "/usr/share/plasma/plasmoids/com.dylanos.isla"),
+        ("apps/com.dylanos.orbita", "/usr/share/plasma/plasmoids/com.dylanos.orbita"),
         ("apps/dylanos-control-center", "/usr/share/plasma/plasmoids/com.dylanos.controlcenter"),
         # DylanOS Widgets: los plasmoides del escritorio y su librería QML
         # compartida. El layout por defecto NO se crea aquí: depende de si la

@@ -264,8 +264,14 @@ class StagingTest(unittest.TestCase):
             self.assertNotIn("com.dylanos.dashboard", shell_layout)
             self.assertIn("com.dylanos.controlcenter", shell_layout)
             self.assertIn("org.kde.plasma.trash", shell_layout)
-            self.assertIn('"ddd dd \'de\' MMM"', shell_layout)
-            self.assertIn("use24hFormat\", 1", shell_layout)
+            # Diseño Órbita: la hora va en la isla del centro y el reloj en
+            # anillo, a la derecha del escritorio.
+            self.assertIn("com.dylanos.isla", shell_layout)
+            self.assertIn("com.dylanos.orbita", shell_layout)
+            for applet in ("com.dylanos.isla", "com.dylanos.orbita"):
+                staged = root / "usr/share/plasma/plasmoids" / applet
+                self.assertTrue((staged / "metadata.json").is_file(), applet)
+                self.assertTrue((staged / "contents/ui/main.qml").is_file(), applet)
             # SDDM replica el dashboard de referencia con identidad local real.
             sddm_main = (root / "usr/share/sddm/themes/DylanOS-Crimson/Main.qml").read_text()
             self.assertIn("sddm.login(", sddm_main)
