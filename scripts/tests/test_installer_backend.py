@@ -521,6 +521,26 @@ class IoTHardwareAccessTest(unittest.TestCase):
         self.assertNotIn(",i2c,", group_cmd)
 
 
+class LiveInstallerShortcutTest(unittest.TestCase):
+    def test_live_installer_shortcut_removed_from_home_and_skel(self):
+        """El acceso «Instalar DylanOS» es del live: no debe quedar instalado."""
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder)
+            conservados = []
+            for base in (target / "home" / "tester", target / "etc/skel"):
+                for carpeta in ("Desktop", "Escritorio"):
+                    ruta = base / carpeta
+                    ruta.mkdir(parents=True)
+                    (ruta / "instalar-dylanos.desktop").write_text("[Desktop Entry]\n")
+                    (ruta / "otro-acceso.desktop").write_text("[Desktop Entry]\n")
+                    conservados.append(ruta / "otro-acceso.desktop")
+            server.remove_live_installer_shortcuts("tester", target)
+            self.assertEqual(list(target.rglob("instalar-dylanos.desktop")), [])
+            for ruta in conservados:
+                self.assertTrue(ruta.is_file(), ruta)
+
+
 class InstallRootCleanupTest(unittest.TestCase):
     def test_manual_install_root_is_cleared_without_following_symlinks(self):
         """Old files from a reused ext4 root must not survive squashfs extraction."""

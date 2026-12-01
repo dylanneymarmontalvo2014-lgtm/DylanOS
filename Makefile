@@ -24,7 +24,7 @@ ifeq ($(RESUME),1)
 BUILD_ARGS += --resume
 endif
 
-.PHONY: help installer check build iso test-iso iso-validated qemu-test
+.PHONY: help installer check build iso test-iso iso-validated qemu-test user-vm
 
 help:
 	@echo "DylanOS — tareas disponibles:"
@@ -37,6 +37,7 @@ help:
 	@echo "  make test-iso              Valida checksum y estructura de la ISO"
 	@echo "  make iso-validated         Build + ISO + validación, en secuencia"
 	@echo "  make qemu-test             Ejecuta la prueba de arranque en QEMU"
+	@echo "  make user-vm               VM persistente con usuario DylanOS_user (100 GB)"
 
 installer:
 	cd "$(ROOT)" && bash scripts/build-installer.sh
@@ -60,3 +61,6 @@ iso-validated:
 
 qemu-test:
 	cd "$(ROOT)" && bash scripts/test_QEMU.sh
+
+user-vm:
+	cd "$(ROOT)" && bash scripts/user_QEMU.sh

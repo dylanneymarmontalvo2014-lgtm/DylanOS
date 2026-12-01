@@ -983,8 +983,12 @@ def validate_partition_plan(disk, plan):
 
 
 def _device_suffix(disk):
-    """Sufijo de partición: NVMe/mmcblk/loop usan «p», el resto no."""
-    return "p" if re.search(r"(nvme\d+n\d+|mmcblk\d+|loop\d+)$", disk) else ""
+    """Sufijo de partición: NVMe/mmcblk/loop/NBD usan «p», el resto no.
+
+    NBD se usa para instalar sobre el disco de una VM desde el equipo anfitrión
+    (scripts/user_QEMU.sh): sus particiones son /dev/nbd0p1, /dev/nbd0p2…
+    """
+    return "p" if re.search(r"(nvme\d+n\d+|mmcblk\d+|loop\d+|nbd\d+)$", disk) else ""
 
 
 def apply_partition_plan(disk, partitions):
@@ -1165,6 +1169,19 @@ def target_iot_profile_enabled(target=Path("/target")):
         return False
 
 
+def remove_live_installer_shortcuts(username, target=Path("/target")):
+    """Retira el acceso al instalador que el escritorio live deja en skel.
+
+    El lanzador «Instalar DylanOS» solo tiene sentido en la sesión live. En el
+    sistema instalado confundiría (la instalación ya está hecha) y podría
+    relanzar el instalador, así que se quita del hogar de la cuenta creada y
+    del skel del destino: las cuentas futuras tampoco deben heredarlo.
+    """
+    for carpeta in ("Desktop", "Escritorio"):
+        for base in (target / "home" / username, target / "etc/skel"):
+            (base / carpeta / "instalar-dylanos.desktop").unlink(missing_ok=True)
+
+
 def create_target_user(username, fullname, password, root_password):
     """Crea la cuenta del usuario en el sistema instalado de forma segura.
 
@@ -1177,6 +1194,7 @@ def create_target_user(username, fullname, password, root_password):
         run_cmd(
             f"chroot /target useradd -m -s /bin/bash -c {shlex.quote(fullname or 'DylanOS User')} {shlex.quote(username)}"
         )
+    remove_live_installer_shortcuts(username)
     target_groups = ["sudo", "audio", "video", "plugdev", "netdev", "users", "input", "render"]
     # Grant hardware device access only for the dedicated IoT image, never for
     # regular/minimal installs; groups are distro/package-dependent.

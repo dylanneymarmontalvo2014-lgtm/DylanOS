@@ -25,6 +25,31 @@ Si tu sistema no expone `/dev/kvm`, elimina `-enable-kvm`. La emulación será m
 
 La sesión live debe arrancar con el entorno de DylanOS y mostrar la experiencia visual Crimson con el escritorio Plasma customizado. El instalador puede lanzarse desde el escritorio o desde el acceso del menú del sistema.
 
+## Sistema instalado persistente en QEMU
+
+`scripts/user_QEMU.sh` (o `make user-vm`) crea una VM con DylanOS **instalado**, no una sesión live:
+
+```bash
+bash scripts/user_QEMU.sh          # instala (solo la primera vez) y arranca
+bash scripts/user_QEMU.sh --reset  # borra el disco y reinstala
+bash scripts/user_QEMU.sh --boot   # arranca el disco tal como está
+bash scripts/user_QEMU.sh --live   # live con el disco conectado (instalación manual)
+bash scripts/user_QEMU.sh --install-only  # solo instala en el disco, sin arrancar
+```
+
+- Disco QCOW2 de **100 GB** en `work/qemu/dylanos-user-100g.qcow2`: todo lo que
+  hagas dentro se conserva entre ejecuciones.
+- La primera ejecución instala el sistema del ISO actual con el instalador oficial
+  (`installer/dylanos-installer`) sin pasar por la sesión live. La instalación se
+  ejecuta desde el anfitrión sobre NBD dentro de un namespace de montaje privado:
+  no toca el arranque ni la NVRAM del equipo físico.
+- Cuenta `dylanos_user` (nombre visible «DylanOS_user»), en el grupo `sudo`, con foto
+  de perfil `branding/logo.png` en `~/.face` (también en la pantalla de acceso). El
+  acceso «Instalar DylanOS» que el escritorio live deja en el skel no se conserva en
+  el sistema instalado.
+- Contraseña: variable `DYLANOS_VM_PASSWORD` (por defecto `dylanos`).
+- Registro de la instalación: `work/qemu/dylanos-user-install.log`.
+
 ## Instalación desde el instalador propio
 
 El flujo actual del proyecto usa el instalador incluido en `installer/dylanos-installer` y no depende de Calamares. Antes de confirmar la instalación, revisa:
