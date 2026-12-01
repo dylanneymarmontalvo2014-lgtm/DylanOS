@@ -172,8 +172,11 @@ layout = (root / 'themes/plasma/layout/org.kde.plasma.desktop-layout.js').read_t
 for plugin in re.findall(r'"(org\.dylanos\.[a-z.]+)"', layout):
     if not (root / 'themes/plasma/plasmoids' / plugin / 'metadata.json').is_file():
         errors.append(f'layout uses missing widget {plugin}')
-if not (root / 'themes/plasma/plasmoids/org.dylanos.sistema/contents/ui/main.qml').is_file():
-    errors.append('missing DylanOS system widget QML')
+for plasmoid in ['org.dylanos.sistema', 'org.dylanos.isla']:
+    if not (root / 'themes/plasma/plasmoids' / plasmoid / 'contents/ui/main.qml').is_file():
+        errors.append(f'missing QML for widget {plasmoid}')
+    if plasmoid not in (root / 'scripts/build.sh').read_text():
+        errors.append(f'scripts/build.sh does not install widget {plasmoid}')
 if not (root / 'branding/icons/dylanos-orbita.svg').is_file():
     errors.append('missing round launcher icon dylanos-orbita.svg')
 # Plasma style: the pill panel needs every frame piece, its mask and its margins.

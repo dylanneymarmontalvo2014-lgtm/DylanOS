@@ -2,17 +2,26 @@
 // Plasma la ejecuta la primera vez que una cuenta nueva abre sesión y al
 // aplicar el tema global DylanOS (oscuro o claro) con «Disposición del escritorio».
 //
-// Arriba hay tres islas flotantes en vez de una barra: el botón D (un círculo),
-// la cápsula central con la música y la hora, y la bandeja a la derecha. Abajo,
-// el dock. El estilo de Plasma «DylanOS» les da la forma de píldora.
+// Arriba, como en el boceto Órbita, no hay barra sino islas sueltas:
+// - a la izquierda, el botón D (un círculo con degradado);
+// - al centro, la isla oscura con lo que suena y la hora (org.dylanos.isla);
+// - a la derecha, un círculo por botón: red, volumen, batería y avisos.
+// La bandeja (Bluetooth, portapapeles y los íconos de las apps) va al final
+// del dock. El estilo de Plasma «DylanOS» les da la forma de círculo o píldora.
 //
 // Las islas esquivan las ventanas en vez de reservar espacio: en Wayland, KWin
 // apila los paneles de un mismo borde que reservan espacio (uno debajo del
-// otro), y un panel que no reserva queda debajo de los que sí. Así las tres
+// otro), y un panel que no reserva queda debajo de los que sí. Así todas
 // quedan en la misma fila; cuando una ventana las tapa se esconden y vuelven
 // al acercar el puntero al borde de arriba, como el dock.
 
 var altoIsla = 48;
+// Una isla de un solo ícono mide 4 px más de ancho que de alto (el margen
+// que Plasma deja entre applets). Los paneles de largo fijo cuentan además el
+// margen flotante de 8 px de cada lado.
+var anchoBoton = altoIsla + 4;
+var margenFlotante = 8;
+var hueco = 8;
 
 function isla(alineacion) {
     var panel = new Panel;
@@ -26,26 +35,33 @@ function isla(alineacion) {
     return panel;
 }
 
-// Isla izquierda: solo el botón del menú, así que queda redonda.
-var islaMenu = isla("left");
-var lanzador = islaMenu.addWidget("org.kde.plasma.kickoff");
+// Un círculo de largo fijo: Plasma no respeta el desplazamiento de los
+// paneles «ajustar al contenido» y además los deja un poco más anchos.
+function circulo(alineacion, desplazamiento) {
+    var panel = isla(alineacion);
+    panel.lengthMode = "custom";
+    panel.minimumLength = anchoBoton + 2 * margenFlotante;
+    panel.maximumLength = anchoBoton + 2 * margenFlotante;
+    panel.length = anchoBoton + 2 * margenFlotante;
+    panel.offset = desplazamiento;
+    return panel;
+}
+
+// Botón del menú: un círculo con la D.
+var lanzador = circulo("left", 0).addWidget("org.kde.plasma.kickoff");
 lanzador.currentConfigGroup = ["General"];
 lanzador.writeConfig("icon", "dylanos-orbita");
 lanzador.writeConfig("favoritesDisplay", 0);
 
-// Cápsula central: lo que suena y la hora con la fecha.
-var islaCentro = isla("center");
-islaCentro.addWidget("org.kde.plasma.mediacontroller");
-var reloj = islaCentro.addWidget("org.kde.plasma.digitalclock");
-reloj.currentConfigGroup = ["Appearance"];
-reloj.writeConfig("showDate", true);
-reloj.writeConfig("dateDisplayFormat", "BesideTime");
-reloj.writeConfig("dateFormat", "custom");
-reloj.writeConfig("customDateFormat", "ddd d MMM");
+// Isla central.
+isla("center").addWidget("org.dylanos.isla");
 
-// Isla derecha: red, volumen, batería, avisos y demás.
-var islaBandeja = isla("right");
-islaBandeja.addWidget("org.kde.plasma.systemtray");
+// Botones redondos de la derecha, de derecha a izquierda.
+var botones = ["org.kde.plasma.notifications", "org.kde.plasma.battery",
+               "org.kde.plasma.volume", "org.kde.plasma.networkmanagement"];
+for (var b = 0; b < botones.length; b++) {
+    circulo("right", b * (anchoBoton + hueco)).addWidget(botones[b]);
+}
 
 // Dock inferior: flotante, centrado, del tamaño de su contenido y se aparta
 // cuando una ventana lo tapa. Los íconos son los de cada app, sin círculos.
@@ -72,6 +88,24 @@ tareas.writeConfig("maxStripes", 1);
 
 dock.addWidget("org.kde.plasma.marginsseparator");
 dock.addWidget("org.kde.plasma.trash");
+
+// La bandeja va al final del dock, sin lo que ya tiene su círculo arriba.
+var bandeja = dock.addWidget("org.kde.plasma.systemtray");
+var idBandeja = bandeja.readConfig("SystrayContainmentId");
+var dentro = idBandeja ? desktopById(idBandeja) : null;
+if (dentro) {
+    dentro.currentConfigGroup = ["General"];
+    var arriba = botones.concat(["org.kde.plasma.mediacontroller"]);
+    var extra = String(dentro.readConfig("extraItems") || "").split(",").filter(function (item) {
+        return item.length > 0 && arriba.indexOf(item) < 0;
+    });
+    if (extra.length > 0) {
+        dentro.writeConfig("extraItems", extra.join(","));
+    }
+    // Lo demás también va escondido: en el dock solo se ve la flecha y los
+    // íconos de las apps que usan la bandeja (Steam, Discord…).
+    dentro.writeConfig("hiddenItems", arriba.concat(extra).join(","));
+}
 
 // Escritorio: fondo DylanOS (claro u oscuro según el esquema) y el widget
 // Órbita a la derecha, sobre los anillos del fondo (a la izquierda tapaba el logo): reloj en un anillo y medidores redondos de CPU,

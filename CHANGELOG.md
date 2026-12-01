@@ -6,7 +6,8 @@ Cambios importantes del proyecto, inspirados en el formato Keep a Changelog y ve
 
 ### Añadido
 
-- Diseño **Órbita**: tres islas flotantes en forma de píldora arriba (botón redondo del menú, cápsula con la música y la hora, y bandeja), dock flotante centrado que se aparta de las ventanas y el widget Órbita en el escritorio (reloj en un anillo y medidores redondos de CPU, memoria y disco).
+- Diseño **Órbita**: islas sueltas arriba (botón redondo del menú, isla oscura con la música y la hora, y círculos de red, volumen, batería y avisos), dock flotante centrado que se aparta de las ventanas, con la bandeja al final, y el widget Órbita en el escritorio (reloj con anillo en degradado y burbujas de CPU, memoria y disco).
+- Widget propio **DylanOS Órbita: isla** (`org.dylanos.isla`) para el centro de arriba.
 - Estilo de Plasma **DylanOS** con paneles en forma de píldora, generado con `scripts/gen-panel-background.py`.
 - Tema global claro **DylanOS Claro** con esquema `DylanOSLight` y fondo claro; el tema global oscuro **DylanOS** pasa a ser el de cuentas nuevas.
 - Widget propio **DylanOS Órbita: hora y sistema** (`org.dylanos.sistema`).

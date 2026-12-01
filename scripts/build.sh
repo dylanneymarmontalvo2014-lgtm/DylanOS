@@ -83,9 +83,9 @@ for lnf in org.dylanos.desktop org.dylanos.light.desktop; do
     install -m 0644 "$lnf_src"/contents/previews/* "$lnf_dest/contents/previews/"
   fi
 done
-# Órbita widget (ring clock plus CPU, memory and disk gauges).
+# Órbita widgets: the ring clock with CPU, memory and disk gauges, and the dark island for the top center.
 mkdir -p "$INCLUDES/usr/share/plasma/plasmoids"
-cp -a "$ROOT_DIR/themes/plasma/plasmoids/org.dylanos.sistema" "$INCLUDES/usr/share/plasma/plasmoids/"
+cp -a "$ROOT_DIR/themes/plasma/plasmoids/org.dylanos.sistema" "$ROOT_DIR/themes/plasma/plasmoids/org.dylanos.isla" "$INCLUDES/usr/share/plasma/plasmoids/"
 # Plasma style "DylanOS": pill-shaped panels on top of Breeze (anything it lacks falls back to Breeze).
 mkdir -p "$INCLUDES/usr/share/plasma/desktoptheme"
 cp -a "$ROOT_DIR/themes/plasma/desktoptheme/DylanOS" "$INCLUDES/usr/share/plasma/desktoptheme/"

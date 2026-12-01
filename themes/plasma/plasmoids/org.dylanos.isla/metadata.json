@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "DylanOS"
+            }
+        ],
+        "Category": "Date and Time",
+        "Description": "Cápsula oscura para el panel: la hora y lo que está sonando",
+        "Icon": "preferences-system-time",
+        "Id": "org.dylanos.isla",
+        "License": "GPL-3.0-or-later",
+        "Name": "DylanOS Órbita: isla",
+        "Version": "1.0",
+        "Website": "https://github.com/dylanneymarmontalvo2014-lgtm/DylanOS"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

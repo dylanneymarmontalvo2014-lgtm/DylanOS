@@ -1,8 +1,10 @@
 /*
-    Widget «DylanOS Órbita»: la hora dentro de un anillo (el anillo grande es
-    lo que va del día y el delgado, los segundos) y tres medidores redondos de
-    CPU, memoria y disco. Usa los sensores de ksystemstats y los colores del
-    esquema activo, así que se ve bien con el tema oscuro y con el claro.
+    Widget «DylanOS Órbita»: el reloj grande del diseño Órbita.
+    - Un círculo con la hora, la fecha y una píldora con cuánto va del día.
+    - El anillo grueso (degradado cian → violeta) marca lo que va del día y el
+      delgado, los segundos.
+    - Debajo, tres burbujas con el uso de CPU, memoria y disco.
+    Usa los sensores de ksystemstats. Con el tema claro cambia a la paleta clara.
 */
 import QtQuick
 import QtQuick.Layouts
@@ -22,6 +24,9 @@ PlasmoidItem {
     toolTipSubText: "CPU " + Math.round(cpu.value || 0) + " % · Memoria " + Math.round(memoria.value || 0)
                     + " % · Disco " + Math.round(disco.value || 0) + " %"
 
+    Kirigami.Theme.colorSet: Kirigami.Theme.Window
+    Kirigami.Theme.inherit: false
+
     property date ahora: new Date()
     readonly property real dia: (ahora.getHours() * 60 + ahora.getMinutes()) / 1440
     readonly property real segundos: ahora.getSeconds() / 60
@@ -29,15 +34,17 @@ PlasmoidItem {
     readonly property string formatoFecha: Qt.locale().dateFormat(Locale.LongFormat)
                                            .replace(/(\s*'de')?[\s,.]*y+[.]?/, "").trim()
 
-    readonly property color fondo: Qt.rgba(Kirigami.Theme.backgroundColor.r, Kirigami.Theme.backgroundColor.g,
-                                           Kirigami.Theme.backgroundColor.b, 0.84)
-    readonly property color borde: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g,
-                                           Kirigami.Theme.textColor.b, 0.10)
-    readonly property color pista: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g,
-                                           Kirigami.Theme.textColor.b, 0.10)
-
-    Kirigami.Theme.colorSet: Kirigami.Theme.Window
-    Kirigami.Theme.inherit: false
+    // Paleta del diseño Órbita (oscura) y su versión clara.
+    readonly property bool oscuro: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
+    readonly property color fondo: oscuro ? Qt.rgba(20 / 255, 26 / 255, 46 / 255, 0.82) : Qt.rgba(1, 1, 1, 0.86)
+    readonly property color borde: oscuro ? Qt.rgba(235 / 255, 241 / 255, 1, 0.08) : Qt.rgba(20 / 255, 27 / 255, 46 / 255, 0.08)
+    readonly property color pista: oscuro ? Qt.rgba(235 / 255, 241 / 255, 1, 0.10) : Qt.rgba(20 / 255, 27 / 255, 46 / 255, 0.10)
+    readonly property color texto: oscuro ? "#EBF1FF" : "#141B2E"
+    readonly property color suave: oscuro ? "#A7B4D0" : "#5B6785"
+    readonly property color cian: oscuro ? "#7CE7FF" : "#3A5BC7"
+    readonly property color violeta: oscuro ? "#7D77FF" : "#5C55E0"
+    readonly property color lila: oscuro ? "#B4B0FF" : "#5C55E0"
+    readonly property color verde: oscuro ? "#5CE0A0" : "#1E9E6A"
 
     Timer {
         interval: 1000
@@ -63,33 +70,38 @@ PlasmoidItem {
         updateRateLimit: 5000
     }
 
-    // Un arco sobre su pista, de 0 a 1, que empieza arriba.
-    component Arco: Shape {
-        id: arco
-
-        property real valor: 0
-        property real grosor: 8
-        property color color: Kirigami.Theme.highlightColor
-        property color colorPista: root.pista
-        readonly property real radio: width / 2 - grosor / 2
-
+    // Pista completa de un anillo.
+    component Pista: Shape {
+        id: pistaForma
+        property real radio
+        property real grosor
+        property color color
         preferredRendererType: Shape.CurveRenderer
-
         ShapePath {
-            strokeColor: arco.colorPista
-            strokeWidth: arco.grosor
+            strokeColor: pistaForma.color
+            strokeWidth: pistaForma.grosor
             fillColor: "transparent"
             PathAngleArc {
-                centerX: arco.width / 2
-                centerY: arco.height / 2
-                radiusX: arco.radio
-                radiusY: arco.radio
+                centerX: pistaForma.width / 2
+                centerY: pistaForma.height / 2
+                radiusX: pistaForma.radio
+                radiusY: pistaForma.radio
                 startAngle: 0
                 sweepAngle: 360
             }
         }
+    }
+
+    // Arco de un solo color con puntas redondas, de 0 a 1 desde arriba.
+    component Arco: Shape {
+        id: arco
+        property real radio
+        property real grosor
+        property real valor
+        property color color
+        preferredRendererType: Shape.CurveRenderer
         ShapePath {
-            strokeColor: arco.color
+            strokeColor: arco.valor > 0 ? arco.color : "transparent"
             strokeWidth: arco.grosor
             fillColor: "transparent"
             capStyle: ShapePath.RoundCap
@@ -107,22 +119,82 @@ PlasmoidItem {
         }
     }
 
+    // Arco con degradado: se dibuja como una banda rellena (Qt no pinta
+    // degradados en los trazos) con dos círculos de punta.
+    component ArcoDegradado: Shape {
+        id: banda
+        property real radio
+        property real grosor
+        property real valor
+        property color desde
+        property color hasta
+        readonly property real barrido: 360 * Math.min(Math.max(valor, 0.002), 0.999)
+        readonly property real fin: (-90 + barrido) * Math.PI / 180
+        readonly property real cx: width / 2
+        readonly property real cy: height / 2
+
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            strokeWidth: -1
+            strokeColor: "transparent"
+            fillRule: ShapePath.WindingFill
+            fillGradient: LinearGradient {
+                x1: 0; y1: 0
+                x2: banda.width; y2: banda.height
+                GradientStop { position: 0; color: banda.desde }
+                GradientStop { position: 1; color: banda.hasta }
+            }
+            PathAngleArc {
+                moveToStart: true
+                centerX: banda.cx; centerY: banda.cy
+                radiusX: banda.radio + banda.grosor / 2; radiusY: radiusX
+                startAngle: -90; sweepAngle: banda.barrido
+            }
+            PathAngleArc {
+                moveToStart: false
+                centerX: banda.cx; centerY: banda.cy
+                radiusX: banda.radio - banda.grosor / 2; radiusY: radiusX
+                startAngle: -90 + banda.barrido; sweepAngle: -banda.barrido
+            }
+            PathAngleArc {
+                moveToStart: true
+                centerX: banda.cx; centerY: banda.cy - banda.radio
+                radiusX: banda.grosor / 2; radiusY: radiusX
+                startAngle: 0; sweepAngle: 360
+            }
+            PathAngleArc {
+                moveToStart: true
+                centerX: banda.cx + banda.radio * Math.cos(banda.fin)
+                centerY: banda.cy + banda.radio * Math.sin(banda.fin)
+                radiusX: banda.grosor / 2; radiusY: radiusX
+                startAngle: 0; sweepAngle: 360
+            }
+        }
+    }
+
     component Medidor: Rectangle {
         id: medidor
 
         property real valor: 0
         property string titulo
         property color colorArco
+        readonly property real grosor: width * 0.07
 
         radius: width / 2
         color: root.fondo
         border.color: root.borde
         border.width: 1
 
+        Pista {
+            anchors.fill: parent
+            radio: medidor.width * 0.4
+            grosor: medidor.grosor
+            color: root.pista
+        }
         Arco {
             anchors.fill: parent
-            anchors.margins: parent.width * 0.1
-            grosor: Math.max(4, parent.width * 0.07)
+            radio: medidor.width * 0.4
+            grosor: medidor.grosor
             valor: medidor.valor / 100
             color: medidor.colorArco
         }
@@ -132,14 +204,15 @@ PlasmoidItem {
             PlasmaComponents.Label {
                 Layout.alignment: Qt.AlignHCenter
                 text: Math.round(medidor.valor) + "%"
-                font.pixelSize: Math.max(Kirigami.Theme.defaultFont.pixelSize, medidor.width * 0.19)
+                color: root.texto
+                font.pixelSize: Math.round(medidor.width * 0.19)
                 font.weight: Font.DemiBold
             }
             PlasmaComponents.Label {
                 Layout.alignment: Qt.AlignHCenter
                 text: medidor.titulo
-                opacity: 0.7
-                font: Kirigami.Theme.smallFont
+                color: root.suave
+                font.pixelSize: Math.max(9, Math.round(medidor.width * 0.11))
             }
         }
     }
@@ -147,14 +220,16 @@ PlasmoidItem {
     fullRepresentation: Item {
         id: lienzo
 
-        readonly property real separacion: Kirigami.Units.gridUnit
-        readonly property real ladoMedidor: Math.min((width - 2 * separacion) / 3, height * 0.22)
-        readonly property real ladoReloj: Math.min(width, height - ladoMedidor - separacion)
+        // Medidas del boceto: reloj de 340 y burbujas de 100 con 20 de separación.
+        readonly property real escala: Math.min(width / 340, height / 480)
+        readonly property real ladoReloj: 340 * escala
+        readonly property real ladoMedidor: 100 * escala
+        readonly property real separacion: 20 * escala
 
         Layout.minimumWidth: Kirigami.Units.gridUnit * 12
         Layout.minimumHeight: Kirigami.Units.gridUnit * 16
         Layout.preferredWidth: Kirigami.Units.gridUnit * 19
-        Layout.preferredHeight: Kirigami.Units.gridUnit * 26
+        Layout.preferredHeight: Kirigami.Units.gridUnit * 27
 
         Rectangle {
             id: reloj
@@ -168,34 +243,49 @@ PlasmoidItem {
             border.color: root.borde
             border.width: 1
 
-            Arco {
-                id: anilloDia
+            readonly property real e: width / 340
+
+            Pista {
                 anchors.fill: parent
-                anchors.margins: parent.width * 0.04
-                grosor: Math.max(6, parent.width * 0.03)
+                radio: 150 * reloj.e
+                grosor: 10 * reloj.e
+                color: Qt.rgba(root.pista.r, root.pista.g, root.pista.b, 0.08)
+            }
+            ArcoDegradado {
+                anchors.fill: parent
+                radio: 150 * reloj.e
+                grosor: 10 * reloj.e
                 valor: root.dia
-                color: Kirigami.Theme.linkColor
+                desde: root.cian
+                hasta: root.violeta
+            }
+            Pista {
+                anchors.fill: parent
+                radio: 126 * reloj.e
+                grosor: 4 * reloj.e
+                color: Qt.rgba(root.pista.r, root.pista.g, root.pista.b, 0.06)
             }
             Arco {
-                anchors.fill: anilloDia
-                anchors.margins: anilloDia.grosor * 2.2
-                grosor: Math.max(2, anilloDia.grosor * 0.4)
+                anchors.fill: parent
+                radio: 126 * reloj.e
+                grosor: 4 * reloj.e
                 valor: root.segundos
-                color: Kirigami.Theme.visitedLinkColor
-                colorPista: Qt.rgba(root.pista.r, root.pista.g, root.pista.b, 0.06)
+                color: root.lila
             }
 
             ColumnLayout {
                 anchors.centerIn: parent
-                width: parent.width * 0.7
-                spacing: Kirigami.Units.smallSpacing
+                width: parent.width * 0.72
+                spacing: 6 * reloj.e
 
                 PlasmaComponents.Label {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     text: Qt.formatTime(root.ahora, Qt.locale().timeFormat(Locale.ShortFormat))
-                    font.pixelSize: reloj.width * 0.2
+                    color: root.texto
+                    font.pixelSize: 72 * reloj.e
                     font.weight: Font.Light
+                    font.letterSpacing: -2 * reloj.e
                     fontSizeMode: Text.HorizontalFit
                     minimumPixelSize: Kirigami.Theme.defaultFont.pixelSize
                 }
@@ -203,22 +293,24 @@ PlasmoidItem {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     text: root.ahora.toLocaleDateString(Qt.locale(), root.formatoFecha)
-                    opacity: 0.75
+                    color: root.suave
+                    font.pixelSize: Math.max(10, 15 * reloj.e)
                     elide: Text.ElideRight
                 }
                 Rectangle {
                     Layout.alignment: Qt.AlignHCenter
-                    Layout.topMargin: Kirigami.Units.smallSpacing
-                    implicitWidth: chip.implicitWidth + Kirigami.Units.gridUnit
-                    implicitHeight: chip.implicitHeight + Kirigami.Units.smallSpacing * 2
+                    Layout.topMargin: 10 * reloj.e
+                    implicitWidth: chip.implicitWidth + 28 * reloj.e
+                    implicitHeight: 30 * reloj.e
                     radius: height / 2
-                    color: Qt.rgba(Kirigami.Theme.linkColor.r, Kirigami.Theme.linkColor.g, Kirigami.Theme.linkColor.b, 0.14)
+                    color: Qt.rgba(root.cian.r, root.cian.g, root.cian.b, 0.12)
 
                     PlasmaComponents.Label {
                         id: chip
                         anchors.centerIn: parent
                         text: Math.round(root.dia * 100) + " % del día"
-                        color: Kirigami.Theme.linkColor
+                        color: root.cian
+                        font.pixelSize: Math.max(10, 13 * reloj.e)
                         font.weight: Font.Medium
                     }
                 }
@@ -228,7 +320,7 @@ PlasmoidItem {
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: reloj.bottom
-            anchors.topMargin: lienzo.separacion
+            anchors.topMargin: lienzo.separacion * 2
             spacing: lienzo.separacion
 
             Medidor {
@@ -236,21 +328,21 @@ PlasmoidItem {
                 height: width
                 valor: cpu.value || 0
                 titulo: "CPU"
-                colorArco: Kirigami.Theme.linkColor
+                colorArco: root.cian
             }
             Medidor {
                 width: lienzo.ladoMedidor
                 height: width
                 valor: memoria.value || 0
                 titulo: "Memoria"
-                colorArco: Kirigami.Theme.visitedLinkColor
+                colorArco: root.lila
             }
             Medidor {
                 width: lienzo.ladoMedidor
                 height: width
                 valor: disco.value || 0
                 titulo: "Disco"
-                colorArco: Kirigami.Theme.positiveTextColor
+                colorArco: root.verde
             }
         }
     }

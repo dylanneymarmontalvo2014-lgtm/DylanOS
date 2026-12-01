@@ -15,7 +15,7 @@ C = 8           # lado de las piezas que se estiran
 S = 14          # cuánto sale la sombra del panel
 BORDE = 0.10    # opacidad del borde de 1 px (color del texto)
 SOMBRA = 0.30   # opacidad más fuerte de la sombra
-MARGEN = 6      # margen del contenido (48 - 2*6 = íconos de 36 px)
+MARGEN = 6      # margen del contenido; con 0 KWin pinta rayas de sombra arriba de las islas
 MARGEN_GRUESO = 2  # Plasma le suma smallSpacing (4): 6 px en total
 
 ROOT = Path(__file__).resolve().parents[1]
