@@ -241,6 +241,7 @@ def stage(destination, installer_dist=None, version=None):
         ("themes/aurorae/DylanOS-Crimson-Glass", "/usr/share/aurorae/themes/DylanOS-Crimson-Glass"),
         ("themes/aurorae/DylanOS-Crimson-Light", "/usr/share/aurorae/themes/DylanOS-Crimson-Light"),
         ("themes/aurorae/DylanOS-Crimson-Glass-Light", "/usr/share/aurorae/themes/DylanOS-Crimson-Glass-Light"),
+        ("themes/kwin/effects/dylanos-desktop-reveal", "/usr/share/kwin/effects/dylanos-desktop-reveal"),
         ("themes/lookandfeel/org.dylanos.crimson", "/usr/share/plasma/look-and-feel/org.dylanos.crimson"),
         ("themes/sddm/DylanOS-Crimson", "/usr/share/sddm/themes/DylanOS-Crimson"),
         ("themes/grub/DylanOS-Grub", "/usr/share/grub/themes/dylanos"),
@@ -278,6 +279,7 @@ def stage(destination, installer_dist=None, version=None):
         ("apps/dylanos-widgets-info", "/usr/share/plasma/plasmoids/com.dylanos.widgets.info"),
         ("apps/dylanos-widgets-nextevent", "/usr/share/plasma/plasmoids/com.dylanos.widgets.nextevent"),
         ("scripts/dylanos-widget-layout", "/usr/lib/dylanos/dylanos-widget-layout"),
+        ("scripts/dylanos-sync-welcome-wallpaper", "/usr/lib/dylanos/dylanos-sync-welcome-wallpaper"),
         ("packages/gaming/catalog.json", "/usr/share/dylanos/gaming/catalog.json"),
         ("packages/gaming/profiles", "/usr/share/dylanos/gaming/profiles"),
         ("packages/gaming/overlay", "/usr/share/dylanos/gaming/overlay"),
@@ -556,6 +558,19 @@ exec /usr/bin/python3 /usr/share/dylanos/installer/native/main.py "$@"
           "Exec=/usr/bin/python3 /usr/lib/dylanos/dylanos-widget-layout --apply\n"
           "OnlyShowIn=KDE;\nNoDisplay=true\nX-KDE-autostart-after=panel\n"
           "X-DylanOS-Installed-Only=true\n")
+    write("/etc/xdg/plasma-workspace/env/dylanos-welcome-env.sh",
+          "#!/bin/sh\n"
+          "# Prepara el fondo de escritorio real para la bienvenida de KSplash.\n"
+          "if [ -x /usr/lib/dylanos/dylanos-sync-welcome-wallpaper ]; then\n"
+          "    /usr/lib/dylanos/dylanos-sync-welcome-wallpaper || true\n"
+          "fi\n",
+          0o755)
+    write("/etc/xdg/autostart/org.dylanos.session-reveal.desktop",
+          "[Desktop Entry]\nType=Application\nName=DylanOS Session Reveal\n"
+          "Comment=Coordina la animación de revelación del escritorio al despertar la pantalla\n"
+          "Exec=/usr/bin/dylanos-reveal-daemon\n"
+          "TryExec=/usr/bin/dylanos-reveal-daemon\n"
+          "OnlyShowIn=KDE;\nNoDisplay=true\nX-KDE-autostart-after=panel\n")
     # La galería (dylanos-widgets) es una app nativa instalada por CMake; su
     # .desktop canónico se conserva tal cual. Este write es solo el respaldo
     # idempotente previo al build, igual que el de Configuration.
@@ -785,6 +800,7 @@ exec /usr/bin/startplasma-x11 "$@"
     for tree in (
         "usr/share/plasma/plasmoids",
         "usr/share/plasma/look-and-feel",
+        "usr/share/kwin/effects",
         "usr/share/aurorae/themes",
         "usr/share/sddm/themes",
         "usr/share/wallpapers",

@@ -1,0 +1,21 @@
+{
+    "KPackageStructure": "KWin/Effect",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "DylanOS"
+            }
+        ],
+        "Category": "Appearance",
+        "Description": "Revela secuencialmente el fondo del escritorio, la barra de tareas y el dock superior tras el inicio de sesión o al encender la pantalla",
+        "Description[es]": "Revela secuencialmente el fondo del escritorio, la barra de tareas y el dock superior tras el inicio de sesión o al encender la pantalla",
+        "EnabledByDefault": true,
+        "Icon": "preferences-desktop-effects",
+        "Id": "dylanos-desktop-reveal",
+        "License": "GPL-3.0-or-later",
+        "Name": "DylanOS Desktop Reveal",
+        "Name[es]": "Revelación del escritorio DylanOS"
+    },
+    "X-KDE-Ordering": 45,
+    "X-Plasma-API": "javascript"
+}

@@ -1,0 +1,66 @@
+#!/bin/sh
+# Sincroniza el enlace simbólico del fondo de escritorio real para Splash.qml
+# (nunca el fondo de la pantalla de bloqueo). Se ejecuta en el entorno previo
+# de Plasma antes de lanzar ksplashqml.
+set -eu
+
+config_dir="${XDG_CONFIG_HOME:-${HOME:-/tmp}/.config}"
+state_dir="${XDG_STATE_HOME:-${HOME:-/tmp}/.local/state}"
+appletsrc="$config_dir/plasma-org.kde.plasma.desktop-appletsrc"
+default_wp="${DYLANOS_DEFAULT_WALLPAPER:-/usr/share/wallpapers/DylanOS/dylanos-default.png}"
+secondary_wp="/usr/share/wallpapers/DylanOS/DylanOS-Dark.png"
+target=""
+
+if [ -r "$appletsrc" ]; then
+    raw_img=$(awk '
+        /^\[/ {
+            in_wp = (index($0, "[Wallpaper]") > 0 && substr($0, length($0) - 8) == "[General]")
+            next
+        }
+        in_wp && /^Image=/ {
+            val = substr($0, 7)
+            gsub(/^[ \t]+|[ \t\r]+$/, "", val)
+            if (val != "" && tolower(val) !~ /dylanos-lock/) {
+                print val
+                exit
+            }
+        }
+    ' "$appletsrc")
+
+    if [ -n "${raw_img:-}" ]; then
+        case "$raw_img" in
+            file://*) raw_img="${raw_img#file://}" ;;
+        esac
+        if [ -f "$raw_img" ]; then
+            target="$raw_img"
+        elif [ -d "$raw_img/contents/images" ]; then
+            for cand in 1920x1080.png 1920x1080.jpg 2560x1440.png 2560x1440.jpg 3840x2160.png 1280x720.png; do
+                if [ -f "$raw_img/contents/images/$cand" ]; then
+                    target="$raw_img/contents/images/$cand"
+                    break
+                fi
+            done
+            if [ -z "$target" ]; then
+                for cand in "$raw_img/contents/images/"*.png "$raw_img/contents/images/"*.jpg "$raw_img/contents/images/"*.jpeg "$raw_img/contents/images/"*.webp; do
+                    if [ -f "$cand" ]; then
+                        target="$cand"
+                        break
+                    fi
+                done
+            fi
+        fi
+    fi
+fi
+
+if [ -z "$target" ]; then
+    if [ -f "$default_wp" ]; then
+        target="$default_wp"
+    elif [ -f "$secondary_wp" ]; then
+        target="$secondary_wp"
+    fi
+fi
+
+if [ -n "$target" ]; then
+    mkdir -p "$state_dir/dylanos"
+    ln -sfn "$target" "$state_dir/dylanos/desktop-wallpaper"
+fi

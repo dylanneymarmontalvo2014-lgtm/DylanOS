@@ -1,4 +1,5 @@
 import QtQuick
+import org.kde.plasma.core as PlasmaCore
 import "WidgetTokens.js" as Tokens
 
 /*
@@ -15,9 +16,8 @@ import "WidgetTokens.js" as Tokens
  */
 Item {
     id: surface
-    SystemPalette { id: systemPalette; colorGroup: SystemPalette.Active }
 
-    property string variant: systemPalette.window.hsvValue > 0.5 ? Tokens.variantDark : Tokens.variantLight
+    property string variant: PlasmaCore.Theme.textColor.hsvValue > 0.5 ? Tokens.variantDark : Tokens.variantLight
     // Estado que publica Crimson Glass (modo bajo consumo / llvmpipe).
     property bool performanceMode: false
     property bool showShadow: true
@@ -33,6 +33,135 @@ Item {
                                         || Tokens.materialText[Tokens.variantDark]
     readonly property color textSecondaryColor: Tokens.materialTextSecondary[variant]
                                         || Tokens.materialTextSecondary[Tokens.variantDark]
+
+    readonly property bool inPlasmaShell: Qt.application.name === "plasmashell"
+    readonly property Item revealTarget: (surface.parent && surface.parent.isWidgetShell && surface.parent.parent)
+        ? surface.parent.parent
+        : surface.parent
+    property real revealOffsetY: 0
+    property real revealScale: 1.0
+    property bool revealTransformsBound: false
+    property var revealBridgeConn: null
+
+    resources: [
+        Translate {
+            id: revealTranslate
+            y: surface.revealOffsetY
+        },
+        Scale {
+            id: revealScaleTransform
+            xScale: surface.revealScale
+            yScale: surface.revealScale
+            origin.x: surface.revealTarget ? surface.revealTarget.width / 2 : 0
+            origin.y: surface.revealTarget ? surface.revealTarget.height / 2 : 0
+        }
+    ]
+
+    function ensureRevealTransforms() {
+        if (!surface.revealTransformsBound && surface.revealTarget) {
+            surface.revealTarget.transform = [revealTranslate, revealScaleTransform];
+            surface.revealTransformsBound = true;
+        }
+    }
+
+    function staggerOffsetMs() {
+        if (!surface.revealTarget)
+            return 0;
+        const pos = surface.revealTarget.mapToItem(null, 0, 0);
+        if (!pos || !isFinite(pos.x) || !isFinite(pos.y))
+            return 0;
+        return Math.min(110, Math.round(Math.max(0, pos.x + pos.y) / 14));
+    }
+
+    function startWidgetReveal(baseDelayMs) {
+        if (!surface.inPlasmaShell || !surface.revealTarget)
+            return;
+        ensureRevealTransforms();
+        revealDelayTimer.stop();
+        revealAnim.stop();
+        surface.revealTarget.opacity = 0.0;
+        surface.revealOffsetY = 14;
+        surface.revealScale = 0.94;
+        revealSafetyTimer.restart();
+        revealDelayTimer.interval = Math.max(0, baseDelayMs) + staggerOffsetMs();
+        revealDelayTimer.start();
+    }
+
+    Timer {
+        id: revealDelayTimer
+        repeat: false
+        onTriggered: {
+            if (surface.revealTarget)
+                revealAnim.start();
+        }
+    }
+
+    Timer {
+        id: revealSafetyTimer
+        interval: 1800
+        repeat: false
+        onTriggered: {
+            if (surface.revealTarget && surface.revealTarget.opacity < 1.0 && !revealAnim.running)
+                revealAnim.start();
+        }
+    }
+
+    ParallelAnimation {
+        id: revealAnim
+        onStarted: revealSafetyTimer.stop()
+        NumberAnimation {
+            target: surface.revealTarget
+            property: "opacity"
+            to: 1.0
+            duration: 280
+            easing.type: Easing.OutCubic
+        }
+        NumberAnimation {
+            target: surface
+            property: "revealOffsetY"
+            to: 0
+            duration: 340
+            easing.type: Easing.OutCubic
+        }
+        NumberAnimation {
+            target: surface
+            property: "revealScale"
+            to: 1.0
+            duration: 340
+            easing.type: Easing.OutCubic
+        }
+    }
+
+    Component.onCompleted: {
+        if (!surface.inPlasmaShell || !surface.revealTarget)
+            return;
+        let splashActive = false;
+        try {
+            const bridgeProbe = Qt.createQmlObject(
+                'import QtQuick; import org.dylanos.reveal 1.0; QtObject { readonly property bool active: RevealBridge.splashActive }',
+                surface,
+                "RevealProbe"
+            );
+            if (bridgeProbe)
+                splashActive = Boolean(bridgeProbe.active);
+            surface.revealBridgeConn = Qt.createQmlObject(
+                'import QtQuick; import org.dylanos.reveal 1.0; Connections { target: RevealBridge; function onRevealRequested(delayMs) { surface.startWidgetReveal(delayMs); } }',
+                surface,
+                "RevealBridgeConn"
+            );
+        } catch (e) {
+            // Entorno sin plugin org.dylanos.reveal: animación local de respaldo.
+        }
+        if (splashActive) {
+            ensureRevealTransforms();
+            surface.revealTarget.opacity = 0.0;
+            surface.revealOffsetY = 14;
+            surface.revealScale = 0.94;
+            revealSafetyTimer.restart();
+        } else {
+            startWidgetReveal(80);
+        }
+    }
 
     // Sombra suave: se desvanece en modo rendimiento para no gastar blur.
     Rectangle {
@@ -51,7 +180,9 @@ Item {
         opacity: surface.fillOpacity
         antialiasing: true
         border.width: 1
-        border.color: surface.variant === Tokens.variantDark ? Qt.rgba(1, 1, 1, surface.performanceMode ? 0.10 : 0.14) : Qt.rgba(0, 0, 0, surface.performanceMode ? 0.10 : 0.14)
+        border.color: PlasmaCore.Theme.textColor.hsvValue > 0.5
+                       ? Qt.rgba(1, 1, 1, surface.performanceMode ? 0.10 : 0.14)
+                       : Qt.rgba(0, 0, 0, surface.performanceMode ? 0.10 : 0.14)
 
         /*
          * Vidrio: más luminoso arriba (luz que entra) y más profundo abajo.
@@ -78,7 +209,9 @@ Item {
             anchors.margins: Tokens.space3
             height: 1
             radius: 1
-            color: Qt.rgba(1, 1, 1, surface.performanceMode ? 0.06 : 0.22)
+            color: PlasmaCore.Theme.textColor.hsvValue > 0.5
+                   ? Qt.rgba(1, 1, 1, surface.performanceMode ? 0.06 : 0.22)
+                   : Qt.rgba(0, 0, 0, surface.performanceMode ? 0.045 : 0.08)
         }
 
         // Halo interior muy tenue: da volumen sin ensuciar el texto.
@@ -88,7 +221,9 @@ Item {
             radius: Tokens.radiusWidget - 1
             color: "transparent"
             border.width: 1
-            border.color: Qt.rgba(1, 1, 1, surface.performanceMode ? 0.03 : 0.05)
+            border.color: PlasmaCore.Theme.textColor.hsvValue > 0.5
+                               ? Qt.rgba(1, 1, 1, surface.performanceMode ? 0.03 : 0.05)
+                               : Qt.rgba(0, 0, 0, surface.performanceMode ? 0.025 : 0.04)
         }
     }
 

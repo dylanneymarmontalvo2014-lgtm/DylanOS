@@ -132,6 +132,11 @@ técnica viva: `docs/architecture.md`. Este archivo es el índice operativo de r
 - `apps/dylanos-login-manager/` — **DylanOS Login Manager**: la pantalla de acceso.
   Host PySide6/QWebEngine que ocupa el lugar del greeter de SDDM con PAM real, helper
   privilegiado con polkit y catálogo; detalles y reglas en la sección propia más abajo.
+- `apps/dylanos-session-reveal/` — **DylanOS Session Reveal**: bienvenida post-login y
+  revelación escalonada del escritorio (`dylanos-reveal-daemon` + plugin QML
+  `org.dylanos.reveal` + efecto KWin `themes/kwin/effects/dylanos-desktop-reveal/` +
+  `Splash.qml` con `~/.face`, luces orbitales y fondo de escritorio difuminado). Actúa tras
+  el login y al encenderse o desbloquearse la pantalla (tapa de laptop, DPMS, suspensión).
 - `apps/dylanos-configuration/` — **DylanOS Configuration**: páginas base + Crimson Glass
   + **Pantalla de acceso** (LoginManagerService y LoginManagerPage).
   QA: `dylanos-configuration --page <p> --screenshot out.png --size 1280x800` (offscreen;

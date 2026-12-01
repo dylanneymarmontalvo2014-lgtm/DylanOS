@@ -1,4 +1,5 @@
 import QtQuick
+import org.kde.plasma.core as PlasmaCore
 import "WidgetTokens.js" as Tokens
 
 /*
@@ -11,11 +12,11 @@ import "WidgetTokens.js" as Tokens
  */
 Item {
     id: shell
-    SystemPalette { id: systemPalette; colorGroup: SystemPalette.Active }
 
+    readonly property bool isWidgetShell: true
     property string title: ""
     property string subtitle: ""
-    property string variant: systemPalette.window.hsvValue > 0.5 ? Tokens.variantDark : Tokens.variantLight
+    property string variant: PlasmaCore.Theme.textColor.hsvValue > 0.5 ? Tokens.variantDark : Tokens.variantLight
     property bool performanceMode: false
     property string actionIcon: ""
     signal actionClicked()
@@ -37,7 +38,7 @@ Item {
         anchors.margins: Tokens.space4
         title: shell.title
         secondaryText: shell.subtitle
-        textColor: shell.variant === Tokens.variantDark ? Tokens.white : Tokens.materialText[Tokens.variantLight]
+        textColor: Tokens.materialText[shell.variant] || Tokens.white
         secondaryColor: Tokens.materialTextSecondary[shell.variant] || Tokens.lightGray
         actionIcon: shell.actionIcon
         onActionClicked: shell.actionClicked()

@@ -250,6 +250,14 @@ cp -a "$ROOT/branding/logo.png" "$CHROOT/tmp/dylanos-src/dylanos-configuration/a
 chroot "$CHROOT" cmake -S /tmp/dylanos-src/dylanos-configuration -B /tmp/dylanos-src/dylanos-configuration/build -GNinja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
 chroot "$CHROOT" cmake --build /tmp/dylanos-src/dylanos-configuration/build --parallel "$BUILD_JOBS"
 chroot "$CHROOT" cmake --install /tmp/dylanos-src/dylanos-configuration/build
+# DylanOS Session Reveal: puente QML y monitor de encendido/desbloqueo de pantalla.
+mkdir -p "$CHROOT/tmp/dylanos-src/dylanos-session-reveal"
+cp -a "$ROOT/apps/dylanos-session-reveal/." "$CHROOT/tmp/dylanos-src/dylanos-session-reveal/"
+chroot "$CHROOT" cmake -S /tmp/dylanos-src/dylanos-session-reveal -B /tmp/dylanos-src/dylanos-session-reveal/build -GNinja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+chroot "$CHROOT" cmake --build /tmp/dylanos-src/dylanos-session-reveal/build --parallel "$BUILD_JOBS"
+chroot "$CHROOT" env QT_QPA_PLATFORM=offscreen \
+    ctest --test-dir /tmp/dylanos-src/dylanos-session-reveal/build --output-on-failure
+chroot "$CHROOT" cmake --install /tmp/dylanos-src/dylanos-session-reveal/build
 # DylanOS Store: fork nativo de Discover (libdiscover + UI del prototipo).
 mkdir -p "$CHROOT/tmp/dylanos-src/dylanos-store" "$CHROOT/tmp/dylanos-src/catalog"
 cp -a "$ROOT/apps/dylanos-store/src/." "$CHROOT/tmp/dylanos-src/dylanos-store/"

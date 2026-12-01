@@ -13,6 +13,7 @@ import "WidgetTokens.js" as Tokens
 Item {
     id: shell
 
+    readonly property bool isWidgetShell: true
     property string title: ""
     property string subtitle: ""
     property string variant: PlasmaCore.Theme.textColor.hsvValue > 0.5 ? Tokens.variantDark : Tokens.variantLight

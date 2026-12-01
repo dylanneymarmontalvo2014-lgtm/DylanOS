@@ -579,6 +579,12 @@
       entrada.classList.remove('is-error');
     }
     ocultarError();
+    const columnas = $('dylanos-columnas');
+    if (columnas) {
+      columnas.style.transition = 'opacity 260ms cubic-bezier(0.23, 1, 0.32, 1), transform 260ms cubic-bezier(0.23, 1, 0.32, 1)';
+      columnas.style.opacity = '0';
+      columnas.style.transform = 'scale(0.97)';
+    }
   }
 
   function accesoFallido(mensaje) {

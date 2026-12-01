@@ -8,6 +8,7 @@ BorderSize=Tiny
 [Plugins]
 blurEnabled=true
 translucencyEnabled=true
+dylanos-desktop-revealEnabled=true
 contrastEnabled=false
 slideEnabled=false
 glideEnabled=false
