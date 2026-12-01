@@ -473,11 +473,29 @@ bool CrimsonGlassService::writeUserPlasmaTheme() const
   "X-Plasma-FallbackPackage": "DylanOS-Crimson"
 }
 )JSON");
+    // Los paneles del diseño Órbita son píldoras con su sombra y sus márgenes
+    // (scripts/gen-panel-background.py). Se copia el SVG del estilo del
+    // sistema y solo cambia la opacidad del relleno; si no está instalado, se
+    // usa el marco redondeado de siempre.
+    const auto panel = [&](double opacity) {
+        const QString path = QStandardPaths::locate(QStandardPaths::GenericDataLocation,
+            QStringLiteral("plasma/desktoptheme/DylanOS-Crimson/translucent/widgets/panel-background.svg"));
+        QFile source(path);
+        if (path.isEmpty() || !source.open(QIODevice::ReadOnly | QIODevice::Text))
+            return frame(opacity);
+        QString svg = QString::fromUtf8(source.readAll());
+        static const QRegularExpression fill(
+            QStringLiteral("fill-opacity=\"[0-9.]+\"(?= data-dylanos=\"relleno\")"));
+        if (!svg.contains(fill))
+            return frame(opacity);
+        svg.replace(fill, QStringLiteral("fill-opacity=\"%1\"").arg(decimal(opacity)));
+        return svg;
+    };
     bool ok = writeText(root + QStringLiteral("/metadata.json"), metadata);
     ok = writeText(root + QStringLiteral("/widgets/panel-background.svg"),
-                   frame(std::max(0.96, panelOpacity))) && ok;
+                   panel(std::max(0.96, panelOpacity))) && ok;
     ok = writeText(root + QStringLiteral("/translucent/widgets/panel-background.svg"),
-                   frame(panelOpacity)) && ok;
+                   panel(panelOpacity)) && ok;
     ok = writeText(root + QStringLiteral("/dialogs/background.svg"),
                    frame(std::max(0.96, menuOpacity))) && ok;
     ok = writeText(root + QStringLiteral("/translucent/dialogs/background.svg"),

@@ -1,4 +1,20 @@
 // Initial layout for new profiles. Never remove an existing user's panels.
+//
+// Diseño Órbita en Crimson: arriba no hay una barra sino islas sueltas.
+// - A la izquierda, el botón redondo del menú con el logotipo de DylanOS.
+// - Al centro, la isla negra con la hora y lo que está sonando
+//   (com.dylanos.isla).
+// - A la derecha, un círculo por botón: Spotlight, red, volumen, batería y el
+//   Centro de Control.
+// Abajo va el DylanOS Dock, con la papelera y la bandeja del sistema al final.
+// El estilo de Plasma (scripts/gen-panel-background.py) les da la forma de
+// píldora o de círculo.
+//
+// Las islas esquivan las ventanas en vez de reservar espacio: en Wayland,
+// KWin pone uno debajo de otro los paneles de un mismo borde que reservan
+// espacio, y un panel que no reserva queda debajo de los que sí. Así todas
+// quedan en la misma fila; cuando una ventana las tapa se esconden y vuelven
+// al acercar el puntero al borde de arriba.
 var allDesktops = desktops();
 for (var i = 0; i < allDesktops.length; i++) {
     var desktop = allDesktops[i];
@@ -7,61 +23,56 @@ for (var i = 0; i < allDesktops.length; i++) {
     desktop.writeConfig("Image", "file:///usr/share/wallpapers/DylanOS/dylanos-default.png");
 }
 
-// Barra superior tipo barra de menú (estilo macOS Tahoe): logotipo, nombre de
-// la aplicación activa y sus menús de acciones (Archivo, Editar, Ver, ...) a
-// la izquierda; el área de estado y el reloj pegados al borde derecho.
-//
-// No es flotante y no se oculta: una barra de menú debe mostrar sus elementos
-// completos y siempre disponibles. Un panel flotante reserva margen perimetral
-// para sus esquinas, y con 32 px de alto ese margen recortaba el área de estado
-// y el reloj (por eso el alto se calcula sobre la unidad de la retícula).
 var panelUnit = (typeof gridUnit === "number" && gridUnit > 0) ? gridUnit : 18;
-var menuBar = new Panel;
-menuBar.location = "top";
-menuBar.height = Math.round(panelUnit * 2);
-menuBar.floating = false;
-menuBar.opacity = "translucent";
-// Con "letwindowscover" las ventanas maximizadas no la cubren (sigue
-// reservando su franja), pero una app a pantalla completa SÍ la cubre:
-// la barra superior se oculta sola en juegos, vídeo y fullscreen.
-menuBar.hiding = "letwindowscover";
+var altoIsla = 48;
+// Una isla de un solo ícono mide 4 px más de ancho que de alto (el margen
+// que Plasma deja entre applets). Los paneles de largo fijo cuentan además el
+// margen flotante de 8 px de cada lado.
+var anchoBoton = altoIsla + 4;
+var margenFlotante = 8;
+var hueco = 8;
 
-var launcher = menuBar.addWidget("org.kde.plasma.kickoff");
+function isla(alineacion) {
+    var panel = new Panel;
+    panel.location = "top";
+    panel.height = altoIsla;
+    panel.floating = true;
+    panel.lengthMode = "fit";
+    panel.alignment = alineacion;
+    panel.hiding = "dodgewindows";
+    panel.opacity = "translucent";
+    return panel;
+}
+
+// Un círculo de largo fijo: Plasma no respeta el desplazamiento de los
+// paneles «ajustar al contenido» y además los deja un poco más anchos.
+function circulo(alineacion, desplazamiento) {
+    var panel = isla(alineacion);
+    panel.lengthMode = "custom";
+    panel.minimumLength = anchoBoton + 2 * margenFlotante;
+    panel.maximumLength = anchoBoton + 2 * margenFlotante;
+    panel.length = anchoBoton + 2 * margenFlotante;
+    panel.offset = desplazamiento;
+    return panel;
+}
+
+// Botón del menú: un círculo con la D.
+var launcher = circulo("left", 0).addWidget("org.kde.plasma.kickoff");
 launcher.currentConfigGroup = ["General"];
 launcher.writeConfig("icon", "distributor-logo-dylanos");
 
-// Nombre de la aplicación activa, en negrita.
-menuBar.addWidget("com.dylanos.activeapp");
+// Isla central: la hora y, cuando algo suena, la canción.
+isla("center").addWidget("com.dylanos.isla");
 
-// Los menús de acciones de la aplicación van pegados a su nombre: el separador
-// elástico se coloca DESPUÉS de ellos, de modo que el nombre y sus menús nunca
-// se separan ni se cruzan, y todo el espacio libre queda entre el menú y el
-// área de estado.
-menuBar.addWidget("org.kde.plasma.appmenu");
-
-menuBar.addWidget("org.kde.plasma.panelspacer");
-
-// DylanOS NO incluye el cambiador de escritorios (org.kde.plasma.pager) en la
-// barra superior: ese elemento nunca debe aparecer. Los escritorios virtuales
-// se gestionan con los atajos de KWin y el gestor de tareas del dock inferior.
-
-menuBar.addWidget("org.kde.plasma.systemtray");
-
-// Búsqueda (lupa) que lanza DylanOS Spotlight, como en el preview.
-menuBar.addWidget("com.dylanos.search");
-
-// Centro de Control de DylanOS: campana con badge que despliega las
-// notificaciones y los controles rápidos del preview (Wi-Fi, Bluetooth,
-// No molestar, Modo oscuro, brillo, volumen, reproductor).
-menuBar.addWidget("com.dylanos.controlcenter");
-
-var clock = menuBar.addWidget("org.kde.plasma.digitalclock");
-clock.currentConfigGroup = ["Appearance"];
-clock.writeConfig("showDate", true);
-clock.writeConfig("dateFormat", "custom");
-clock.writeConfig("customDateFormat", "ddd dd 'de' MMM");
-// 12 horas con AM/PM, como en el preview ("9:09 AM").
-clock.writeConfig("use24hFormat", 1);
+// Círculos de la derecha, de derecha a izquierda. DylanOS NO incluye el
+// cambiador de escritorios (org.kde.plasma.pager): los escritorios virtuales
+// se gestionan con los atajos de KWin y el dock.
+var botones = ["com.dylanos.controlcenter", "org.kde.plasma.battery",
+               "org.kde.plasma.volume", "org.kde.plasma.networkmanagement",
+               "com.dylanos.search"];
+for (var b = 0; b < botones.length; b++) {
+    circulo("right", b * (anchoBoton + hueco)).addWidget(botones[b]);
+}
 
 // Dock inferior flotante de DylanOS con ocultamiento inteligente
 // (dodgewindows: se esconde salvo que una ventana lo necesite; las ventanas
@@ -88,3 +99,50 @@ dockApplet.writeConfig("profile", "bigSur");
 dockApplet.writeConfig("zoomPercent", 145);
 dockApplet.writeConfig("intelligentHide", true);
 dock.addWidget("org.kde.plasma.trash");
+
+// La bandeja va al final del dock, sin lo que ya tiene su círculo arriba:
+// solo se ve su flecha y los íconos de las apps que la usan (Steam, Discord…).
+var bandeja = dock.addWidget("org.kde.plasma.systemtray");
+var idBandeja = bandeja.readConfig ? bandeja.readConfig("SystrayContainmentId") : null;
+var dentro = (idBandeja && typeof desktopById === "function") ? desktopById(idBandeja) : null;
+if (dentro) {
+    dentro.currentConfigGroup = ["General"];
+    var arriba = botones.concat(["org.kde.plasma.notifications", "org.kde.plasma.mediacontroller"]);
+    var extra = String(dentro.readConfig("extraItems") || "").split(",").filter(function (item) {
+        return item.length > 0 && arriba.indexOf(item) < 0;
+    });
+    dentro.writeConfig("hiddenItems", arriba.concat(extra).join(","));
+    // extraItems va al último: la bandeja ya cargó su configuración al
+    // crearse y solo la vuelve a leer (con hiddenItems) cuando cambia esta
+    // lista. Al revés, en el primer inicio se colaban el brillo y el teclado.
+    dentro.writeConfig("extraItems", extra.join(","));
+}
+
+// Widget Órbita a la derecha del escritorio: la hora dentro de un anillo
+// carmesí y las burbujas de CPU, memoria y disco. Los widgets de la galería
+// (reloj, calendario y clima) los pone dylanos-widget-layout a la izquierda,
+// solo en el sistema instalado.
+if (allDesktops.length > 0 && typeof screenGeometry === "function") {
+    var escritorio = allDesktops[0];
+    var pantalla = screenGeometry(escritorio.screen);
+    if (pantalla && pantalla.width > 0 && pantalla.height > 0) {
+        // En pantallas bajitas el widget se encoge para no chocar con el dock.
+        var ancho = Math.round(panelUnit * 19);
+        var alto = Math.round(panelUnit * 26);
+        var libre = pantalla.height - altoIsla - dock.height - 4 * panelUnit;
+        if (alto > libre) {
+            ancho = Math.round(ancho * libre / alto);
+            alto = Math.round(libre);
+        }
+        var x = pantalla.width - ancho - Math.round(Math.max(panelUnit * 2, pantalla.width * 0.05));
+        var y = altoIsla + Math.round(panelUnit * 2);
+        var orbita = escritorio.addWidget("com.dylanos.orbita", x, y, ancho, alto);
+
+        // Guarda la posición: sin esto Plasma acomoda el widget arriba a la
+        // izquierda la siguiente vez que arranca.
+        var geometria = "Applet-" + orbita.id + ":" + x + "," + y + "," + ancho + "," + alto + ",0;";
+        escritorio.currentConfigGroup = [];
+        escritorio.writeConfig("ItemGeometries-" + pantalla.width + "x" + pantalla.height, geometria);
+        escritorio.writeConfig("ItemGeometriesHorizontal", geometria);
+    }
+}

@@ -153,7 +153,20 @@ class ColorSchemeTest(unittest.TestCase):
         theme = ROOT / "themes/plasma/DylanOS-Crimson"
         desktop_entry = (theme / "metadata.desktop").read_text(encoding="utf-8")
         self.assertIn("[BlurBehindEffect]\nenabled=true", desktop_entry)
-        for relative in ("translucent/widgets/panel-background.svg", "translucent/dialogs/background.svg"):
+        # Los paneles del diseño Órbita son píldoras generadas por
+        # scripts/gen-panel-background.py: nueve piezas, máscara para el
+        # desenfoque, sombra y márgenes, con el relleno marcado para que
+        # Crimson Glass ajuste su opacidad.
+        for style in ("DylanOS-Crimson", "DylanOS-Crimson-Glass"):
+            for relative in ("widgets/panel-background.svg", "translucent/widgets/panel-background.svg"):
+                content = (ROOT / "themes/plasma" / style / relative).read_text(encoding="utf-8")
+                for element in ("center", "topleft", "bottomright", "mask-center", "shadow-top",
+                                "hint-top-margin", "thick-hint-top-margin", "hint-stretch-borders"):
+                    self.assertIn(f'id="{element}"', content, (style, relative, element))
+                self.assertIn('data-dylanos="relleno"', content)
+                self.assertIn('A24,24', content)
+                self.assertEqual(content.count("<g "), content.count("</g>"))
+        for relative in ("translucent/dialogs/background.svg",):
             content = (theme / relative).read_text(encoding="utf-8")
             self.assertIn('<g opacity="0.84">', content)
             self.assertIn('id="center"', content)

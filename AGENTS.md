@@ -97,7 +97,12 @@ técnica viva: `docs/architecture.md`. Este archivo es el índice operativo de r
 - `apps/com.dylanos.dashboard/` — plasmoid histórico; staging lo elimina y no se incluye en el layout actual.
 - `apps/com.dylanos.dock/`, `apps/com.dylanos.activeapp/`, `apps/com.dylanos.search/`,
   `apps/dylanos-control-center/` — Plasmoids (dock alternativo, nombre de app activa,
-  lupa que lanza Spotlight, centro de control con bandeja).
+  lupa que lanza Spotlight, centro de control con bandeja). El diseño Órbita ya no usa
+  `com.dylanos.activeapp`: la búsqueda y el centro de control van cada uno en su círculo.
+- `apps/com.dylanos.isla/`, `apps/com.dylanos.orbita/` — Plasmoids del diseño Órbita: la
+  isla negra del centro de arriba (hora y música por MPRIS) y el reloj en anillo carmesí
+  con burbujas de CPU, memoria y disco a la derecha del escritorio. El fondo en píldora de
+  los paneles sale de `scripts/gen-panel-background.py`.
 - `apps/dylanos-widgets-clock/`, `apps/dylanos-widgets-calendar/`,
   `apps/dylanos-widgets-weather/`, `apps/dylanos-widgets-battery/`,
   `apps/dylanos-widgets-resources/`, `apps/dylanos-widgets-network/`,

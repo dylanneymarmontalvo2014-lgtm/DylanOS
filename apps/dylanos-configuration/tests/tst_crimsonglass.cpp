@@ -22,6 +22,7 @@ private slots:
     void restoreRemovesOriginallyMissingKey();
     void applyWritesKWinAndToolkitMappings();
     void applyGeneratesUserSurfaceProfile();
+    void applyCopiesPillPanelFromSystemStyle();
     void lowPowerDisablesExpensiveEffects();
     void failedApplyRestoresEarlierTargets();
     void applyIsIdempotent();
@@ -38,10 +39,15 @@ void CrimsonGlassServiceTest::init()
     qputenv("DYLANOS_CRIMSON_TEST_CAPABILITIES", "full");
     qunsetenv("DYLANOS_CRIMSON_RENDERER");
     qunsetenv("KDE_ANIMATION_DURATION_FACTOR");
+    // Sin el estilo del sistema a la vista: cada prueba decide si lo instala.
+    qputenv("XDG_DATA_HOME", (m_root->path() + QStringLiteral("/data")).toUtf8());
+    qputenv("XDG_DATA_DIRS", (m_root->path() + QStringLiteral("/sistema")).toUtf8());
 }
 
 void CrimsonGlassServiceTest::cleanup()
 {
+    qunsetenv("XDG_DATA_HOME");
+    qunsetenv("XDG_DATA_DIRS");
     qunsetenv("DYLANOS_CRIMSON_TEST_ROOT");
     qunsetenv("DYLANOS_CRIMSON_RENDERER");
     qunsetenv("DYLANOS_CRIMSON_TEST_CAPABILITIES");
@@ -283,6 +289,38 @@ void CrimsonGlassServiceTest::applyGeneratesUserSurfaceProfile()
     QFile dialogs(theme + QStringLiteral("/translucent/dialogs/background.svg"));
     QVERIFY(dialogs.open(QIODevice::ReadOnly | QIODevice::Text));
     QVERIFY(QString::fromUtf8(dialogs.readAll()).contains(QStringLiteral("fill-opacity=\"0.73\"")));
+}
+
+void CrimsonGlassServiceTest::applyCopiesPillPanelFromSystemStyle()
+{
+    const QString style = m_root->path()
+        + QStringLiteral("/sistema/plasma/desktoptheme/DylanOS-Crimson/translucent/widgets");
+    QVERIFY(QDir().mkpath(style));
+    QFile pill(style + QStringLiteral("/panel-background.svg"));
+    QVERIFY(pill.open(QIODevice::WriteOnly | QIODevice::Text));
+    pill.write("<svg><g id=\"center\"><rect fill-opacity=\"0.82\" data-dylanos=\"relleno\"/>"
+               "<rect fill-opacity=\"0.1\"/></g><rect id=\"hint-top-margin\"/></svg>");
+    pill.close();
+
+    CrimsonGlassService service;
+    QVERIFY(service.setOption(QStringLiteral("glassIntensity"), 100));
+    QVERIFY(service.setOption(QStringLiteral("panelTransparency"), 80));
+    QVERIFY(service.apply());
+
+    const QString theme = m_root->path()
+        + QStringLiteral("/.local/share/plasma/desktoptheme/DylanOS-Crimson-Glass");
+    QFile panel(theme + QStringLiteral("/translucent/widgets/panel-background.svg"));
+    QVERIFY(panel.open(QIODevice::ReadOnly | QIODevice::Text));
+    const QString panelSvg = QString::fromUtf8(panel.readAll());
+    // Solo cambia la opacidad del relleno; el borde y las pistas se quedan.
+    QVERIFY(panelSvg.contains(QStringLiteral("fill-opacity=\"0.64\" data-dylanos=\"relleno\"")));
+    QVERIFY(panelSvg.contains(QStringLiteral("<rect fill-opacity=\"0.1\"/>")));
+    QVERIFY(panelSvg.contains(QStringLiteral("hint-top-margin")));
+
+    QFile solid(theme + QStringLiteral("/widgets/panel-background.svg"));
+    QVERIFY(solid.open(QIODevice::ReadOnly | QIODevice::Text));
+    QVERIFY(QString::fromUtf8(solid.readAll()).contains(
+        QStringLiteral("fill-opacity=\"0.96\" data-dylanos=\"relleno\"")));
 }
 
 void CrimsonGlassServiceTest::applyIsIdempotent()

@@ -15,11 +15,13 @@ la arquitectura **real** del repositorio tras la iteración de ingeniería de 20
    (monitor real de procesos y recursos, con núcleo Rust y UI Qt6/QML propia) y
    `dylanos-browser`, fork Gecko/Zen empaquetado
    como navegador predeterminado a partir de un candidato local verificado.
-3. **Shell del escritorio**: paneles Plasma generados por el layout del look-and-feel
-   (`org.dylanos.crimson`) con plasmoids propios (`com.dylanos.activeapp`,
-   `com.dylanos.search`, `com.dylanos.controlcenter`) y `com.dylanos.dock` como
-   dock inferior con zoom suave al pasar el cursor. El layout inicial no añade widgets
-   sobre el escritorio; el antiguo `com.dylanos.dashboard` permanece como fuente histórica,
+3. **Shell del escritorio (diseño Órbita)**: paneles Plasma generados por el layout del
+   look-and-feel (`org.dylanos.crimson`). Arriba no hay una barra sino islas sueltas: el
+   botón redondo del menú, la isla negra `com.dylanos.isla` (hora y música por MPRIS) y un
+   círculo por botón (`com.dylanos.search`, red, volumen, batería y
+   `com.dylanos.controlcenter`). Abajo, `com.dylanos.dock` como dock con zoom suave, la
+   papelera y la bandeja. El layout inicial solo añade el reloj en anillo
+   `com.dylanos.orbita` a la derecha del escritorio; el antiguo `com.dylanos.dashboard` permanece como fuente histórica,
    pero staging lo elimina de la imagen. **DylanOS Widgets** añade widgets nativos
    (`com.dylanos.widgets.{clock,calendar,weather}`) solo en sistema instalado: la
    sesión live queda sin ninguno y, en el primer inicio de sesión de cada usuario,
@@ -67,10 +69,15 @@ la arquitectura **real** del repositorio tras la iteración de ingeniería de 20
   que translucir, y KWin 6.3 no transluce el cuerpo de la ventana activa de terceros; el
   selector (`dylanos-configuration` → Personalización → Apariencia) aplica y descarga el
   efecto sin cerrar sesión.
-- **Barra superior (menú)**: panel Plasma con `hiding=letwindowscover` — KWin cubre la
-  barra solo con ventanas a **pantalla completa real** (integración con el gestor de
-  ventanas, sin temporizadores ni heurísticas de tamaño). Ventanas maximizadas NO la cubren.
-- **Dock inferior**: panel flotante `dodgewindows` centrado con el plasmoid `com.dylanos.dock` y la papelera. El applet usa `TaskManager.TasksModel`; al pasar el cursor agranda el icono enfocado y escala suavemente los dos vecinos a cada lado.
+- **Islas de arriba**: un panel flotante por isla, todos con `hiding=dodgewindows`. En
+  Wayland, KWin pone uno debajo de otro los paneles de un mismo borde que reservan espacio,
+  así que la única forma de tenerlos en la misma fila es que ninguno reserve: cuando una
+  ventana los tapa se esconden y vuelven al acercar el puntero al borde. Los círculos son
+  paneles de largo fijo (68 px) con desplazamiento, porque Plasma ignora el desplazamiento
+  de los paneles «ajustar al contenido». El fondo en píldora sale de
+  `scripts/gen-panel-background.py` (estilos DylanOS-Crimson y Crimson-Glass); Crimson
+  Glass lo copia a la carpeta del usuario y solo cambia la opacidad del relleno.
+- **Dock inferior**: panel flotante `dodgewindows` centrado con el plasmoid `com.dylanos.dock`, la papelera y la bandeja del sistema (solo su flecha y los íconos de las apps; lo que ya tiene su círculo arriba va escondido). El applet usa `TaskManager.TasksModel`; al pasar el cursor agranda el icono enfocado y escala suavemente los dos vecinos a cada lado.
 
 ## 3. DylanOS Explorer (apps/dylanos-explorer)
 
