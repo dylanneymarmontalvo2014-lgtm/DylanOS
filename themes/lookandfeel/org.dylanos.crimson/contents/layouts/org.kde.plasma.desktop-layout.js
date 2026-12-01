@@ -4,7 +4,7 @@
 // - A la izquierda, el botón redondo del menú con el logotipo de DylanOS.
 // - Al centro, la isla negra con la hora y lo que está sonando
 //   (com.dylanos.isla).
-// - A la derecha, un círculo por botón: Spotlight, red, volumen, batería y el
+// - A la derecha, una píldora con Spotlight, red, volumen, batería y el
 //   Centro de Control.
 // Abajo va el DylanOS Dock, con la papelera y la bandeja del sistema al final.
 // El estilo de Plasma (scripts/gen-panel-background.py) les da la forma de
@@ -15,6 +15,11 @@
 // espacio, y un panel que no reserva queda debajo de los que sí. Así todas
 // quedan en la misma fila; cuando una ventana las tapa se esconden y vuelven
 // al acercar el puntero al borde de arriba.
+//
+// Son solo tres islas a propósito: Plasma reserva para los íconos y widgets
+// del escritorio el grueso de CADA panel de arriba como si estuvieran
+// apilados (64 px por isla flotante). Con un círculo por botón eran siete
+// islas y 448 px del escritorio perdidos.
 var allDesktops = desktops();
 for (var i = 0; i < allDesktops.length; i++) {
     var desktop = allDesktops[i];
@@ -30,7 +35,6 @@ var altoIsla = 48;
 // margen flotante de 8 px de cada lado.
 var anchoBoton = altoIsla + 4;
 var margenFlotante = 8;
-var hueco = 8;
 
 function isla(alineacion) {
     var panel = new Panel;
@@ -64,14 +68,15 @@ launcher.writeConfig("icon", "distributor-logo-dylanos");
 // Isla central: la hora y, cuando algo suena, la canción.
 isla("center").addWidget("com.dylanos.isla");
 
-// Círculos de la derecha, de derecha a izquierda. DylanOS NO incluye el
-// cambiador de escritorios (org.kde.plasma.pager): los escritorios virtuales
-// se gestionan con los atajos de KWin y el dock.
-var botones = ["com.dylanos.controlcenter", "org.kde.plasma.battery",
-               "org.kde.plasma.volume", "org.kde.plasma.networkmanagement",
-               "com.dylanos.search"];
+// Píldora de la derecha. DylanOS NO incluye el cambiador de escritorios
+// (org.kde.plasma.pager): los escritorios virtuales se gestionan con los
+// atajos de KWin y el dock.
+var botones = ["com.dylanos.search", "org.kde.plasma.networkmanagement",
+               "org.kde.plasma.volume", "org.kde.plasma.battery",
+               "com.dylanos.controlcenter"];
+var derecha = isla("right");
 for (var b = 0; b < botones.length; b++) {
-    circulo("right", b * (anchoBoton + hueco)).addWidget(botones[b]);
+    derecha.addWidget(botones[b]);
 }
 
 // Dock inferior flotante de DylanOS con ocultamiento inteligente
@@ -118,6 +123,9 @@ if (dentro) {
     dentro.writeConfig("extraItems", extra.join(","));
 }
 
+// Lo que Plasma reserva arriba: 64 px por cada isla flotante.
+var reservaArriba = 3 * (altoIsla + 2 * margenFlotante);
+
 // Widget Órbita a la derecha del escritorio: la hora dentro de un anillo
 // carmesí y las burbujas de CPU, memoria y disco. Los widgets de la galería
 // (reloj, calendario y clima) los pone dylanos-widget-layout a la izquierda,
@@ -129,13 +137,13 @@ if (allDesktops.length > 0 && typeof screenGeometry === "function") {
         // En pantallas bajitas el widget se encoge para no chocar con el dock.
         var ancho = Math.round(panelUnit * 19);
         var alto = Math.round(panelUnit * 26);
-        var libre = pantalla.height - altoIsla - dock.height - 4 * panelUnit;
+        var libre = pantalla.height - reservaArriba - dock.height - 2 * margenFlotante - 2 * panelUnit;
         if (alto > libre) {
             ancho = Math.round(ancho * libre / alto);
             alto = Math.round(libre);
         }
         var x = pantalla.width - ancho - Math.round(Math.max(panelUnit * 2, pantalla.width * 0.05));
-        var y = altoIsla + Math.round(panelUnit * 2);
+        var y = reservaArriba + Math.round(panelUnit);
         var orbita = escritorio.addWidget("com.dylanos.orbita", x, y, ancho, alto);
 
         // Guarda la posición: sin esto Plasma acomoda el widget arriba a la

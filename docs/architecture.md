@@ -17,9 +17,9 @@ la arquitectura **real** del repositorio tras la iteración de ingeniería de 20
    como navegador predeterminado a partir de un candidato local verificado.
 3. **Shell del escritorio (diseño Órbita)**: paneles Plasma generados por el layout del
    look-and-feel (`org.dylanos.crimson`). Arriba no hay una barra sino islas sueltas: el
-   botón redondo del menú, la isla negra `com.dylanos.isla` (hora y música por MPRIS) y un
-   círculo por botón (`com.dylanos.search`, red, volumen, batería y
-   `com.dylanos.controlcenter`). Abajo, `com.dylanos.dock` como dock con zoom suave, la
+   botón redondo del menú, la isla negra `com.dylanos.isla` (hora y música por MPRIS) y una
+   píldora a la derecha con `com.dylanos.search`, red, volumen, batería y
+   `com.dylanos.controlcenter`. Abajo, `com.dylanos.dock` como dock con zoom suave, la
    papelera y la bandeja. El layout inicial solo añade el reloj en anillo
    `com.dylanos.orbita` a la derecha del escritorio; el antiguo `com.dylanos.dashboard` permanece como fuente histórica,
    pero staging lo elimina de la imagen. **DylanOS Widgets** añade widgets nativos
@@ -72,12 +72,15 @@ la arquitectura **real** del repositorio tras la iteración de ingeniería de 20
 - **Islas de arriba**: un panel flotante por isla, todos con `hiding=dodgewindows`. En
   Wayland, KWin pone uno debajo de otro los paneles de un mismo borde que reservan espacio,
   así que la única forma de tenerlos en la misma fila es que ninguno reserve: cuando una
-  ventana los tapa se esconden y vuelven al acercar el puntero al borde. Los círculos son
-  paneles de largo fijo (68 px) con desplazamiento, porque Plasma ignora el desplazamiento
-  de los paneles «ajustar al contenido». El fondo en píldora sale de
+  ventana los tapa se esconden y vuelven al acercar el puntero al borde. Son solo tres
+  islas a propósito: Plasma 6.3 resta del área de widgets e íconos del escritorio el grueso
+  de CADA panel de arriba como si estuvieran apilados (64 px por isla flotante, aunque
+  esquive ventanas); con un círculo por botón eran siete islas y 448 px perdidos, y Plasma
+  bajaba el reloj Órbita hasta casi el dock. El botón del menú es un panel de largo fijo
+  (68 px) para que quede redondo; la isla del centro y la píldora se ajustan al contenido. El fondo en píldora sale de
   `scripts/gen-panel-background.py` (estilos DylanOS-Crimson y Crimson-Glass); Crimson
   Glass lo copia a la carpeta del usuario y solo cambia la opacidad del relleno.
-- **Dock inferior**: panel flotante `dodgewindows` centrado con el plasmoid `com.dylanos.dock`, la papelera y la bandeja del sistema (solo su flecha y los íconos de las apps; lo que ya tiene su círculo arriba va escondido). El applet usa `TaskManager.TasksModel`; al pasar el cursor agranda el icono enfocado y escala suavemente los dos vecinos a cada lado.
+- **Dock inferior**: panel flotante `dodgewindows` centrado con el plasmoid `com.dylanos.dock`, la papelera y la bandeja del sistema (solo su flecha y los íconos de las apps; lo que ya está en la píldora de arriba va escondido). El applet usa `TaskManager.TasksModel`; al pasar el cursor agranda el icono enfocado y escala suavemente los dos vecinos a cada lado.
 
 ## 3. DylanOS Explorer (apps/dylanos-explorer)
 
