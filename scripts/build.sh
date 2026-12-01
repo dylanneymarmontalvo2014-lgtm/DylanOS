@@ -54,6 +54,7 @@ install -D -m 0644 "$ROOT_DIR/configs/plasma/kscreenlockerrc" "$INCLUDES/etc/ske
 
 # Branding and desktop themes.
 install -D -m 0644 "$ROOT_DIR/branding/icons/dylanos.svg" "$INCLUDES/usr/share/icons/hicolor/scalable/apps/dylanos.svg"
+install -D -m 0644 "$ROOT_DIR/branding/icons/dylanos-orbita.svg" "$INCLUDES/usr/share/icons/hicolor/scalable/apps/dylanos-orbita.svg"
 install -D -m 0644 "$ROOT_DIR/branding/wallpapers/dylanos.png" "$INCLUDES/usr/share/backgrounds/dylanos/wallpaper.png"
 install -D -m 0644 "$ROOT_DIR/branding/wallpapers/dylanos.svg" "$INCLUDES/usr/share/backgrounds/dylanos/wallpaper.svg"
 install -D -m 0644 "$ROOT_DIR/themes/plasma/DylanOS.colors" "$INCLUDES/usr/share/color-schemes/DylanOS.colors"
@@ -82,10 +83,13 @@ for lnf in org.dylanos.desktop org.dylanos.light.desktop; do
     install -m 0644 "$lnf_src"/contents/previews/* "$lnf_dest/contents/previews/"
   fi
 done
-# DylanOS system widget (CPU and memory rings).
+# Órbita widget (ring clock plus CPU, memory and disk gauges).
 mkdir -p "$INCLUDES/usr/share/plasma/plasmoids"
 cp -a "$ROOT_DIR/themes/plasma/plasmoids/org.dylanos.sistema" "$INCLUDES/usr/share/plasma/plasmoids/"
-install -D -m 0644 "$ROOT_DIR/configs/plasma/notes/dylanos-bienvenida" "$INCLUDES/etc/skel/.local/share/plasma_notes/dylanos-bienvenida"
+# Plasma style "DylanOS": pill-shaped panels on top of Breeze (anything it lacks falls back to Breeze).
+mkdir -p "$INCLUDES/usr/share/plasma/desktoptheme"
+cp -a "$ROOT_DIR/themes/plasma/desktoptheme/DylanOS" "$INCLUDES/usr/share/plasma/desktoptheme/"
+install -D -m 0644 "$ROOT_DIR/configs/plasma/plasmarc" "$INCLUDES/etc/skel/.config/plasmarc"
 install -D -m 0644 "$ROOT_DIR/themes/gtk/gtk-3.0-settings.ini" "$INCLUDES/etc/skel/.config/gtk-3.0/settings.ini"
 install -D -m 0644 "$ROOT_DIR/themes/gtk/gtk-4.0-settings.ini" "$INCLUDES/etc/skel/.config/gtk-4.0/settings.ini"
 install -D -m 0644 "$ROOT_DIR/themes/sddm/10-dylanos.conf" "$INCLUDES/etc/sddm.conf.d/10-dylanos.conf"

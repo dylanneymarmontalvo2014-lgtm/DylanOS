@@ -46,7 +46,7 @@ El constructor incluye las cuatro categorías de paquetes en cada imagen actual:
 
 `configs/system/rootfs/` se copia al filesystem de la imagen. `configs/plasma/dylanos-welcome.desktop` registra la aplicación en el menú y `dylanos-welcome-autostart.desktop` la inicia una vez por usuario KDE. Las configuraciones de Bash/Zsh y `kdeglobals` se instalan en `/etc/skel` para cuentas nuevas.
 
-Los temas de Plasma, GTK, SDDM, GRUB y Plymouth se instalan desde sus directorios respectivos. Los temas globales `org.dylanos.desktop` (oscuro) y `org.dylanos.light.desktop` (claro) se instalan en `/usr/share/plasma/look-and-feel/` con la disposición propia de barra superior, dock y widgets; `kdeglobals` en `/etc/skel` selecciona el oscuro para cuentas nuevas. El fondo se instala como paquete de Plasma con variantes clara y oscura. Consulta [Identidad visual y escritorio](desktop.md).
+Los temas de Plasma, GTK, SDDM, GRUB y Plymouth se instalan desde sus directorios respectivos. Los temas globales `org.dylanos.desktop` (oscuro) y `org.dylanos.light.desktop` (claro) se instalan en `/usr/share/plasma/look-and-feel/` con la disposición Órbita (tres islas arriba, dock y widget), junto con el estilo de Plasma `DylanOS` en `/usr/share/plasma/desktoptheme/`, que da a los paneles la forma de píldora; `kdeglobals` en `/etc/skel` selecciona el oscuro para cuentas nuevas. El fondo se instala como paquete de Plasma con variantes clara y oscura. Consulta [Identidad visual y escritorio](desktop.md).
 
 ## Instalador
 

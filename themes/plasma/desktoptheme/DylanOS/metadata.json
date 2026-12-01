@@ -1,0 +1,18 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "DylanOS"
+            }
+        ],
+        "Category": "",
+        "Description": "Estilo Órbita de DylanOS: paneles en forma de píldora sobre Breeze",
+        "EnabledByDefault": true,
+        "Id": "DylanOS",
+        "License": "LGPL-2.1-or-later",
+        "Name": "DylanOS",
+        "Version": "1.0",
+        "Website": "https://github.com/dylanneymarmontalvo2014-lgtm/DylanOS"
+    },
+    "X-Plasma-API": "5.0"
+}

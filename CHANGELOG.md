@@ -6,9 +6,10 @@ Cambios importantes del proyecto, inspirados en el formato Keep a Changelog y ve
 
 ### Añadido
 
-- Disposición propia de Plasma: barra superior con reloj centrado, dock flotante centrado que se aparta de las ventanas y widgets en el escritorio (tarjeta con hora, fecha, CPU y memoria, y nota de bienvenida).
+- Diseño **Órbita**: tres islas flotantes en forma de píldora arriba (botón redondo del menú, cápsula con la música y la hora, y bandeja), dock flotante centrado que se aparta de las ventanas y el widget Órbita en el escritorio (reloj en un anillo y medidores redondos de CPU, memoria y disco).
+- Estilo de Plasma **DylanOS** con paneles en forma de píldora, generado con `scripts/gen-panel-background.py`.
 - Tema global claro **DylanOS Claro** con esquema `DylanOSLight` y fondo claro; el tema global oscuro **DylanOS** pasa a ser el de cuentas nuevas.
-- Widget propio **DylanOS: hora y sistema** (`org.dylanos.sistema`).
+- Widget propio **DylanOS Órbita: hora y sistema** (`org.dylanos.sistema`).
 - Fondo de pantalla como paquete de Plasma con variantes clara y oscura que cambian solas con el esquema de color.
 - README visual con banner y paleta derivada de los temas de DylanOS.
 - Guías de estado, identidad visual y escritorio, y alcance de pruebas.

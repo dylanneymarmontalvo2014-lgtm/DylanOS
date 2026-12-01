@@ -174,6 +174,26 @@ for plugin in re.findall(r'"(org\.dylanos\.[a-z.]+)"', layout):
         errors.append(f'layout uses missing widget {plugin}')
 if not (root / 'themes/plasma/plasmoids/org.dylanos.sistema/contents/ui/main.qml').is_file():
     errors.append('missing DylanOS system widget QML')
+if not (root / 'branding/icons/dylanos-orbita.svg').is_file():
+    errors.append('missing round launcher icon dylanos-orbita.svg')
+# Plasma style: the pill panel needs every frame piece, its mask and its margins.
+import xml.etree.ElementTree as ET
+style = root / 'themes/plasma/desktoptheme/DylanOS'
+pieces = ['topleft', 'top', 'topright', 'left', 'center', 'right', 'bottomleft', 'bottom', 'bottomright']
+needed = pieces + [f'mask-{p}' for p in pieces] + [f'shadow-{p}' for p in pieces] + [
+    'thick-center', 'hint-top-margin', 'hint-bottom-margin', 'hint-left-margin', 'hint-right-margin',
+    'thick-hint-top-margin', 'thick-hint-bottom-margin', 'thick-hint-left-margin', 'thick-hint-right-margin']
+for variant in ['widgets', 'solid/widgets', 'translucent/widgets']:
+    svg = style / variant / 'panel-background.svg'
+    if not svg.is_file():
+        errors.append(f'missing Plasma style file {svg.relative_to(root)}')
+        continue
+    ids = {el.get('id') for el in ET.parse(svg).iter()}
+    for element in needed:
+        if element not in ids:
+            errors.append(f'{svg.relative_to(root)} has no element {element}')
+if "name=DylanOS" not in (root / 'configs/plasma/plasmarc').read_text():
+    errors.append('configs/plasma/plasmarc does not select the DylanOS Plasma style')
 
 if errors:
     print('DylanOS checks failed:')

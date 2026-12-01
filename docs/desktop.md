@@ -44,23 +44,25 @@ Los dos esquemas definen todos los grupos de color de Plasma (ventana, vista, bo
 El fondo se instala como paquete de Plasma en `/usr/share/wallpapers/DylanOS/`, con `images/` (claro) e `images_dark/` (oscuro): Plasma elige solo la variante según el esquema de color activo.
 
 <p align="center">
-  <img src="assets/widgets-oscuro.png" alt="DylanOS con el tema oscuro" width="49%">
-  <img src="assets/widgets-claro.png" alt="DylanOS Claro" width="49%">
+  <img src="assets/widgets-oscuro.png" alt="Diseño Órbita de DylanOS con el tema oscuro: tres islas arriba, dock y widget Órbita" width="49%">
+  <img src="assets/widgets-claro.png" alt="Diseño Órbita de DylanOS con el tema claro" width="49%">
 </p>
 
-## Panel, dock y widgets
+## Diseño Órbita: islas, dock y widgets
 
 La disposición está en `themes/plasma/layout/org.kde.plasma.desktop-layout.js` y se copia a los dos temas globales. Plasma la ejecuta la primera vez que una cuenta nueva abre sesión (también la sesión live) y cada vez que se aplica un tema global DylanOS con «Disposición del escritorio» marcado.
 
-- **Barra superior:** menú de aplicaciones con el logo de DylanOS, ventana activa, reloj con fecha al centro y bandeja del sistema a la derecha.
-- **Dock inferior:** flotante, centrado, del tamaño de su contenido y se aparta cuando una ventana lo tapa. Trae Dolphin, Firefox ESR, Konsole, Discover y Configuración del sistema, más la papelera.
-- **Widgets del escritorio:** una columna a la derecha con la tarjeta **DylanOS: hora y sistema** (hora, fecha y anillos de uso de CPU y memoria) y una nota de bienvenida editable (`configs/plasma/notes/dylanos-bienvenida`, copiada a `/etc/skel/.local/share/plasma_notes/`). Las posiciones quedan guardadas para la resolución de la pantalla, así que no se mueven al reiniciar la sesión.
+- **Tres islas arriba en vez de una barra:** a la izquierda, el botón redondo del menú (`branding/icons/dylanos-orbita.svg`); al centro, una cápsula con lo que está sonando y la hora con la fecha; a la derecha, la bandeja del sistema. Son tres paneles flotantes de 48 px con «Ajustar al contenido» y alineados a la izquierda, al centro y a la derecha. Esquivan las ventanas en vez de reservar espacio: en Wayland, KWin pone uno debajo de otro los paneles de un mismo borde que reservan espacio, así que es la única forma de tenerlos en la misma fila. Cuando una ventana los tapa (por ejemplo, una maximizada) se esconden, y vuelven al acercar el puntero al borde de arriba.
+- **Dock inferior:** flotante, centrado, del tamaño de su contenido y se aparta cuando una ventana lo tapa. Trae Dolphin, Firefox ESR, Konsole, Discover y Configuración del sistema, más la papelera, con los íconos normales de cada app.
+- **Widget Órbita:** a la derecha del escritorio, sobre los anillos del fondo, la hora dentro de un anillo (el anillo grueso marca cuánto va del día y el delgado, los segundos) y tres medidores redondos de CPU, memoria y disco. La posición queda guardada para la resolución de la pantalla, así que no se mueve al reiniciar la sesión; en pantallas bajitas se encoge para no chocar con el dock.
 
-La tarjeta es un widget propio (`themes/plasma/plasmoids/org.dylanos.sistema`, instalado en `/usr/share/plasma/plasmoids/`). Lee los sensores de `ksystemstats` y toma los colores del esquema activo. Se usa en vez de los monitores de sistema de Plasma porque en Plasma 6.3 esos monitores salen vacíos cuando una disposición inicial los crea por script, hasta reiniciar la sesión. También aparece en «Añadir widgets» para ponerla en otro lugar.
+La forma de píldora la da el estilo de Plasma **DylanOS** (`themes/plasma/desktoptheme/DylanOS`, instalado en `/usr/share/plasma/desktoptheme/` y elegido de serie con `configs/plasma/plasmarc` y los temas globales). Solo trae el fondo de los paneles: esquinas de la mitad del alto, borde de 1 px, máscara para el desenfoque y sombra; todo lo demás lo toma de Breeze y los colores salen del esquema activo, así que sirve igual con el tema oscuro y con el claro. Ese SVG no se edita a mano: se genera con `scripts/gen-panel-background.py` (radio, borde, sombra y márgenes están arriba del script).
+
+El widget es propio (`themes/plasma/plasmoids/org.dylanos.sistema`, instalado en `/usr/share/plasma/plasmoids/`). Lee los sensores de `ksystemstats` y toma los colores del esquema activo. Se usa en vez de los monitores de sistema de Plasma porque en Plasma 6.3 esos monitores salen vacíos cuando una disposición inicial los crea por script, hasta reiniciar la sesión. También aparece en «Añadir widgets» como **DylanOS Órbita: hora y sistema**.
 
 <p align="center">
-  <img src="assets/escritorio-oscuro.png" alt="Escritorio de DylanOS con el tema oscuro, el menú abierto y Dolphin" width="49%">
-  <img src="assets/escritorio-claro.png" alt="Escritorio de DylanOS con el tema claro, el menú abierto y Dolphin" width="49%">
+  <img src="assets/escritorio-oscuro.png" alt="Diseño Órbita con el tema oscuro, el menú abierto y Dolphin" width="49%">
+  <img src="assets/escritorio-claro.png" alt="Diseño Órbita con el tema claro, el menú abierto y Dolphin" width="49%">
 </p>
 
 La pantalla de bloqueo usa siempre el fondo oscuro (`configs/plasma/kscreenlockerrc`), porque su reloj es blanco y no se leería sobre el fondo claro.
