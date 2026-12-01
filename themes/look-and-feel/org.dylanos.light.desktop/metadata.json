@@ -1,0 +1,17 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "DylanOS"
+            }
+        ],
+        "Category": "",
+        "Description": "Tema claro de DylanOS: blancos fríos con acentos azul y violeta, barra superior y dock flotante.",
+        "Id": "org.dylanos.light.desktop",
+        "License": "GPL-3.0-or-later",
+        "Name": "DylanOS Claro",
+        "Website": "https://github.com/dylanneymarmontalvo2014-lgtm/DylanOS"
+    },
+    "X-Plasma-APIVersion": "2"
+}

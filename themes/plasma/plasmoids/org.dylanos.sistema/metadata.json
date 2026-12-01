@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "DylanOS"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Hora, fecha y uso de CPU y memoria con los colores de DylanOS",
+        "Icon": "utilities-system-monitor",
+        "Id": "org.dylanos.sistema",
+        "License": "GPL-3.0-or-later",
+        "Name": "DylanOS: hora y sistema",
+        "Version": "1.0",
+        "Website": "https://github.com/dylanneymarmontalvo2014-lgtm/DylanOS"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

@@ -1,17 +1,21 @@
 [General]
 ColorScheme=DylanOS
 Name=DylanOS
+AccentColor=70,100,185
 TerminalApplication=konsole
 TerminalService=org.kde.konsole.desktop
 
 [KDE]
-LookAndFeelPackage=org.kde.breeze.desktop
+LookAndFeelPackage=org.dylanos.desktop
+widgetStyle=Breeze
 
 [Icons]
-Theme=breeze
+Theme=breeze-dark
 
 [WM]
-activeBackground=25,38,72
+activeBackground=16,23,44
+activeBlend=16,23,44
 activeForeground=245,247,255
-inactiveBackground=30,34,53
-inactiveForeground=190,198,220
+inactiveBackground=23,29,48
+inactiveBlend=23,29,48
+inactiveForeground=142,154,184

@@ -49,12 +49,43 @@ install -D -m 0644 "$ROOT_DIR/configs/plasma/dylanos-welcome-autostart.desktop" 
 install -D -m 0644 "$ROOT_DIR/configs/bash/dylanos.bashrc" "$INCLUDES/etc/skel/.bashrc"
 install -D -m 0644 "$ROOT_DIR/configs/zsh/dylanos.zshrc" "$INCLUDES/etc/skel/.zshrc"
 install -D -m 0644 "$ROOT_DIR/configs/plasma/kdeglobals" "$INCLUDES/etc/skel/.config/kdeglobals"
+# The lock screen keeps the dark wallpaper so its white clock stays readable with both themes.
+install -D -m 0644 "$ROOT_DIR/configs/plasma/kscreenlockerrc" "$INCLUDES/etc/skel/.config/kscreenlockerrc"
 
 # Branding and desktop themes.
 install -D -m 0644 "$ROOT_DIR/branding/icons/dylanos.svg" "$INCLUDES/usr/share/icons/hicolor/scalable/apps/dylanos.svg"
 install -D -m 0644 "$ROOT_DIR/branding/wallpapers/dylanos.png" "$INCLUDES/usr/share/backgrounds/dylanos/wallpaper.png"
 install -D -m 0644 "$ROOT_DIR/branding/wallpapers/dylanos.svg" "$INCLUDES/usr/share/backgrounds/dylanos/wallpaper.svg"
 install -D -m 0644 "$ROOT_DIR/themes/plasma/DylanOS.colors" "$INCLUDES/usr/share/color-schemes/DylanOS.colors"
+install -D -m 0644 "$ROOT_DIR/themes/plasma/DylanOSLight.colors" "$INCLUDES/usr/share/color-schemes/DylanOSLight.colors"
+install -D -m 0644 "$ROOT_DIR/branding/wallpapers/dylanos-claro.png" "$INCLUDES/usr/share/backgrounds/dylanos/wallpaper-claro.png"
+
+# Wallpaper package: Plasma shows images_dark/ with dark color schemes and images/ with light ones.
+WALLPAPER_PKG="$INCLUDES/usr/share/wallpapers/DylanOS"
+install -D -m 0644 "$ROOT_DIR/themes/wallpaper/metadata.json" "$WALLPAPER_PKG/metadata.json"
+install -D -m 0644 "$ROOT_DIR/branding/wallpapers/dylanos-claro.png" "$WALLPAPER_PKG/contents/images/1920x1080.png"
+install -D -m 0644 "$ROOT_DIR/branding/wallpapers/dylanos.png" "$WALLPAPER_PKG/contents/images_dark/1920x1080.png"
+
+# Global themes (dark and light) sharing the DylanOS panel, dock and widget layout.
+for lnf in org.dylanos.desktop org.dylanos.light.desktop; do
+  lnf_src="$ROOT_DIR/themes/look-and-feel/$lnf"
+  lnf_dest="$INCLUDES/usr/share/plasma/look-and-feel/$lnf"
+  install -D -m 0644 "$lnf_src/metadata.json" "$lnf_dest/metadata.json"
+  install -D -m 0644 "$lnf_src/contents/defaults" "$lnf_dest/contents/defaults"
+  lnf_variant=oscuro
+  [[ "$lnf" == *light* ]] && lnf_variant=claro
+  mkdir -p "$lnf_dest/contents/layouts"
+  { printf 'var DYLANOS_TEMA = "%s";\n' "$lnf_variant"; cat "$ROOT_DIR/themes/plasma/layout/org.kde.plasma.desktop-layout.js"; } \
+    > "$lnf_dest/contents/layouts/org.kde.plasma.desktop-layout.js"
+  if [[ -d "$lnf_src/contents/previews" ]]; then
+    mkdir -p "$lnf_dest/contents/previews"
+    install -m 0644 "$lnf_src"/contents/previews/* "$lnf_dest/contents/previews/"
+  fi
+done
+# DylanOS system widget (CPU and memory rings).
+mkdir -p "$INCLUDES/usr/share/plasma/plasmoids"
+cp -a "$ROOT_DIR/themes/plasma/plasmoids/org.dylanos.sistema" "$INCLUDES/usr/share/plasma/plasmoids/"
+install -D -m 0644 "$ROOT_DIR/configs/plasma/notes/dylanos-bienvenida" "$INCLUDES/etc/skel/.local/share/plasma_notes/dylanos-bienvenida"
 install -D -m 0644 "$ROOT_DIR/themes/gtk/gtk-3.0-settings.ini" "$INCLUDES/etc/skel/.config/gtk-3.0/settings.ini"
 install -D -m 0644 "$ROOT_DIR/themes/gtk/gtk-4.0-settings.ini" "$INCLUDES/etc/skel/.config/gtk-4.0/settings.ini"
 install -D -m 0644 "$ROOT_DIR/themes/sddm/10-dylanos.conf" "$INCLUDES/etc/sddm.conf.d/10-dylanos.conf"

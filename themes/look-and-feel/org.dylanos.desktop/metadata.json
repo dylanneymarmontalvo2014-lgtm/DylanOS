@@ -1,0 +1,17 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "DylanOS"
+            }
+        ],
+        "Category": "",
+        "Description": "Tema oscuro de DylanOS: azul noche con acentos cian y violeta, barra superior y dock flotante.",
+        "Id": "org.dylanos.desktop",
+        "License": "GPL-3.0-or-later",
+        "Name": "DylanOS",
+        "Website": "https://github.com/dylanneymarmontalvo2014-lgtm/DylanOS"
+    },
+    "X-Plasma-APIVersion": "2"
+}

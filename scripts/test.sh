@@ -150,6 +150,31 @@ try:
 except ValueError:
     errors.append('Calamares settings has no sequence section')
 
+# Plasma packages: valid metadata, the files Plasma needs and a layout that
+# only uses widgets shipped in the image or in this repository.
+import json
+for metadata in sorted(root.glob('themes/**/metadata.json')):
+    try:
+        json.loads(metadata.read_text(encoding='utf-8'))
+    except ValueError as exc:
+        errors.append(f'invalid JSON {metadata}: {exc}')
+for lnf in ['org.dylanos.desktop', 'org.dylanos.light.desktop']:
+    base = root / 'themes/look-and-feel' / lnf
+    for name in ['metadata.json', 'contents/defaults', 'contents/previews/preview.png', 'contents/previews/fullscreenpreview.jpg']:
+        if not (base / name).is_file():
+            errors.append(f'missing {name} in global theme {lnf}')
+for scheme in ['DylanOS', 'DylanOSLight']:
+    text = (root / 'themes/plasma' / f'{scheme}.colors').read_text()
+    for group in ['Window', 'View', 'Button', 'Header', 'Tooltip', 'Complementary', 'Selection']:
+        if f'[Colors:{group}]' not in text:
+            errors.append(f'{scheme}.colors has no [Colors:{group}] group')
+layout = (root / 'themes/plasma/layout/org.kde.plasma.desktop-layout.js').read_text()
+for plugin in re.findall(r'"(org\.dylanos\.[a-z.]+)"', layout):
+    if not (root / 'themes/plasma/plasmoids' / plugin / 'metadata.json').is_file():
+        errors.append(f'layout uses missing widget {plugin}')
+if not (root / 'themes/plasma/plasmoids/org.dylanos.sistema/contents/ui/main.qml').is_file():
+    errors.append('missing DylanOS system widget QML')
+
 if errors:
     print('DylanOS checks failed:')
     for error in errors:
