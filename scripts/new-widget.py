@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LIB = ROOT / "apps/dylanos-widgets-lib"
-VENDORED_FILES = ("WidgetTokens.js", "WidgetData.js", "WidgetCalc.js",
+VENDORED_FILES = ("WidgetTokens.js", "WidgetData.js", "WidgetCalc.js", "WidgetReveal.js",
                   "WidgetCard.qml", "WidgetHeader.qml", "WidgetShell.qml",
                   "WidgetMeter.qml")
 QMLDIR = "".join(

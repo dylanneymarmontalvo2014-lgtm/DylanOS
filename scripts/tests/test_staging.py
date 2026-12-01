@@ -370,7 +370,7 @@ class StagingTest(unittest.TestCase):
             staged_dock = root / "usr/share/plasma/plasmoids/com.dylanos.dock"
             self.assertTrue((staged_dock / "metadata.json").is_file())
             dock_meta = json.loads((staged_dock / "metadata.json").read_text())
-            self.assertEqual(dock_meta["KPlugin"]["Version"], "0.5")
+            self.assertEqual(dock_meta["KPlugin"]["Version"], "0.6")
             self.assertIn("Crimson Glass", dock_meta["KPlugin"]["Description"])
             dock_main = (staged_dock / "contents/ui/main.qml").read_text()
             self.assertIn("Reflejo de cristal", dock_main)

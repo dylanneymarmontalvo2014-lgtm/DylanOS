@@ -63,17 +63,28 @@ clock.writeConfig("customDateFormat", "ddd dd 'de' MMM");
 // 12 horas con AM/PM, como en el preview ("9:09 AM").
 clock.writeConfig("use24hFormat", 1);
 
-// Plasma floating bottom dock with intelligent auto-hide (dodgewindows).
+// Dock inferior flotante de DylanOS con ocultamiento inteligente
+// (dodgewindows: se esconde salvo que una ventana lo necesite; las ventanas
+// maximizadas y a pantalla completa lo muestran, como el hide de Plank).
 var dock = new Panel;
 dock.location = "bottom";
-dock.height = 82;
+// Altura para el perfil Big Sur dark: iconos base 70 px (escala 145 %),
+// zoom hasta 84 px, reflect bajo los iconos y márgenes del panel flotante.
+dock.height = 118;
 dock.alignment = "center";
 dock.lengthMode = "fit";
 dock.floating = true;
 dock.opacity = "translucent";
 dock.hiding = "dodgewindows";
 
-// Dock propio de DylanOS: ampliación suave al pasar el cursor, con los
-// iconos vecinos creciendo de forma gradual. La papelera sigue disponible.
-dock.addWidget("com.dylanos.dock");
+// DylanOS Dock: una entrada por aplicación con las ventanas agrupadas,
+// click alterna foco/minimizar, popup de ventanas por app, reflect e
+// indicadores por modo. La escala de iconos es del 145 % y el ocultamiento
+// inteligente viene activado en las preferencias del applet. La papelera
+// sigue disponible.
+var dockApplet = dock.addWidget("com.dylanos.dock");
+dockApplet.currentConfigGroup = ["General"];
+dockApplet.writeConfig("profile", "bigSur");
+dockApplet.writeConfig("zoomPercent", 145);
+dockApplet.writeConfig("intelligentHide", true);
 dock.addWidget("org.kde.plasma.trash");

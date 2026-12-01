@@ -30,6 +30,7 @@ layout = SourceFileLoader(
 
 CATALOG = ROOT / "apps/dylanos-widgets/qml/WidgetCatalog.js"
 TOKENS = ROOT / "apps/dylanos-widgets-lib/WidgetTokens.js"
+REVEAL_MOTION = ROOT / "apps/dylanos-widgets-lib/WidgetReveal.js"
 
 # Los plasmoides son autocontenidos: cada uno lleva una copia de la librería.
 # Si las copias divergen, dos widgets del mismo escritorio se ven distintos.
@@ -44,7 +45,7 @@ WIDGET_APPS = tuple(sorted(
     path for path in ROOT.glob("apps/dylanos-widgets-*")
     if (path / "metadata.json").is_file()
 ))
-VENDORED_FILES = ("WidgetTokens.js", "WidgetData.js", "WidgetCalc.js",
+VENDORED_FILES = ("WidgetTokens.js", "WidgetData.js", "WidgetCalc.js", "WidgetReveal.js",
                   "WidgetCard.qml", "WidgetHeader.qml", "WidgetShell.qml",
                   "WidgetMeter.qml")
 
@@ -199,6 +200,33 @@ process.stdout.write(JSON.stringify({
         self.assertEqual(layout.DEFAULT_CELL, tokens["def"])
         self.assertEqual(layout.cell_size(800), tokens["c800"])
         self.assertEqual(layout.cell_size(0), tokens["c0"])
+
+
+@unittest.skipUnless(shutil.which("node"), "Node.js needed to execute reveal motion")
+class RevealMotionContractTest(unittest.TestCase):
+    def _horizontal_offset(self, item_x, item_width, viewport_width):
+        script = r'''
+const fs = require("node:fs");
+const vm = require("node:vm");
+const src = fs.readFileSync(process.argv[1], "utf8").replace(/^\.pragma library\s*/, "");
+const ctx = {};
+vm.createContext(ctx);
+vm.runInContext(src + "\n;this.api={horizontalOffset}", ctx);
+process.stdout.write(String(ctx.api.horizontalOffset(
+  Number(process.argv[2]), Number(process.argv[3]), Number(process.argv[4]))));
+'''
+        result = subprocess.run(
+            ["node", "-e", script, str(REVEAL_MOTION), str(item_x),
+             str(item_width), str(viewport_width)],
+            capture_output=True, text=True, check=True,
+        )
+        return float(result.stdout)
+
+    def test_left_widget_starts_beyond_left_edge(self):
+        self.assertEqual(self._horizontal_offset(72, 240, 1920), -312)
+
+    def test_right_widget_starts_beyond_right_edge(self):
+        self.assertEqual(self._horizontal_offset(1500, 280, 1920), 420)
 
 
 class LiveDetectionTest(unittest.TestCase):

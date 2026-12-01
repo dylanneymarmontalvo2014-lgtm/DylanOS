@@ -7,11 +7,11 @@
             }
         ],
         "Category": "System Information",
-        "Description": "Dock Crimson Glass para DylanOS: cristal oscuro con reflejos carmesí, iconos con ampliación suave y estado real de aplicaciones",
+        "Description": "Dock DylanOS sobre Crimson Glass: agrupa ventanas por aplicación estilo Big Sur dark, zoom de iconos configurable, indicadores por modo y ocultamiento inteligente",
         "Icon": "user-desktop",
         "Id": "com.dylanos.dock",
         "Name": "DylanOS Dock",
-        "Version": "0.5"
+        "Version": "0.6"
     },
     "KPackageStructure": "Plasma/Applet",
     "X-Plasma-API-Minimum-Version": "6.0"

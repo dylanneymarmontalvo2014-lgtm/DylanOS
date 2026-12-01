@@ -71,6 +71,7 @@ class WelcomeSplashQmlTest(unittest.TestCase):
                 view.resize(1280, 800)
                 view.setSource(QUrl.fromLocalFile(str(SPLASH_QML)))
                 self.assertEqual(view.status(), QQuickView.Status.Ready, view.errors())
+                view.rootObject().setProperty("resolvedUsername", "alex")
                 view.show()
 
                 result = {}

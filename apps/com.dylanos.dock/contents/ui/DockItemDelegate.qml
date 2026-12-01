@@ -5,21 +5,33 @@ import QtQuick.Controls.Basic as DockControls
 import org.kde.plasma.plasmoid
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.components as PlasmaComponents3
+import org.kde.taskmanager as TaskManager
 
 Item {
     id: delegateRoot
 
     property var appIcon
     property Item dockRoot
+    property var dockRootItem
+    property var groupPopup
+    // Referencia al TasksModel del applet (una sola instancia para todo el
+    // dock); los delegados nunca crean modelos propios.
+    property var taskModelRef
     property int delegateIndex: -1
     property string appName: ""
     property bool isRunning: false
     property bool isPinned: false
+    property int windowCount: 0
+    property bool demandingAttention: false
 
-    signal clicked()
+    signal appClicked()
+    signal wheelMoved(variant wheel)
     signal togglePin()
+    signal newWindowRequested()
 
-    readonly property real baseSize: Plasmoid.configuration.iconSize
+    readonly property bool bigSur: dockRootItem ? dockRootItem.bigSurProfile : false
+    readonly property real baseSize: dockRootItem ? dockRootItem.effectiveIconSize
+        : Plasmoid.configuration.iconSize
     readonly property real hoverSize: Math.max(baseSize, Plasmoid.configuration.hoverSize)
     readonly property int hoverDistance: dockRoot && dockRoot.hoverIndex >= 0
         ? Math.abs(delegateIndex - dockRoot.hoverIndex) : 999
@@ -33,8 +45,8 @@ Item {
     width: Math.max(baseSize, hoverSize) + 8
     height: Math.max(baseSize, hoverSize) + 16
 
-    // Una placa de vidrio carmesí aparece bajo el icono al aproximar el
-    // puntero; acompaña el zoom sin alterar la geometría ni la zona de clic.
+    // Placa de vidrio carmesí bajo el icono (perfil Crimson Glass). En el
+    // perfil Big Sur dark no hay placa: el icono solo se eleva y brilla.
     Rectangle {
         id: iconGlass
         width: delegateRoot.magnifiedSize + 10
@@ -51,10 +63,31 @@ Item {
         border.width: 1
         antialiasing: true
         scale: mouseArea.pressed ? 0.94 : 1
+        visible: !delegateRoot.bigSur
 
         Behavior on color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
         Behavior on border.color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
         Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+    }
+
+    // Anillo de brillo Big Sur: contorno fino alrededor del icono bajo el
+    // puntero, sin relleno; acompaña el zoom con la misma geometría.
+    Rectangle {
+        id: hoverRing
+        width: delegateRoot.magnifiedSize + 10
+        height: delegateRoot.magnifiedSize + 10
+        radius: width / 2
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: indicator.top
+        anchors.bottomMargin: 4
+        color: "transparent"
+        border.color: delegateRoot.hoverDistance === 0
+            ? Qt.rgba(1, 1, 1, mouseArea.pressed ? 0.42 : 0.26) : "transparent"
+        border.width: 1
+        antialiasing: true
+        visible: delegateRoot.bigSur && delegateRoot.hoverDistance === 0
+
+        Behavior on border.color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
     }
 
     Kirigami.Icon {
@@ -70,24 +103,75 @@ Item {
         scale: (delegateRoot.baseSize > 0 ? delegateRoot.magnifiedSize / delegateRoot.baseSize : 1)
             * (mouseArea.pressed ? 0.92 : 1)
 
+        // Port del aviso de urgencia: la app que pide atención pulsa su
+        // escala hasta que el usuario la atiende.
+        SequentialAnimation on scale {
+            id: urgencyPulse
+            running: delegateRoot.demandingAttention && delegateRoot.isRunning
+            loops: Animation.Infinite
+            alwaysRunToEnd: true
+
+            NumberAnimation { to: 1.12; duration: 320; easing.type: Easing.OutCubic }
+            NumberAnimation { to: 1.0; duration: 320; easing.type: Easing.InCubic }
+        }
+
         Behavior on scale {
             NumberAnimation { duration: 170; easing.type: Easing.OutCubic }
         }
     }
 
+    // Conteo de ventanas opcional: número junto al icono cuando la app
+    // tiene más de una ventana.
+    Rectangle {
+        id: countBadge
+        visible: delegateRoot.isRunning && delegateRoot.windowCount > 1
+            && Plasmoid.configuration.showWindowCount
+        width: Math.max(18, countText.implicitWidth + 8)
+        height: 18
+        radius: 9
+        color: "#B3000000"
+        border.color: Qt.rgba(1, 1, 1, 0.18)
+        border.width: 1
+        antialiasing: true
+        anchors.verticalCenter: parent.verticalCenter
+        anchors.left: parent.right
+        anchors.leftMargin: -4
+
+        PlasmaComponents3.Label {
+            id: countText
+            anchors.centerIn: parent
+            text: delegateRoot.windowCount
+            font.pointSize: 8
+            font.weight: Font.Bold
+            color: "#ffffff"
+        }
+    }
+
+    // Indicadores seleccionables: "running" rayitas por ventana, "dot"
+    // rayita del tema, "squircle" pastilla grande; con showIndicator en
+    // falso no se dibuja nada.
     Rectangle {
         id: indicator
-        width: (delegateRoot.isRunning && Plasmoid.configuration.showIndicator) ? 14 : 0
-        height: 4
-        radius: 2
-        gradient: Gradient {
-            GradientStop { position: 0; color: "#ff718b" }
-            GradientStop { position: 1; color: Plasmoid.configuration.accentColor }
-        }
+        width: (delegateRoot.isRunning && Plasmoid.configuration.showIndicator)
+            ? (Plasmoid.configuration.indicatorMode === "running"
+                ? Math.min(34, 4 + Math.max(1, delegateRoot.windowCount) * 5)
+                : Plasmoid.configuration.indicatorMode === "squircle" ? 7 : 12)
+            : 0
+        height: Plasmoid.configuration.indicatorMode === "squircle" ? 7 : 4
+        radius: Plasmoid.configuration.indicatorMode === "squircle" ? 3.5 : 2
+        gradient: Plasmoid.configuration.indicatorMode === "squircle" ? null : plainGradient
+        color: Plasmoid.configuration.indicatorMode === "squircle"
+            ? Plasmoid.configuration.accentColor : "transparent"
         opacity: width > 0 ? 1 : 0
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 2
+
+        Gradient {
+            id: plainGradient
+            GradientStop { position: 0; color: "#ff718b" }
+            GradientStop { position: 1; color: Plasmoid.configuration.accentColor }
+        }
 
         Behavior on width { NumberAnimation { duration: 140 } }
         Behavior on opacity { NumberAnimation { duration: 140 } }
@@ -144,6 +228,27 @@ Item {
         }
     }
 
+    Component {
+        id: windowEntryComponent
+
+        DockMenuItem {
+            required property int winIndex
+
+            text: {
+                const childIndex = dockWindowIndex(winIndex);
+                const title = childIndex ? childDisplayTitle(childIndex) : "";
+                return title !== "" ? title : "Ventana " + (winIndex + 1);
+            }
+
+            onTriggered: {
+                if (delegateRoot.dockRootItem) {
+                    delegateRoot.dockRootItem.activateWindow(delegateRoot.delegateIndex, winIndex);
+                }
+                contextMenu.close();
+            }
+        }
+    }
+
     DockControls.Menu {
         id: contextMenu
         padding: 8
@@ -168,10 +273,51 @@ Item {
             }
         }
 
+        onAboutToShow: rebuildWindowEntries()
+        onClosed: clearWindowEntries()
+
+        property var windowEntries: []
+
+        function windowChildIndex(childPosition) {
+            if (!delegateRoot.isRunning || !delegateRoot.taskModelRef) {
+                return null;
+            }
+            return delegateRoot.taskModelRef.makeModelIndex(delegateRoot.delegateIndex, childPosition);
+        }
+
+        function childDisplayTitle(childIndex) {
+            const title = delegateRoot.taskModelRef.data(childIndex, Qt.DisplayRole);
+            return title !== undefined && title !== null ? String(title) : "";
+        }
+
+        function rebuildWindowEntries() {
+            clearWindowEntries();
+            if (!delegateRoot.isRunning || !delegateRoot.taskModelRef) {
+                return;
+            }
+            const total = delegateRoot.taskModelRef.data(
+                delegateRoot.taskModelRef.makeModelIndex(delegateRoot.delegateIndex),
+                TaskManager.AbstractTasksModel.ChildCount) || 0;
+            for (let i = 0; i < total; ++i) {
+                const entry = windowEntryComponent.createObject(contextMenu, { "winIndex": i });
+                if (entry) {
+                    addItem(entry);
+                    windowEntries.push(entry);
+                }
+            }
+        }
+
+        function clearWindowEntries() {
+            while (windowEntries.length > 0) {
+                const entry = windowEntries.pop();
+                removeItem(entry);
+                entry.destroy();
+            }
+        }
+
         background: Rectangle {
             radius: 22
             antialiasing: true
-            // Existing dark-glass token: border.color: "#55f4dce5".
             border.width: 1
             border.color: PlasmaCore.Theme.textColor.hsvValue > 0.5 ? "#55f4dce5" : "#302a2b"
             gradient: Gradient {
@@ -203,47 +349,15 @@ Item {
 
         delegate: DockMenuItem {}
 
-        enter: Transition {
-            ParallelAnimation {
-                NumberAnimation {
-                    property: "opacity"
-                    from: 0
-                    to: 1
-                    duration: 150
-                    easing.type: Easing.OutCubic
-                }
-                NumberAnimation {
-                    property: "scale"
-                    from: 0.96
-                    to: 1
-                    duration: 150
-                    easing.type: Easing.OutCubic
-                }
-            }
-        }
-
-        exit: Transition {
-            ParallelAnimation {
-                NumberAnimation {
-                    property: "opacity"
-                    from: 1
-                    to: 0
-                    duration: 100
-                    easing.type: Easing.InCubic
-                }
-                NumberAnimation {
-                    property: "scale"
-                    from: 1
-                    to: 0.98
-                    duration: 100
-                    easing.type: Easing.InCubic
-                }
-            }
-        }
-
         DockMenuItem {
             text: delegateRoot.isPinned ? "Quitar del Dock" : "Fijar en el Dock"
             onTriggered: delegateRoot.togglePin()
+        }
+
+        DockMenuItem {
+            text: "Abrir una ventana nueva"
+            visible: delegateRoot.isRunning
+            onTriggered: delegateRoot.newWindowRequested()
         }
     }
 
@@ -265,8 +379,11 @@ Item {
             if (mouse.button === Qt.RightButton) {
                 contextMenu.popup()
             } else {
-                delegateRoot.clicked()
+                delegateRoot.appClicked()
             }
+        }
+        onWheel: (wheel) => {
+            delegateRoot.wheelMoved(wheel)
         }
     }
 }

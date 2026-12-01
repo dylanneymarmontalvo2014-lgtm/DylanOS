@@ -54,9 +54,9 @@ class ShellContractTest(unittest.TestCase):
         self.assertNotIn('dock.addWidget("org.kde.plasma.icontasks")', layout)
         self.assertIn("property int hoverIndex: -1", dock)
         self.assertIn("readonly property int dockRowWidth", dock)
-        self.assertIn("Math.max(Plasmoid.configuration.iconSize,", dock)
+        self.assertIn("Math.max(effectiveIconSize,", dock)
         self.assertIn("Math.max(1, tasksModel.count) * (effectiveIconExtent + 8)", dock)
-        self.assertIn("Layout.minimumHeight: effectiveIconExtent + 18", dock)
+        self.assertIn("Layout.minimumHeight: effectiveIconExtent + 18 + reflectHeight", dock)
         self.assertIn("Math.max(baseSize, Plasmoid.configuration.hoverSize)", delegate)
         self.assertIn("width: Math.max(baseSize, hoverSize) + 8", delegate)
         self.assertNotIn("Layout.minimumWidth: dockRow.implicitWidth", dock)
@@ -74,16 +74,16 @@ class ShellContractTest(unittest.TestCase):
         self.assertIn("id: iconGlass", delegate)
         self.assertIn("delegateRoot.hoverDistance === 0 ? 0.18", delegate)
         self.assertIn("delegateRoot.hoverDistance <= 2 ? 0.075 : 0", delegate)
-        self.assertIn('border.color: "#55f4dce5"', delegate)
+        self.assertIn("delegateRoot.hoverDistance <= 2 ? 0.20 : 0", delegate)
         self.assertIn("<default>0.50</default>", config)
         self.assertIn("<default>26</default>", config)
         self.assertIn("onEntered: {", delegate)
         self.assertIn("dockRoot.hoverIndex = delegateRoot.delegateIndex", delegate)
         self.assertIn("dockRoot.hoverIndex = -1", delegate)
-        self.assertIn("<default>64</default>", config)
-        for app in ("org.dylanos.explorer.desktop", "firefox-esr.desktop", "com.microsoft.VSCode.desktop", "dylanos-app-center.desktop", "org.dylanos.store.desktop", "org.dylanos.configuration.desktop", "org.dylanos.calculator.desktop"):
+        self.assertIn("<default>84</default>", config)
+        for app in ("org.dylanos.explorer.desktop", "org.dylanos.browser.desktop", "com.microsoft.VSCode.desktop", "dylanos-app-center.desktop", "org.dylanos.store.desktop", "org.dylanos.configuration.desktop", "org.dylanos.calculator.desktop"):
             self.assertIn("applications:" + app, dock)
-        self.assertNotIn("applications:org.dylanos.browser.desktop", dock)
+        self.assertNotIn("applications:firefox-esr.desktop", dock)
 
 
     def test_dashboard_and_control_center_use_real_local_and_global_state(self):

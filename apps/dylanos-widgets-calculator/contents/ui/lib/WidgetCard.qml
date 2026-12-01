@@ -1,5 +1,6 @@
 import QtQuick
 import org.kde.plasma.core as PlasmaCore
+import "WidgetReveal.js" as RevealMotion
 import "WidgetTokens.js" as Tokens
 
 /*
@@ -38,7 +39,7 @@ Item {
     readonly property Item revealTarget: (surface.parent && surface.parent.isWidgetShell && surface.parent.parent)
         ? surface.parent.parent
         : surface.parent
-    property real revealOffsetY: 0
+    property real revealOffsetX: 0
     property real revealScale: 1.0
     property bool revealTransformsBound: false
     property var revealBridgeConn: null
@@ -46,7 +47,7 @@ Item {
     resources: [
         Translate {
             id: revealTranslate
-            y: surface.revealOffsetY
+            x: surface.revealOffsetX
         },
         Scale {
             id: revealScaleTransform
@@ -73,6 +74,23 @@ Item {
         return Math.min(110, Math.round(Math.max(0, pos.x + pos.y) / 14));
     }
 
+    function revealViewportWidth() {
+        if (!surface.revealTarget)
+            return 0;
+        let rootItem = surface.revealTarget;
+        while (rootItem.parent)
+            rootItem = rootItem.parent;
+        return Number(rootItem.width) || 0;
+    }
+
+    function revealHorizontalOffset() {
+        if (!surface.revealTarget)
+            return 0;
+        const pos = surface.revealTarget.mapToItem(null, 0, 0);
+        return RevealMotion.horizontalOffset(
+            Number(pos.x), Number(surface.revealTarget.width), revealViewportWidth());
+    }
+
     function startWidgetReveal(baseDelayMs) {
         if (!surface.inPlasmaShell || !surface.revealTarget)
             return;
@@ -80,7 +98,7 @@ Item {
         revealDelayTimer.stop();
         revealAnim.stop();
         surface.revealTarget.opacity = 0.0;
-        surface.revealOffsetY = 14;
+        surface.revealOffsetX = revealHorizontalOffset();
         surface.revealScale = 0.94;
         revealSafetyTimer.restart();
         revealDelayTimer.interval = Math.max(0, baseDelayMs) + staggerOffsetMs();
@@ -118,7 +136,7 @@ Item {
         }
         NumberAnimation {
             target: surface
-            property: "revealOffsetY"
+            property: "revealOffsetX"
             to: 0
             duration: 340
             easing.type: Easing.OutCubic
@@ -155,7 +173,7 @@ Item {
         if (splashActive) {
             ensureRevealTransforms();
             surface.revealTarget.opacity = 0.0;
-            surface.revealOffsetY = 14;
+            surface.revealOffsetX = revealHorizontalOffset();
             surface.revealScale = 0.94;
             revealSafetyTimer.restart();
         } else {

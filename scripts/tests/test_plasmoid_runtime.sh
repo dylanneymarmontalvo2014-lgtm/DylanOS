@@ -10,9 +10,14 @@ if [[ ! -x "$CHROOT/usr/bin/plasmawindowed" ]]; then
 fi
 
 if (( EUID == 0 )); then
-    elevate=()
+    sandbox="unshare"
+elif sudo -n true 2>/dev/null; then
+    sandbox="sudo"
+elif command -v bwrap >/dev/null 2>&1; then
+    sandbox="bwrap"
 else
-    elevate=(sudo -n)
+    echo "Se requiere sudo sin contraseña o bubblewrap para aislar plasmawindowed" >&2
+    exit 1
 fi
 
 check_applet() {
@@ -23,17 +28,30 @@ check_applet() {
 
     output="$(mktemp "${TMPDIR:-/tmp}/dylanos-${applet//./-}.XXXXXX.log")"
     set +e
-    # Los parámetros posicionales se expanden en el bash aislado.
-    # shellcheck disable=SC2016
-    "${elevate[@]}" unshare --mount --propagation private bash -c '
-        set -euo pipefail
-        mount --rbind /dev "$1/dev"
-        mount --make-rslave "$1/dev"
-        mount -t proc proc "$1/proc"
-        mount --bind "$2" "$1/usr/share/plasma/plasmoids/$3"
-        QT_QPA_PLATFORM=offscreen timeout 6 chroot "$1" \
-            /usr/bin/dbus-run-session -- /usr/bin/plasmawindowed "$3"
-    ' audit "$CHROOT" "$source" "$applet" >"$output" 2>&1
+    if [[ "$sandbox" == "bwrap" ]]; then
+        timeout 6 bwrap --unshare-all --share-net --die-with-parent \
+            --ro-bind "$CHROOT" / --dev /dev --proc /proc --tmpfs /tmp \
+            --bind "$source" "/usr/share/plasma/plasmoids/$applet" \
+            --setenv QT_QPA_PLATFORM offscreen \
+            /usr/bin/dbus-run-session -- /usr/bin/plasmawindowed "$applet" \
+            >"$output" 2>&1
+    else
+        local -a elevate=()
+        if [[ "$sandbox" == "sudo" ]]; then
+            elevate=(sudo -n)
+        fi
+        # Los parámetros posicionales se expanden en el bash aislado.
+        # shellcheck disable=SC2016
+        "${elevate[@]}" unshare --mount --propagation private bash -c '
+            set -euo pipefail
+            mount --rbind /dev "$1/dev"
+            mount --make-rslave "$1/dev"
+            mount -t proc proc "$1/proc"
+            mount --bind "$2" "$1/usr/share/plasma/plasmoids/$3"
+            QT_QPA_PLATFORM=offscreen timeout 6 chroot "$1" \
+                /usr/bin/dbus-run-session -- /usr/bin/plasmawindowed "$3"
+        ' audit "$CHROOT" "$source" "$applet" >"$output" 2>&1
+    fi
     status=$?
     set -e
 
