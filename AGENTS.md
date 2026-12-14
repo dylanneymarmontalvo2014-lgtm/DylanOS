@@ -23,6 +23,10 @@ técnica viva: `docs/architecture.md`. Este archivo es el índice operativo de r
   efímero y lo entrega al backend por un canal heredado; toda operación POST exige
   `Authorization: Bearer <token>`. No habilitar endpoints mutantes sin este canal ni
   reutilizar un backend ajeno que ya ocupe el puerto 8088.
+- **DylanOS Browser es obligatorio para toda ISO/release**: `scripts/build.sh` falla
+  si falta el payload candidate verificado; CI/release deben generar ese payload,
+  instalarlo desde el paquete `.deb` y purgar Firefox ESR. Los defaults de sistema
+  y skel usan siempre `org.dylanos.browser.desktop`.
 - **Una sola app por función**: sin kcalc (la oficial es `calculator`), sin
   VSCodium (el editor es Visual Studio Code, paquete `code`, repo apt oficial de Microsoft),
   sin Konsole (la terminal oficial es `dylanos-console`, basada en Kitty) y sin

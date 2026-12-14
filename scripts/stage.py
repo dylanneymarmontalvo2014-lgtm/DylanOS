@@ -311,19 +311,12 @@ def stage(destination, installer_dist=None, version=None):
         ("branding/icons/dylanos-console.png", "/usr/share/icons/hicolor/512x512/apps/dylanos-console.png"),
     ]:
         copy(source, target)
-    # DylanOS Browser es opcional: sin payload empaquetado no existe su
-    # ejecutable, así que su .desktop/icono tampoco se instalan (un lanzador
-    # que no abre nada sería un acceso roto). El navegador predeterminado
-    # pasa a ser Firefox ESR, que sí viene del repositorio de Debian.
-    browser_desktop = ROOT / "apps/dylanos-browser/debian/org.dylanos.browser.desktop"
-    if browser_desktop.is_file() and (dest / "usr/lib/dylanos-browser/dylanos-browser").is_file():
-        copy("apps/dylanos-browser/debian/org.dylanos.browser.desktop",
-             "/usr/share/applications/org.dylanos.browser.desktop")
-        copy("apps/dylanos-browser/debian/dylanos-browser.svg",
-             "/usr/share/icons/hicolor/scalable/apps/dylanos-browser.svg")
-    else:
-        remove("/usr/share/applications/org.dylanos.browser.desktop")
-        remove("/usr/share/icons/hicolor/scalable/apps/dylanos-browser.svg")
+    # DylanOS Browser es obligatorio en la release. El paquete aporta el
+    # runtime y el staging materializa su lanzador e icono canónicos.
+    copy("apps/dylanos-browser/debian/org.dylanos.browser.desktop",
+         "/usr/share/applications/org.dylanos.browser.desktop")
+    copy("apps/dylanos-browser/debian/dylanos-browser.svg",
+         "/usr/share/icons/hicolor/scalable/apps/dylanos-browser.svg")
     legacy_lf = dest / "usr/share/plasma/lookandfeel/org.dylanos.crimson"
     if legacy_lf.is_dir() and not legacy_lf.is_symlink():
         shutil.rmtree(legacy_lf)
@@ -631,13 +624,12 @@ fi
     # directamente. El menú del LIVE lo genera scripts/iso.sh (timeout=10).
     # DylanOS Explorer es el gestor de archivos predeterminado del sistema:
     # cualquier "Abrir carpeta" (navegador, GTK, Qt) lo abre él.
-    # El navegador predeterminado es Firefox ESR: DylanOS Browser todavía no
-    # tiene payload verificado, así que su .desktop no se instala.
+    # DylanOS Browser es el navegador predeterminado del sistema.
     write("/usr/share/applications/mimeapps.list",
           "[Default Applications]\n"
-          "text/html=firefox-esr.desktop;\n"
-          "x-scheme-handler/http=firefox-esr.desktop;\n"
-          "x-scheme-handler/https=firefox-esr.desktop;\n"
+          "text/html=org.dylanos.browser.desktop;\n"
+          "x-scheme-handler/http=org.dylanos.browser.desktop;\n"
+          "x-scheme-handler/https=org.dylanos.browser.desktop;\n"
           "inode/directory=org.dylanos.explorer.desktop;\n"
           "x-directory/normal=org.dylanos.explorer.desktop;\n")
     write("/etc/default/grub.d/dylanos.cfg", 'GRUB_DISTRIBUTOR="DylanOS"\nGRUB_THEME="/usr/share/grub/themes/dylanos/theme.txt"\nGRUB_CMDLINE_LINUX_DEFAULT="quiet splash"\nGRUB_TIMEOUT=0\nGRUB_TIMEOUT_STYLE=hidden\n')

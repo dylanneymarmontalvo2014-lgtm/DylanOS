@@ -5,7 +5,44 @@ on:
 permissions:
   contents: write
 jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space for Gecko
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: false
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/dylanos-browser/package-lock.json
+      - name: Install DylanOS Browser build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cargo clang cmake curl git lld make nasm ninja-build pkg-config python3 rustc tar xz-utils
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.95.0
+      - name: Install Browser dependencies
+        working-directory: apps/dylanos-browser
+        run: npm ci
+      - name: Build and verify Browser candidate
+        working-directory: apps/dylanos-browser
+        run: |
+          source "$HOME/.cargo/env"
+          npm run bootstrap:dylanos
+          DYLANOS_BUILD_JOBS=1 npm run build:linux -- candidate
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dylanos-browser-candidate
+          path: apps/dylanos-browser/artifacts/phase-2/package
+          if-no-files-found: error
+
   build-release:
+    needs: browser
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:
@@ -32,10 +69,16 @@ jobs:
           python-version: '3.12'
       - name: Install validation and ISO build dependencies
         run: sudo apt-get update && sudo apt-get install -y debootstrap gnupg squashfs-tools xorriso grub-pc-bin grub-efi-amd64-bin mtools dosfstools qemu-system-x86 shellcheck desktop-file-utils libegl1 libopengl0 libxkbcommon0
+      - uses: actions/download-artifact@v4
+        with:
+          name: dylanos-browser-candidate
+          path: apps/dylanos-browser/artifacts/phase-2/package
       - run: pip install -r apps/workspace/requirements-dev.txt
       - name: Run code and component QA
         run: bash scripts/check.sh
       - name: Build the versioned production system
+        env:
+          DYLANOS_BROWSER_ARTIFACT: apps/dylanos-browser/artifacts/phase-2/package
         run: bash scripts/build.sh --minimal "--version=$DYLANOS_VERSION"
       - name: Create the versioned amd64 ISO
         run: sudo env DYLANOS_VERSION="$DYLANOS_VERSION" bash scripts/iso.sh "$DYLANOS_VERSION"

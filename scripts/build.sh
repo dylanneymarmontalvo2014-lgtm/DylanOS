@@ -44,25 +44,24 @@ if [[ ${1:-} != --inside ]]; then
     # shellcheck disable=SC2317 # Invoked by EXIT trap.
     cleanup_installer_tmp() { rm -rf -- "$INSTALLER_TMP"; }
     trap cleanup_installer_tmp EXIT
-    # DylanOS Browser es opcional mientras su payload no exista: si no hay
-    # candidato verificado, el ISO se construye sin navegador propio y el
-    # sistema usa firefox-esr como navegador predeterminado.
-    BROWSER_ARGS=()
-    if [[ -d "$BROWSER_ARTIFACT" ]]; then
-        python3 "$ROOT/apps/dylanos-browser/scripts/dylanos/package_payload.py" verify \
-            --payload "$BROWSER_ARTIFACT" || {
-            echo "Genera primero el candidato: cd apps/dylanos-browser && npm run build:linux -- candidate" >&2
-            exit 1
-        }
-        BROWSER_ARTIFACT="$(cd -- "$BROWSER_ARTIFACT" && pwd -P)"
-        BROWSER_ARGS=("--browser-artifact=$BROWSER_ARTIFACT")
-    else
-        echo "DylanOS Browser: sin candidato en $BROWSER_ARTIFACT; se omite su empaquetado." >&2
-    fi
+    # DylanOS Browser es obligatorio para construir una ISO. El payload debe
+    # existir y superar la verificación de inventario SHA-256 antes de crear
+    # el chroot o tocar el sistema.
+    [[ -d "$BROWSER_ARTIFACT" ]] || {
+        echo "DylanOS Browser es obligatorio: falta el candidato en $BROWSER_ARTIFACT." >&2
+        echo "Genera primero el candidato: cd apps/dylanos-browser && npm run build:linux -- candidate" >&2
+        exit 1
+    }
+    python3 "$ROOT/apps/dylanos-browser/scripts/dylanos/package_payload.py" verify \
+        --payload "$BROWSER_ARTIFACT" || {
+        echo "El candidato de DylanOS Browser no pasó la verificación de integridad." >&2
+        exit 1
+    }
+    BROWSER_ARTIFACT="$(cd -- "$BROWSER_ARTIFACT" && pwd -P)"
     DYLANOS_INSTALLER_DIST="$INSTALLER_TMP/dist" bash "$ROOT/scripts/build-installer.sh"
     sudo unshare --mount --propagation private bash "$0" --inside \
         "--jobs=$BUILD_JOBS" "--installer-dist=$INSTALLER_TMP/dist" \
-        "--version=$VERSION" "${BROWSER_ARGS[@]}" "$@"
+        "--version=$VERSION" "--browser-artifact=$BROWSER_ARTIFACT" "$@"
     exit $?
 fi
 if [[ ${1:-} == --inside ]]; then
@@ -191,38 +190,41 @@ systemctl enable sddm NetworkManager
 printf '%s\n' "$PROFILE" > /etc/dylanos-profile
 passwd -l root
 CHROOT_SCRIPT
+mkdir -p "$CHROOT/tmp/dylanos-src"
+# DylanOS Browser: el build candidato genera un payload con inventario SHA-256.
+# Debhelper lo vuelve a verificar, construye el paquete dentro de Debian 13 y APT
+# lo instala para que dependencias y base de dpkg queden reproducibles.
+# El candidato es obligatorio: una release sin navegador oficial se rechaza.
+rm -rf -- "$CHROOT/tmp/dylanos-src/dylanos-browser"
+rm -f -- "$CHROOT"/tmp/dylanos-src/dylanos-browser_*_amd64.deb
+mkdir -p "$CHROOT/tmp/dylanos-src/dylanos-browser/scripts/dylanos" \
+    "$CHROOT/tmp/dylanos-src/dylanos-browser/artifacts/phase-2"
+cp -a "$ROOT/apps/dylanos-browser/debian" \
+    "$CHROOT/tmp/dylanos-src/dylanos-browser/"
+cp -a "$ROOT/apps/dylanos-browser/scripts/dylanos/package_payload.py" \
+    "$CHROOT/tmp/dylanos-src/dylanos-browser/scripts/dylanos/"
+cp -a "$BROWSER_ARTIFACT" \
+    "$CHROOT/tmp/dylanos-src/dylanos-browser/artifacts/phase-2/package"
+chroot "$CHROOT" /bin/bash -c \
+    'cd /tmp/dylanos-src/dylanos-browser && dpkg-buildpackage -b -us -uc'
+browser_debs=("$CHROOT"/tmp/dylanos-src/dylanos-browser_*_amd64.deb)
+if [[ ${#browser_debs[@]} -ne 1 || ! -f "${browser_debs[0]}" ]]; then
+    echo "El empaquetado no produjo exactamente un dylanos-browser_*_amd64.deb." >&2
+    exit 1
+fi
+chroot "$CHROOT" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install \
+    "/tmp/dylanos-src/$(basename "${browser_debs[0]}")"
+browser_runtime="$CHROOT/usr/lib/dylanos-browser/dylanos-browser"
+browser_desktop="$CHROOT/usr/share/applications/org.dylanos.browser.desktop"
+[[ -x "$browser_runtime" && -f "$browser_desktop" ]] || {
+    echo "El paquete DylanOS Browser no instaló el runtime o su lanzador canónico." >&2
+    exit 1
+}
 if [[ -n "${INSTALLER_DIST:-}" ]]; then
     [[ -s "$INSTALLER_DIST/index.html" ]] || { echo "No existe el dist compilado del instalador: $INSTALLER_DIST" >&2; exit 1; }
     python3 "$ROOT/scripts/stage.py" --version "$VERSION" --installer-dist "$INSTALLER_DIST" "$CHROOT"
 else
     python3 "$ROOT/scripts/stage.py" --version "$VERSION" "$CHROOT"
-fi
-mkdir -p "$CHROOT/tmp/dylanos-src"
-# DylanOS Browser: el build candidato genera un payload con inventario SHA-256.
-# Debhelper lo vuelve a verificar, construye el paquete dentro de Debian 13 y APT
-# lo instala para que dependencias y base de dpkg queden reproducibles.
-# Sin candidato verificado el ISO se construye sin navegador propio y el
-# navegador predeterminado es firefox-esr (paquete de Debian).
-if [[ -d "${BROWSER_ARTIFACT:-}" ]]; then
-    rm -rf -- "$CHROOT/tmp/dylanos-src/dylanos-browser"
-    rm -f -- "$CHROOT"/tmp/dylanos-src/dylanos-browser_*_amd64.deb
-    mkdir -p "$CHROOT/tmp/dylanos-src/dylanos-browser/scripts/dylanos" \
-        "$CHROOT/tmp/dylanos-src/dylanos-browser/artifacts/phase-2"
-    cp -a "$ROOT/apps/dylanos-browser/debian" \
-        "$CHROOT/tmp/dylanos-src/dylanos-browser/"
-    cp -a "$ROOT/apps/dylanos-browser/scripts/dylanos/package_payload.py" \
-        "$CHROOT/tmp/dylanos-src/dylanos-browser/scripts/dylanos/"
-    cp -a "$BROWSER_ARTIFACT" \
-        "$CHROOT/tmp/dylanos-src/dylanos-browser/artifacts/phase-2/package"
-    chroot "$CHROOT" /bin/bash -c \
-        'cd /tmp/dylanos-src/dylanos-browser && dpkg-buildpackage -b -us -uc'
-    browser_debs=("$CHROOT"/tmp/dylanos-src/dylanos-browser_*_amd64.deb)
-    if [[ ${#browser_debs[@]} -ne 1 || ! -f "${browser_debs[0]}" ]]; then
-        echo "El empaquetado no produjo exactamente un dylanos-browser_*_amd64.deb." >&2
-        exit 1
-    fi
-    chroot "$CHROOT" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install \
-        "/tmp/dylanos-src/$(basename "${browser_debs[0]}")"
 fi
 for app in calculator dylanos-app-center; do
     mkdir -p "$CHROOT/tmp/dylanos-src/$app"
@@ -320,9 +322,8 @@ apt-get -y purge libflatpak-dev libostree-dev libappstreamqt-dev libpackagekitqt
 # del Explorer (libkf6kio*) y el resto de la pila Plasma permanecen intactos.
 # DylanOS Console (Kitty) es la única terminal: konsole entra a veces como
 # recomendación de kde-plasma-desktop y se retira del sistema final.
-# firefox-esr NO se purga: es el navegador predeterminado mientras DylanOS
-# Browser no tenga payload verificado.
-apt-get -y purge dolphin dolphin-plugins kcalc konsole
+# DylanOS Browser es el único navegador: Firefox ESR tampoco se envía.
+apt-get -y purge dolphin dolphin-plugins kcalc konsole firefox-esr
 # Retira únicamente dependencias automáticas que APT confirme como huérfanas.
 apt-get -y autoremove --purge
 apt-get clean

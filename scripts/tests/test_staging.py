@@ -30,11 +30,14 @@ class StagingTest(unittest.TestCase):
             module.stage(root)
 
             self.assertEqual(user_mimeapps.read_bytes(), original)
-            # Sin payload verificado no se instala un .desktop que no abre nada.
-            self.assertFalse(
-                (root / "usr/share/applications/org.dylanos.browser.desktop").exists()
+            # El navegador oficial es obligatorio: el staging instala siempre su
+            # lanzador e icono, y el binario se valida en el build de release.
+            self.assertTrue(
+                (root / "usr/share/applications/org.dylanos.browser.desktop").is_file()
             )
-            # Firefox ESR es el navegador predeterminado del sistema.
+            self.assertTrue(
+                (root / "usr/share/icons/hicolor/scalable/apps/dylanos-browser.svg").is_file()
+            )
             self.assertFalse(
                 (root / "usr/share/applications/firefox-esr.desktop").exists()
             )
@@ -44,15 +47,15 @@ class StagingTest(unittest.TestCase):
             ):
                 mimeapps = (root / relative).read_text(encoding="utf-8")
                 self.assertIn(
-                    "text/html=firefox-esr.desktop;", mimeapps
+                    "text/html=org.dylanos.browser.desktop;", mimeapps
                 )
                 self.assertIn(
-                    "x-scheme-handler/http=firefox-esr.desktop;", mimeapps
+                    "x-scheme-handler/http=org.dylanos.browser.desktop;", mimeapps
                 )
                 self.assertIn(
-                    "x-scheme-handler/https=firefox-esr.desktop;", mimeapps
+                    "x-scheme-handler/https=org.dylanos.browser.desktop;", mimeapps
                 )
-                self.assertNotIn("org.dylanos.browser.desktop", mimeapps)
+                self.assertNotIn("firefox-esr.desktop", mimeapps)
 
     def test_about_command_uses_the_maintainers_file(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -491,12 +494,10 @@ class StagingTest(unittest.TestCase):
             self.assertFalse(stale_kwalletrc.exists(),
                              "KWallet debe seguir disponible como backend para plasma-nm y KIO")
             self.assertEqual((root / "etc/skel/.config/kdeglobals").read_text(), original)
-            # 10 entradas originales + la galería DylanOS Widgets, que es una
-            # app nativa más del sistema (no un plasmoid). El navegador propio
-            # no suma entrada mientras no exista su payload empaquetado.
+            # 10 entradas originales + galería Widgets + navegador oficial.
             entries = sorted(p.name for p in (root / "usr/share/applications").glob("org.dylanos.*.desktop"))
-            self.assertEqual(len(entries), 11, entries)
-            self.assertNotIn("org.dylanos.browser.desktop", entries)
+            self.assertEqual(len(entries), 12, entries)
+            self.assertIn("org.dylanos.browser.desktop", entries)
             self.assertIn("org.dylanos.widgets.desktop", entries)
             self.assertFalse(list(root.rglob("*.otf")))
 

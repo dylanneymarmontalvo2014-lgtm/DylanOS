@@ -255,13 +255,12 @@ class TestDylanOSConfiguration(unittest.TestCase):
             for oculta in ocultas:
                 if oculta.exists():
                     self.assertIn("NoDisplay=true", oculta.read_text())
-            # Sin payload verificado no se instala el .desktop del navegador:
-            # un lanzador sin binario sería un acceso roto en el menú.
+            # DylanOS Browser es obligatorio en el sistema final.
             browser = root / "usr/share/applications/org.dylanos.browser.desktop"
-            self.assertFalse(browser.exists())
-            # 10 entradas base + la galería DylanOS Widgets (app nativa).
+            self.assertTrue(browser.is_file())
+            # 10 entradas base + la galería DylanOS Widgets + Browser.
             entries = sorted(p.name for p in (root / "usr/share/applications").glob("org.dylanos.*.desktop"))
-            self.assertEqual(len(entries), 11, entries)
+            self.assertEqual(len(entries), 12, entries)
             self.assertIn("org.dylanos.widgets.desktop", entries)
 
     def test_version_single_source_pre_beta_1_1_0(self):

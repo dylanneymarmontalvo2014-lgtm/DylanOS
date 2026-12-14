@@ -39,7 +39,7 @@ class BrowserSourceContractTest(unittest.TestCase):
         self.assertEqual(source_lock["source_archive"], "unpublished")
         self.assertEqual(source_lock["sha256"], "unpublished")
 
-    def test_pre_beta_uses_firefox_esr_and_browser_is_optional(self):
+    def test_release_requires_the_official_browser_and_excludes_firefox(self):
         packages = {
             line.strip()
             for line in (ROOT / "packages" / "default" / "packages.list")
@@ -47,24 +47,23 @@ class BrowserSourceContractTest(unittest.TestCase):
             .splitlines()
             if line.strip() and not line.lstrip().startswith("#")
         }
-        # Firefox ESR es el navegador predeterminado mientras el Browser
-        # propio no tenga payload verificado; nunca se pide el paquete
-        # dylanos-browser a APT (se empaqueta desde el árbol).
-        self.assertIn("firefox-esr", packages)
+        self.assertNotIn("firefox-esr", packages)
         self.assertNotIn("dylanos-browser", packages)
         defaults = (ROOT / "configs" / "default-apps.conf").read_text(
             encoding="utf-8"
         )
-        self.assertIn("[Browser]\nfirefox-esr\n", defaults)
+        self.assertIn("[Browser]\ndylanos-browser\n", defaults)
         build = (ROOT / "scripts" / "build.sh").read_text(encoding="utf-8")
-        # El empaquetado del Browser sigue existiendo, pero condicionado a que
-        # haya un payload verificado.
         self.assertIn("dpkg-buildpackage", build)
         self.assertIn("dylanos-browser_*_amd64.deb", build)
-        self.assertIn('if [[ -d "${BROWSER_ARTIFACT:-}" ]]', build)
-        # Firefox ESR ya no se purga del sistema final.
-        self.assertIn("purge dolphin dolphin-plugins kcalc konsole", build)
-        self.assertNotIn("purge dolphin dolphin-plugins kcalc konsole firefox-esr", build)
+        self.assertIn('browser_runtime="$CHROOT/usr/lib/dylanos-browser/dylanos-browser"', build)
+        self.assertIn('browser_desktop="$CHROOT/usr/share/applications/org.dylanos.browser.desktop"', build)
+        self.assertIn('rm -rf -- "$CHROOT/tmp/dylanos-src/dylanos-browser"', build)
+        self.assertLess(build.index('browser_runtime="$CHROOT/usr/lib/dylanos-browser/dylanos-browser"'), build.index('python3 "$ROOT/scripts/stage.py"'))
+        self.assertNotIn('if [[ -d "${BROWSER_ARTIFACT:-}" ]]', build)
+        self.assertIn('[[ -d "$BROWSER_ARTIFACT" ]] || {', build)
+        self.assertNotIn("BROWSER_ARGS", build)
+        self.assertIn("purge dolphin dolphin-plugins kcalc konsole firefox-esr", build)
 
     def test_resumed_build_resets_browser_packaging_workspace(self):
         build = (ROOT / "scripts" / "build.sh").read_text(encoding="utf-8")
@@ -79,6 +78,7 @@ class BrowserSourceContractTest(unittest.TestCase):
             'BROWSER_ARTIFACT="$(cd -- "$BROWSER_ARTIFACT" && pwd -P)"',
             build,
         )
+        self.assertIn("apt-get -y purge dolphin dolphin-plugins kcalc konsole firefox-esr", build)
 
 
 if __name__ == "__main__":
