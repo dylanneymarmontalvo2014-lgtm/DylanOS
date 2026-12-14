@@ -3,6 +3,7 @@
 Verifica que la detección de hardware y la lógica de instalación funcionen
 correctamente con y sin herramientas opcionales del sistema (lspci, lsblk, etc.).
 """
+import io
 import os
 import sys
 import unittest
@@ -431,6 +432,53 @@ class InstallerRequestOriginTest(unittest.TestCase):
             "Sec-Fetch-Site": "same-origin",
         }
         self.assertFalse(handler._local_request_allowed())
+
+
+class InstallerMutatingRequestAuthenticationTest(unittest.TestCase):
+    """Las operaciones mutantes requieren el secreto de la sesión nativa."""
+
+    def make_handler(self, authorization=None):
+        handler = object.__new__(server.InstallerRequestHandler)
+        handler.headers = {
+            "Host": "127.0.0.1:8088",
+            "Origin": "http://127.0.0.1:8088",
+            "Sec-Fetch-Site": "same-origin",
+        }
+        if authorization is not None:
+            handler.headers["Authorization"] = authorization
+        return handler
+
+    def test_accepts_mutating_request_with_authorized_client(self):
+        token = "x" * 32
+        with patch.object(server, "AUTH_TOKEN", token):
+            self.assertTrue(
+                self.make_handler(f"Bearer {token}")._mutating_request_allowed()
+            )
+
+    def test_rejects_mutating_request_without_or_with_wrong_authorization(self):
+        token = "x" * 32
+        with patch.object(server, "AUTH_TOKEN", token):
+            self.assertFalse(self.make_handler()._mutating_request_allowed())
+            self.assertFalse(
+                self.make_handler("Bearer otro-token")._mutating_request_allowed()
+            )
+
+    def test_auth_token_must_be_read_from_the_protected_channel(self):
+        self.assertTrue(hasattr(server, "read_auth_token"))
+        token = "x" * 32
+        self.assertEqual(server.read_auth_token(io.StringIO(token + "\n")), token)
+        with self.assertRaises(RuntimeError):
+            server.read_auth_token(io.StringIO(""))
+
+    def test_native_client_uses_an_inherited_secret_and_authorization_header(self):
+        native = (ROOT / "installer/dylanos-installer/native/main.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("secrets.token_urlsafe", native)
+        self.assertIn("stdin=subprocess.PIPE", native)
+        self.assertIn("process.stdin.write", native)
+        self.assertIn("QWebEngineUrlRequestInterceptor", native)
+        self.assertIn("Authorization", native)
 
 
 class InstalledLiveAccessTest(unittest.TestCase):

@@ -19,6 +19,7 @@ Uso:
 import argparse
 import os
 from pathlib import Path
+import secrets
 import socket
 import subprocess
 import sys
@@ -27,6 +28,7 @@ import time
 BACKEND = Path(__file__).resolve().parents[1] / "backend" / "server.py"
 PORT = 8088
 URL = f"http://127.0.0.1:{PORT}"
+AUTH_TOKEN = ""
 # Ruta compartida con el backend (que puede ejecutarse como root) para poder
 # cerrar la ventana cuando la interfaz pide reiniciar o salir.
 PID_FILE = Path("/tmp/dylanos-installer-gui.pid")
@@ -40,15 +42,14 @@ def port_open(port=PORT, host="127.0.0.1", timeout=0.4):
 
 
 def launch_backend(port=PORT, timeout=25.0):
-    """Arranca el backend REST local si no está activo; devuelve el proceso.
-
-    Reutiliza un backend ya en marcha (por ejemplo lanzado por el arranque de
-    la sesión live) y devuelve None en ese caso.
-    """
+    """Arranca el backend y le entrega un secreto por un canal heredado."""
     if port_open(port):
-        return None
+        raise SystemExit("El backend del instalador ya está usando el puerto local.")
     if not BACKEND.is_file():
         raise SystemExit(f"Backend del instalador no encontrado: {BACKEND}")
+    global AUTH_TOKEN
+    token = secrets.token_urlsafe(32)
+    AUTH_TOKEN = token
     if os.geteuid() == 0:
         command = ["/usr/bin/python3", str(BACKEND)]
     elif subprocess.run(["sudo", "-n", "true"], capture_output=True).returncode == 0:
@@ -57,10 +58,13 @@ def launch_backend(port=PORT, timeout=25.0):
         command = ["/usr/bin/python3", str(BACKEND)]
     process = subprocess.Popen(
         command,
+        stdin=subprocess.PIPE,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
         start_new_session=True,
     )
+    process.stdin.write((token + "\n").encode("ascii"))
+    process.stdin.close()
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if port_open(port):
@@ -106,7 +110,7 @@ def main():
 
     from PySide6.QtCore import QTimer, Qt, QUrl
     from PySide6.QtGui import QIcon
-    from PySide6.QtWebEngineCore import QWebEngineSettings
+    from PySide6.QtWebEngineCore import QWebEngineSettings, QWebEngineUrlRequestInterceptor
     from PySide6.QtWebEngineWidgets import QWebEngineView
     from PySide6.QtWidgets import QApplication
 
@@ -119,6 +123,14 @@ def main():
     app.setDesktopFileName("dylanos-installer")
     icon = QIcon.fromTheme("distributor-logo-dylanos")
     app.setWindowIcon(icon)
+
+    class InstallerAuthorizationInterceptor(QWebEngineUrlRequestInterceptor):
+        """Añade el secreto de sesión solo a las peticiones del backend local."""
+
+        def interceptRequest(self, info):
+            request_url = info.requestUrl()
+            if request_url.host() in ("127.0.0.1", "localhost"):
+                info.setHttpHeader(b"Authorization", f"Bearer {AUTH_TOKEN}".encode("ascii"))
 
     class InstallerView(QWebEngineView):
         """Ventana del instalador; Esc abandona la pantalla completa."""
@@ -134,6 +146,8 @@ def main():
             app.quit()
 
     view = InstallerView()
+    authorization_interceptor = InstallerAuthorizationInterceptor()
+    view.page().profile().setUrlRequestInterceptor(authorization_interceptor)
     view.setWindowTitle("Instalar DylanOS")
     view.setWindowIcon(icon)
     view.setMinimumSize(900, 600)

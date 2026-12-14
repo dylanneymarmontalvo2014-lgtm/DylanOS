@@ -14,12 +14,14 @@ import json
 import os
 import platform
 import re
+import secrets
 import shlex
 import shutil
 import signal
 import socketserver
 import stat
 import subprocess
+import sys
 import threading
 import time
 import urllib.parse
@@ -33,6 +35,7 @@ LOG_PATH = Path("/var/log/dylanos-install.log") if os.access("/var/log", os.W_OK
 # PID de la ventana nativa (Qt WebEngine) del instalador; la escribe
 # installer/native/main.py para que el backend pueda cerrarla.
 GUI_PID_PATH = Path("/tmp/dylanos-installer-gui.pid")
+AUTH_TOKEN = ""
 
 SQUASHFS_CANDIDATES = [
     "/run/live/medium/live/filesystem.squashfs",
@@ -59,6 +62,14 @@ install_state = {
 # ────────────────────────────────────────────────────────────────────────
 # Utilidades
 # ────────────────────────────────────────────────────────────────────────
+
+def read_auth_token(stream):
+    """Lee el secreto de sesión desde el canal heredado del cliente nativo."""
+    token = stream.readline().strip()
+    if len(token) < 32 or len(token) > 256 or not re.fullmatch(r"[A-Za-z0-9_-]+", token):
+        raise RuntimeError("El cliente nativo no entregó un token de autenticación válido")
+    return token
+
 
 def log(message):
     """Escribe una línea en el registro de instalación y en stdout."""
@@ -1612,6 +1623,20 @@ class InstallerRequestHandler(http.server.SimpleHTTPRequestHandler):
         self.send_error(403, "Only same-origin local installer requests are accepted")
         return True
 
+    def _mutating_request_allowed(self):
+        """Exige el secreto de la sesión nativa para cambiar el sistema."""
+        if not self._local_request_allowed() or not AUTH_TOKEN:
+            return False
+        expected = f"Bearer {AUTH_TOKEN}"
+        provided = self.headers.get("Authorization", "")
+        return secrets.compare_digest(provided, expected)
+
+    def _reject_unauthorized_mutation(self):
+        if self._mutating_request_allowed():
+            return False
+        self.send_error(403, "La sesión del instalador no está autenticada")
+        return True
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(DIST_DIR), **kwargs)
 
@@ -1656,7 +1681,7 @@ class InstallerRequestHandler(http.server.SimpleHTTPRequestHandler):
             super().do_GET()
 
     def do_POST(self):
-        if self._reject_non_local_request():
+        if self._reject_non_local_request() or self._reject_unauthorized_mutation():
             return
         path = urllib.parse.urlparse(self.path).path
         length = int(self.headers.get("Content-Length", 0))
@@ -1746,6 +1771,8 @@ class InstallerServer(socketserver.ThreadingTCPServer):
 
 
 def main():
+    global AUTH_TOKEN
+    AUTH_TOKEN = read_auth_token(sys.stdin)
     log(f"Servidor DylanOS Installer escuchando en http://127.0.0.1:{PORT}")
     log(f"Root: {os.geteuid() == 0 and 'instalación real habilitada' or 'sin root: solo vista previa'}")
     with InstallerServer(("127.0.0.1", PORT), InstallerRequestHandler) as httpd:

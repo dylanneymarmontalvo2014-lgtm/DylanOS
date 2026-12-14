@@ -19,6 +19,10 @@ técnica viva: `docs/architecture.md`. Este archivo es el índice operativo de r
   kcmshell6/nmcli/pactl/bluetoothctl/plasma-apply-*).
   Los demás centros (systemsettings, kinfocenter, otros DE) se ocultan con NoDisplay desde
   `scripts/stage.py`. El paquete `systemsettings` SE CONSERVA: aporta `kcmshell6`.
+- **El instalador autenticará su cliente local**: el cliente nativo genera un secreto
+  efímero y lo entrega al backend por un canal heredado; toda operación POST exige
+  `Authorization: Bearer <token>`. No habilitar endpoints mutantes sin este canal ni
+  reutilizar un backend ajeno que ya ocupe el puerto 8088.
 - **Una sola app por función**: sin kcalc (la oficial es `calculator`), sin
   VSCodium (el editor es Visual Studio Code, paquete `code`, repo apt oficial de Microsoft)
   y sin Konsole (la terminal oficial es `dylanos-console`, basada en Kitty). El navegador
