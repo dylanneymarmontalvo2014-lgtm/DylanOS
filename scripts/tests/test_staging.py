@@ -109,6 +109,7 @@ class StagingTest(unittest.TestCase):
             self.assertIn("#0A0A0A", process_icon)
             for filename in ("org.kde.plasma-systemmonitor.desktop", "plasma-systemmonitor.desktop"):
                 self.assertFalse((applications / filename).exists(), f"No debe quedar el lanzador upstream {filename}")
+            self.assertFalse((root / "usr/bin/plasma-systemmonitor").exists())
             process_desktop = (root / "usr/share/applications/org.dylanos.process.desktop").read_text(encoding="utf-8")
             self.assertIn("Exec=dylanos-process", process_desktop)
             self.assertIn("Icon=dylanos-process", process_desktop)
@@ -450,6 +451,8 @@ class StagingTest(unittest.TestCase):
             upstream_monitor.write_text("[Desktop Entry]\nType=Application\nExec=plasma-systemmonitor\n")
             alternate_monitor = root / "usr/share/applications/plasma-systemmonitor.desktop"
             alternate_monitor.write_text("[Desktop Entry]\nType=Application\nExec=plasma-systemmonitor\n")
+            upstream_binary = root / "usr/bin/plasma-systemmonitor"
+            upstream_binary.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
             upstream_metainfo = root / "usr/share/metainfo/org.kde.plasma-systemmonitor.metainfo.xml"
             upstream_metainfo.parent.mkdir(parents=True, exist_ok=True)
             upstream_metainfo.write_text("<component/>\n")
@@ -468,6 +471,8 @@ class StagingTest(unittest.TestCase):
             alternate_monitor = root / "usr/share/applications/plasma-systemmonitor.desktop"
             self.assertFalse(alternate_monitor.exists(),
                              "stage() debe ocultar también el ID alternativo upstream")
+            self.assertFalse(upstream_binary.exists(),
+                             "stage() debe retirar el binario upstream duplicado")
             self.assertTrue(upstream_metainfo.exists(),
                             "stage() debe conservar los metadatos administrados por APT")
             self.assertTrue((root / "usr/share/metainfo/org.dylanos.process.metainfo.xml").is_file())

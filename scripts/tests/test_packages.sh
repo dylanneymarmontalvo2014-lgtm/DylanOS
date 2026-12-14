@@ -151,7 +151,8 @@ assert_eq "el empaquetado del Browser es opcional sin payload" "si" \
     "$(grep -q 'if \[\[ -d "${BROWSER_ARTIFACT:-}" \]\]' "$ROOT/scripts/build.sh" && echo si || echo no)"
 assert_eq "APT instala el paquete Browser sin frontend interactivo" "si" \
     "$(grep -A2 'chroot.*apt-get.*install' "$ROOT/scripts/build.sh" | grep -q 'DEBIAN_FRONTEND=noninteractive' && echo si || echo no)"
-assert_contains_line "default instala Plasma System Monitor como backend" "$default_pkgs" "plasma-systemmonitor"
+assert_eq "default no instala el monitor upstream duplicado" "no" \
+    "$(printf '%s' "$default_pkgs" | grep -qx plasma-systemmonitor && echo si || echo no)"
 # DylanOS Process es ahora un monitor propio (núcleo Rust + Qt6/QML). Los
 # checks apuntan a su estructura real: núcleo, interfaz y pruebas de interfaz.
 assert_eq "DylanOS Process compila el núcleo Rust en el build" "si" \

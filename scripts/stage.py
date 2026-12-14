@@ -394,10 +394,12 @@ exec /usr/bin/python3 /usr/share/dylanos/installer/native/main.py "$@"
     remove("/usr/share/applications/org.kde.discover.notifier.desktop")
     remove("/usr/share/applications/plasma-discover.desktop")
     remove("/etc/xdg/autostart/org.kde.discover.notifier.desktop")
-    # DylanOS Process tiene desktop ID propio. Se ocultan los lanzadores de
-    # menú upstream sin borrar archivos administrados por paquetes APT.
+    # DylanOS Process es el único monitor. Se retiran los lanzadores y el
+    # ejecutable upstream de chroots reutilizados; sus metadatos administrados
+    # por APT pueden permanecer sin exponer una segunda aplicación.
     remove("/usr/share/applications/org.kde.plasma-systemmonitor.desktop")
     remove("/usr/share/applications/plasma-systemmonitor.desktop")
+    remove("/usr/bin/plasma-systemmonitor")
     # El escritorio beta no envía el antiguo muro de widgets. Borrarlo de
     # chroots reutilizados evita que Plasma pueda restaurarlo por id.
     remove("/usr/share/plasma/plasmoids/com.dylanos.dashboard")

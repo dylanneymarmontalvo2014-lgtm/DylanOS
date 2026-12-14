@@ -74,6 +74,8 @@ class BackendTest(unittest.TestCase):
             # Firefox ESR es el navegador predeterminado mientras DylanOS
             # Browser no tenga payload empaquetado.
             self.assertEqual(launch.call_args.args[0], ["firefox-esr"])
+            isolated.action("monitor")
+            self.assertEqual(launch.call_args.args[0], ["dylanos-process"])
         self.backend.pauseMonitor(True)
         self.assertFalse(self.backend.timer.isActive())
         self.backend.pauseMonitor(False)

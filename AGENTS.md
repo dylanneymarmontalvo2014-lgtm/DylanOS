@@ -24,8 +24,9 @@ técnica viva: `docs/architecture.md`. Este archivo es el índice operativo de r
   `Authorization: Bearer <token>`. No habilitar endpoints mutantes sin este canal ni
   reutilizar un backend ajeno que ya ocupe el puerto 8088.
 - **Una sola app por función**: sin kcalc (la oficial es `calculator`), sin
-  VSCodium (el editor es Visual Studio Code, paquete `code`, repo apt oficial de Microsoft)
-  y sin Konsole (la terminal oficial es `dylanos-console`, basada en Kitty). El navegador
+  VSCodium (el editor es Visual Studio Code, paquete `code`, repo apt oficial de Microsoft),
+  sin Konsole (la terminal oficial es `dylanos-console`, basada en Kitty) y sin
+  `plasma-systemmonitor` (el monitor oficial es `dylanos-process`). El navegador
   oficial es `dylanos-browser`; Firefox ESR no se envía en la ISO 1.1 pre-beta.
 - **NUNCA mostrar "Discover/plasma-discover" al usuario**: la tienda es `dylanos-store`.
 - **KWallet se mantiene** (plasma-nm guarda credenciales Wi-Fi con él).

@@ -239,7 +239,7 @@ class Backend(QObject):
         self.work(lambda: str(create_project(parent, name, template)), self.projectCreated.emit)
 
     def launch(self, args):
-        friendly = {"dylanos-store": "DylanOS Store", "dylanos-explorer": "Archivos", "plasma-systemmonitor": "Monitor del sistema",
+        friendly = {"dylanos-store": "DylanOS Store", "dylanos-explorer": "Archivos", "dylanos-process": "Monitor del sistema",
                     "dylanos-configuration": "DylanOS Configuration", "dylanos-console": "DylanOS Console",
                     "kitty": "DylanOS Console", "dolphin": "Archivos"}
         if not shutil.which(args[0]):
@@ -275,7 +275,7 @@ class Backend(QObject):
             "keyboard": ["dylanos-configuration", "--page", "datetime"], "users": ["dylanos-configuration", "--page", "accounts"],
             "appearance": ["dylanos-configuration", "--page", "personalization"],
             "store": ["dylanos-store"], "updates": ["dylanos-store", "--mode", "Update"],
-            "calculator": ["dylanos-calculator"], "monitor": ["plasma-systemmonitor"], "files": ["dylanos-explorer"],
+            "calculator": ["dylanos-calculator"], "monitor": ["dylanos-process"], "files": ["dylanos-explorer"],
             "screenshot": ["spectacle"], "documents": ["libreoffice"], 
         }
         if name in commands:
