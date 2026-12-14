@@ -96,10 +96,12 @@ lanzar_host "$@"
     ajustes.chmod(0o644)
 
     # Fotos de perfil publicadas para el greeter (no puede leer ~/.face).
-    for carpeta in (dest / "var/lib/dylanos/login-manager/fotos",
-                    dest / "var/cache/dylanos/login-manager"):
-        carpeta.mkdir(parents=True, exist_ok=True)
-        carpeta.chmod(0o755)
+    fotos = dest / "var/lib/dylanos/login-manager/fotos"
+    fotos.mkdir(parents=True, exist_ok=True)
+    fotos.chmod(0o750)
+    cache = dest / "var/cache/dylanos/login-manager"
+    cache.mkdir(parents=True, exist_ok=True)
+    cache.chmod(0o755)
 
     # Política de polkit: solo el greeter usa el helper sin autenticarse.
     write("/usr/share/polkit-1/actions/org.dylanos.login-helper.policy", '''<?xml version="1.0" encoding="UTF-8"?>

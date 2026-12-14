@@ -242,6 +242,13 @@ class TestHelper(unittest.TestCase):
                 self.assertTrue("no permitida" in salida or "acciones:" in salida,
                                 (resultado.stderr + resultado.stdout)[:200])
 
+    def test_las_fotos_publicadas_solo_son_legibles_por_el_greeter(self):
+        helper = (ROOT / "apps/dylanos-login-manager/helper/dylanos-login-helper.py")
+        texto = helper.read_text(encoding="utf-8")
+        self.assertIn("os.chmod(destino, 0o640)", texto)
+        self.assertIn("os.chown(destino, -1, grupo)", texto)
+        self.assertIn("RUTA_FOTOS.chmod(0o750)", texto)
+
     def test_estado_devuelve_json_sin_elevacion(self):
         helper = ROOT / "apps/dylanos-login-manager/helper/dylanos-login-helper.py"
         resultado = subprocess.run([sys.executable, str(helper), "estado"],
@@ -312,6 +319,9 @@ class TestStaging(unittest.TestCase):
             self.assertTrue((destino / "usr/share/polkit-1/actions"
                              / "org.dylanos.login-helper.policy").is_file())
             self.assertTrue((destino / "etc/dylanos/login-manager.json").is_file())
+            fotos = destino / "var/lib/dylanos/login-manager/fotos"
+            self.assertTrue(fotos.is_dir())
+            self.assertEqual(fotos.stat().st_mode & 0o777, 0o750)
 
     def test_el_catalogo_instalado_consume_la_ruta_canonica(self):
         sys.path.insert(0, str(ROOT / "apps/dylanos-login-manager/host"))

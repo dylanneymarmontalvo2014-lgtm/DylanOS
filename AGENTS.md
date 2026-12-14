@@ -34,6 +34,8 @@ técnica viva: `docs/architecture.md`. Este archivo es el índice operativo de r
   oficial es `dylanos-browser`; Firefox ESR no se envía en la ISO 1.1 pre-beta.
 - **El Login Manager publica datos personales con acceso mínimo**: el catálogo
   instalado vive en `/usr/share/dylanos/login-manager/catalog/catalogo.json`.
+- **Las fotos publicadas por Login Manager no son públicas**: usan directorio `0750`,
+  archivo `0640` y grupo `sddm`, nunca lectura `0644`.
 - **NUNCA mostrar "Discover/plasma-discover" al usuario**: la tienda es `dylanos-store`.
 - **KWallet se mantiene** (plasma-nm guarda credenciales Wi-Fi con él).
 - **Crimson Glass** se configura solo desde Personalización en DylanOS

@@ -147,6 +147,7 @@ def _publicar_foto(usuario: str) -> tuple[int, str]:
         return 0, ""
 
     RUTA_FOTOS.mkdir(parents=True, exist_ok=True)
+    RUTA_FOTOS.chmod(0o750)
     destino = RUTA_FOTOS / usuario
     try:
         shutil.copyfile(origen, destino)
@@ -155,7 +156,7 @@ def _publicar_foto(usuario: str) -> tuple[int, str]:
     # El fichero debe ser legible por el greeter y por nadie más.
     try:
         shutil.copymode(origen, destino)
-        os.chmod(destino, 0o644)
+        os.chmod(destino, 0o640)
         if os.geteuid() == 0:
             import grp
             try:
