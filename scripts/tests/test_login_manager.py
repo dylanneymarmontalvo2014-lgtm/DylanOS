@@ -313,6 +313,29 @@ class TestStaging(unittest.TestCase):
                              / "org.dylanos.login-helper.policy").is_file())
             self.assertTrue((destino / "etc/dylanos/login-manager.json").is_file())
 
+    def test_el_catalogo_instalado_consume_la_ruta_canonica(self):
+        sys.path.insert(0, str(ROOT / "apps/dylanos-login-manager/host"))
+        try:
+            import datos_sistema
+        finally:
+            sys.path.pop(0)
+        self.assertEqual(
+            datos_sistema.CATALOGO,
+            Path("/usr/share/dylanos/login-manager/catalog/catalogo.json"),
+        )
+        with tempfile.TemporaryDirectory() as temporal:
+            raiz = Path(temporal)
+            destino = self._staging(raiz)
+            catalogo = destino / "usr/share/dylanos/login-manager/catalog/catalogo.json"
+            self.assertTrue(catalogo.is_file())
+            os.environ["DYLANOS_LOGIN_CATALOGO"] = str(catalogo)
+            try:
+                datos = datos_sistema.leer_catalogo()
+            finally:
+                os.environ.pop("DYLANOS_LOGIN_CATALOGO", None)
+            self.assertEqual(len(datos["widgets"]), 18)
+            self.assertEqual(len(datos["atajos"]), 12)
+
     def test_sustituye_el_greeter_conservando_el_original(self):
         with tempfile.TemporaryDirectory() as temporal:
             # El binario de SDDM existe ANTES del staging (es el chroot real) y

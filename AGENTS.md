@@ -32,6 +32,8 @@ técnica viva: `docs/architecture.md`. Este archivo es el índice operativo de r
   sin Konsole (la terminal oficial es `dylanos-console`, basada en Kitty) y sin
   `plasma-systemmonitor` (el monitor oficial es `dylanos-process`). El navegador
   oficial es `dylanos-browser`; Firefox ESR no se envía en la ISO 1.1 pre-beta.
+- **El Login Manager publica datos personales con acceso mínimo**: el catálogo
+  instalado vive en `/usr/share/dylanos/login-manager/catalog/catalogo.json`.
 - **NUNCA mostrar "Discover/plasma-discover" al usuario**: la tienda es `dylanos-store`.
 - **KWallet se mantiene** (plasma-nm guarda credenciales Wi-Fi con él).
 - **Crimson Glass** se configura solo desde Personalización en DylanOS

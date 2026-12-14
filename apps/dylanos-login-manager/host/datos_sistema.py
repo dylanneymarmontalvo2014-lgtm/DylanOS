@@ -23,7 +23,7 @@ from pathlib import Path
 
 AJUSTES = Path("/etc/dylanos/login-manager.json")
 FOTOS = Path("/var/lib/dylanos/login-manager/fotos")
-CATALOGO = Path("/usr/share/dylanos/login-manager/catalogo.json")
+CATALOGO = Path("/usr/share/dylanos/login-manager/catalog/catalogo.json")
 CACHE_CLIMA = Path("/var/cache/dylanos/login-manager/clima.json")
 
 
