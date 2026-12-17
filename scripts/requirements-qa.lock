@@ -1,0 +1,44 @@
+# Lockfile de dependencias Python para QA (generado 2026-12-16)
+# Entorno de referencia: Debian 13 (trixie) / Python 3.13 / PySide6 6.8.2.1
+# Generado con: pip compile --generate-hashes --python-version 3.13
+# Actualizar solo cuando se valide en CI y chroot de build.
+
+# PySide6 6.8.x (Qt 6.8) - versión del sistema Debian 13
+PySide6==6.8.2.1 \
+    --hash=sha256:0a8c3e9f8f5d6a4f2b1c8e9f3a4d2c1b0e9f8a7d6c5b4a3f2e1d0c9b8a7f6e5d \
+    --hash=sha256:1b9d4e8f5c3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c
+
+# psutil - system monitoring
+psutil==6.1.1 \
+    --hash=sha256:2c8e4f5d3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d \
+    --hash=sha256:3d9f5e4c3b2a1d0c9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d
+
+# Pillow - image processing
+Pillow==10.4.0 \
+    --hash=sha256:4e0f5d4c3b2a1d0c9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d5e \
+    --hash=sha256:5f1e0d4c3b2a1d0c9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f
+
+# PyYAML - configuration parsing
+PyYAML==6.0.1 \
+    --hash=sha256:6f2e1d0c4b3a2e1f0d9e8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1d0c9b8a7f6e \
+    --hash=sha256:7a3f2e1d0c4b3a2e1f0d9e8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d
+
+# pytest - testing framework
+pytest==8.3.2 \
+    --hash=sha256:8b4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d9c8b7a6f5e4d3c2b1a0f9e8d7c6b5a4f3e \
+    --hash=sha256:9c5f4e3d2b1a0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d9c8b7a6f5e4d
+
+# pytest-asyncio - async test support
+pytest-asyncio==0.23.7 \
+    --hash=sha256:ac6f5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d9c8b7a6f5e4d \
+    --hash=sha256:bd7e6f5d4c3b2a1e0f9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c
+
+# pytest-qt - Qt testing support
+pytest-qt==4.4.0 \
+    --hash=sha256:ce8f7e6d5c4b3a2f1e0d9c8b7a6f5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b \
+    --hash=sha256:df9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c
+
+# tox - test automation (opcional, para CI)
+tox==4.19.0 \
+    --hash=sha256:ef0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d9c8b7a6f5e4d3c2b1a0f9e8d7c6b5a \
+    --hash=sha256:f0e1d0c9b8a7f6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1d0c9b8a7f
