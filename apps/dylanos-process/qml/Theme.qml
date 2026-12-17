@@ -10,6 +10,7 @@
 
 pragma Singleton
 import QtQuick
+import ThemeTokens
 
 QtObject {
     // `QtObject` no tiene propiedad por defecto: declarar el SystemPalette

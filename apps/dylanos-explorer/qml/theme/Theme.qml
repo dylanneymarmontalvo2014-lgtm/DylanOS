@@ -1,5 +1,6 @@
 pragma Singleton
 import QtQuick
+import ThemeTokens
 
 // Visual tokens measured from the DylanOS Crimson reference screenshot.
 QtObject {
