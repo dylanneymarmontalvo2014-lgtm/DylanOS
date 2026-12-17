@@ -44,15 +44,9 @@ identificar dependencias y probar las funciones afectadas en una ISO real.
 Tampoco se cambia el fondo de pantalla ni el logo/identidad de DylanOS como
 parte de esta optimización.
 
-## Métricas reales del dashboard
+## Métricas reales de los widgets de escritorio
 
-El muro de tarjetas del escritorio muestra hora, calendario, RAM, CPU, espacio
-usado/total del filesystem raíz y uptime con lecturas locales (`/proc` y `df`).
-No consulta servicios remotos ni inventa valores. El widget se ancla al borde
-derecho del escritorio: 720 px de ancho, 8 px bajo la barra superior y hasta
-920 px de alto (mínimo 584 px); la columna izquierda queda libre para el acceso
-«Instalar DylanOS» de la primera celda. El primer render después de iniciar
-puede mostrar la CPU como «leyendo…» hasta obtener dos muestras del contador.
+El escritorio usa **DylanOS Widgets** (plasmoides independientes): Reloj, Calendario y Clima son los tres del layout inicial; Recursos (RAM/CPU), Uptime y Almacenamiento están disponibles en la galería. Cada widget lee datos locales (`/proc`, `df`, `sysfs`) sin consultar servicios remotos ni inventar valores. El layout inicial no se crea desde `layout.js`; lo aplica una sola vez `scripts/dylanos-widget-layout` en sistema instalado (en live no pone nada).
 
 ## Comandos de validación
 
@@ -266,4 +260,79 @@ Queda pendiente el catálogo completo al arrancar (~2.600 apps), la descarga de
 valoraciones ODRS que la UI no muestra, el contraste del destacado en modo claro
 y el aborto de libostree con un remoto sin metadatos. Se documentan en la línea
 base para no presentarlos como resueltos.
+
+## Compositor X11 en la lista de paquetes (2026-12-08)
+
+La sesión por defecto de la ISO es `plasmax11.desktop` (`etc/sddm.conf.d/10-dylanos.conf`),
+pero la lista de paquetes solo incluía `kwin-wayland`, que llega como dependencia
+de Plasma. Con instalación `--no-install-recommends`, el ISO arrancaba la sesión
+X11 **sin ningún gestor de ventanas**: sin decoración, sin atajos y sin compositor.
+
+`kwin-x11` pasa a `packages/default/packages.list` con el comentario que explica
+el motivo, y `scripts/tests/test_packages.sh` comprueba que siga declarado. No se
+añade `kwin-wayland` a mano: llega por dependencias y se conserva para poder
+cambiar de sesión. Este paquete no empeora el consumo: en reposo solo se ejecuta
+el compositor de la sesión activa.
+
+## Medición en la ISO y correcciones (2026-12-11)
+
+Se compiló la ISO y se midió dentro de la sesión real con
+`scripts/benchmarks/session_benchmark.py`. El informe completo, las tablas por
+proceso y por aplicación y el veredicto están en
+[benchmarks/resource-budget.md](benchmarks/resource-budget.md). Resumen:
+
+- **Reposo:** 1.240.842 KiB de RAM usada de media y 884,2 MiB de PSS sumado,
+  frente a un presupuesto de 300 MB. `plasmashell` (338,5 MiB PSS) y
+  `kwin_x11` (167,3 MiB) solos superan el límite. Es un límite **no
+  alcanzable** con Plasma 6; no se presenta como conseguido.
+- **CPU en reposo:** ~3,4 % del equipo en la meseta (4,981 % de media en la
+  ventana), todavía por encima del 3 %. La medición es con `llvmpipe`.
+- **Interfaz:** 78,05 FPS, 0,31 % de jank, p95 de fotograma 15,39 ms y bucle de
+  eventos p95 0,27 ms. La UI no bloquea; GPU no se puede medir en QEMU.
+- **Swap 0, disco 0 B/s** en la meseta.
+
+### Por qué el escritorio quemaba CPU
+
+El plasmoid Orbita (`apps/com.dylanos.orbita/contents/ui/main.qml`) tenía un
+`Behavior on sweepAngle` por cada arco de los medidores. Cada cambio de valor
+lanzaba una animación que repintaba la escena completa a la frecuencia del
+compositor; con los sensores actualizándose cada 1,5 s, `plasmashell` gastaba
+~105 % de un núcleo en reposo. Se eliminó el `Behavior`, se cuantizó el valor a
+enteros y el consumo bajó a ~7 % de un núcleo. Verificado en la ISO: el
+escritorio ocioso pasó de ~30 % a ~3,4 % del equipo.
+
+La lección se aplicó también a DylanOS Process: el pulso infinito del pie de
+estado (`StatusFooter.qml`) obligaba a repintar todo el fotograma y la app
+gastaba ~265 % de un núcleo en reposo. Sin la animación, el coste es el de los
+refrescos de 1,4 s. Una animación infinita en una ventana Qt Quick no es
+gratuita: mantiene el renderizador activo aunque no cambie nada visible.
+
+### Correcciones de arranque encontradas por la ISO
+
+- **`SystemPalette` como hijo de `QtObject`.** Explorer y Process declaraban
+  `SystemPalette { … }` dentro de un `QtObject` raíz. En Qt 6.8 es un error de
+  compilación (el `QtObject` no tiene propiedad por defecto): el Explorer no
+  abría en la ISO. Ahora es `readonly property SystemPalette systemPalette: …`,
+  el mismo patrón que ya usaba el Store.
+- **`/etc/shadow` ausente.** El staging no creaba el archivo si el chroot no lo
+  traía, así que ningún inicio de sesión PAM podía funcionar; el autologin lo
+  ocultaba. `scripts/stage.py` crea uno mínimo con `chmod 0640` y
+  `scripts/tests/test_staging.py` lo comprueba.
+- **Arranque X11 sin gestor de ventanas** (ver la sección anterior):
+  `kwin-x11` añadido a la lista de paquetes.
+
+### Palancas pendientes, ordenadas por impacto medido
+
+1. `plasmashell`: 338,5 MiB PSS. El shell base ya supera el presupuesto.
+2. Store: 322,4 MiB PSS con el catálogo real. Carga por páginas o bajo demanda.
+3. `kwin_x11`: 167,3 MiB. Necesario para Crimson Glass.
+4. `dylanos-store-notifier`: 42,0 MiB residentes; un timer de systemd de una
+   sola ejecución lo retiraría del reposo.
+5. `dylanos-reveal-daemon`: 33,0 MiB; podría ser un `oneshot` más el efecto de
+   KWin.
+6. Widgets del escritorio: cada uno añade objetos y bindings a `plasmashell`.
+
+No se aplican las palancas 4–6 en esta revisión: cambian el ciclo de vida de
+servicios y requieren su propia validación de arranque, actualizaciones y
+revelación del escritorio. Se documentan para no presentarlas como resueltas.
 

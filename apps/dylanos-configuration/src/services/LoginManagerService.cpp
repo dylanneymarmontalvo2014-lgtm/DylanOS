@@ -197,26 +197,27 @@ bool LoginManagerService::saveSettings()
         emit actionFailed(tr("No se pudo guardar %1 y pkexec no está disponible").arg(ruta));
         return false;
     }
-    const QString temporal = QDir::tempPath() + QStringLiteral("/dylanos-login-XXXXXX.json");
-    QFile copia(temporal);
-    if (!copia.open(QIODevice::WriteOnly)) {
+    QTemporaryFile temporal;
+    temporal.setFileTemplate(QDir::tempPath() + QStringLiteral("/dylanos-login-XXXXXX.json"));
+    if (!temporal.open()) {
         emit actionFailed(tr("No se pudo preparar el archivo temporal"));
         return false;
     }
-    copia.write(contenido);
-    copia.close();
+    temporal.write(contenido);
+    temporal.close();
+    const QString rutaTemporal = temporal.fileName();
 
     QProcess proceso;
+    // Sin shell: usamos install directamente con argumentos
     proceso.start(QStringLiteral("pkexec"),
-                  {QStringLiteral("/bin/sh"), QStringLiteral("-c"),
-                   QStringLiteral("install -m 644 %1 %2").arg(temporal, ruta)});
+                  {QStringLiteral("install"), QStringLiteral("-m644"), rutaTemporal, ruta});
     if (!proceso.waitForFinished(60000) || proceso.exitStatus() != QProcess::NormalExit
         || proceso.exitCode() != 0) {
-        QFile::remove(temporal);
+        QFile::remove(rutaTemporal);
         emit actionFailed(tr("No se pudo guardar la configuración del login"));
         return false;
     }
-    QFile::remove(temporal);
+    QFile::remove(rutaTemporal);
     return true;
 }
 

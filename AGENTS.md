@@ -15,7 +15,9 @@ técnica viva: `docs/architecture.md`. Este archivo es el índice operativo de r
   explorer` NO existe (el workspace solo acepta welcome/files/notes/dev/monitor/settings).
   El `mimeapps.list` del skel asocia `inode/directory` al Explorer.
 - **DylanOS Configuration es el ÚNICO centro de configuración** (`dylanos-configuration`,
-  16 páginas base + Crimson Glass; `SystemService` con
+  20 páginas (System, About, Personalization, Network, Bluetooth, Apps, Accounts,
+  DateTime, Privacy, Power, Accessibility, Updates, Display, Sound, Notifications,
+  Storage, CrimsonGlass, Gaming, IoT, LoginManager); `SystemService` con
   kcmshell6/nmcli/pactl/bluetoothctl/plasma-apply-*).
   Los demás centros (systemsettings, kinfocenter, otros DE) se ocultan con NoDisplay desde
   `scripts/stage.py`. El paquete `systemsettings` SE CONSERVA: aporta `kcmshell6`.

@@ -311,6 +311,8 @@ def stage(destination, installer_dist=None, version=None):
         ("MAINTAINERS.txt", "/usr/share/dylanos/MAINTAINERS.txt"),
         ("branding/icons/dylanos-console.svg", "/usr/share/icons/hicolor/scalable/apps/dylanos-console.svg"),
         ("branding/icons/dylanos-console.png", "/usr/share/icons/hicolor/512x512/apps/dylanos-console.png"),
+        # ThemeTokens: módulo QML compartido para tokens visuales
+        ("scripts/theme-tokens/ThemeTokens", "/usr/share/dylanos/qml/ThemeTokens"),
     ]:
         copy(source, target)
     # DylanOS Browser es obligatorio en la release. El paquete aporta el
@@ -641,7 +643,15 @@ fi
         with passwd_path.open("a", encoding="utf-8") as f:
             f.write("dylan:x:1000:1000:DylanOS Live:/home/dylan:/bin/bash\n")
     shadow_path = dest / "etc/shadow"
-    if shadow_path.exists() and "dylan:" not in shadow_path.read_text(encoding="utf-8"):
+    if not shadow_path.exists() or shadow_path.stat().st_size == 0:
+        # El chroot debe traer /etc/shadow desde debootstrap. Si falta, PAM no
+        # autentica a nadie y el ISO sólo entra por autologin: el fallo pasa
+        # inadvertido hasta que se abre una consola o se bloquea la sesión.
+        # Se genera uno mínimo con root bloqueado y el usuario live sin
+        # contraseña, coherente con la entrada que se añade justo después.
+        shadow_path.write_text("root:*:19700:0:99999:7:::\n", encoding="utf-8")
+        os.chmod(shadow_path, 0o640)
+    if "dylan:" not in shadow_path.read_text(encoding="utf-8"):
         with shadow_path.open("a", encoding="utf-8") as f:
             f.write("dylan::19700:0:99999:7:::\n")
     group_path = dest / "etc/group"

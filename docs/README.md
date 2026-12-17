@@ -16,9 +16,9 @@ Este directorio reúne la documentación activa y útil del proyecto DylanOS Cri
 - [apps/dylanos-app-center/README.md](../apps/dylanos-app-center/README.md): enumeración y lanzamiento de aplicaciones.
 - [apps/dylanos-store/README.md](../apps/dylanos-store/README.md): uso vigente de la tienda y dependencias de sus operaciones.
 - [apps/calculator/README.md](../apps/calculator/README.md): uso y punto de entrada de Calculator.
-- [apps/dylanos-browser/README.md](../apps/dylanos-browser/README.md): procedencia, empaquetado y estado de DylanOS Browser (todavía no integrado al build/ISO).
+- [apps/dylanos-browser/README.md](../apps/dylanos-browser/README.md): procedencia, empaquetado y estado de DylanOS Browser (obligatorio en release, integrado al build/ISO).
 - [apps/dylanos-process/README.dylanos.md](../apps/dylanos-process/README.dylanos.md): integración y seguridad de DylanOS Process.
-- [apps/com.dylanos.dashboard/README.md](../apps/com.dylanos.dashboard/README.md): tarjetas de reloj, métricas, medios, calendario, recordatorios y enfoque del widget.
+- [apps/com.dylanos.dashboard/README.md](../archive/com.dylanos.dashboard/README.md): tarjetas de reloj, métricas, medios, calendario, recordatorios y enfoque del widget. (Histórico, no se envía en el ISO)
 - [apps/dylanos-control-center/README.md](../apps/dylanos-control-center/README.md): funciones, servicios requeridos y QA del centro de control.
 - [apps/com.dylanos.activeapp/README.md](../apps/com.dylanos.activeapp/README.md): plasmoid de aplicación activa.
 - [apps/com.dylanos.search/README.md](../apps/com.dylanos.search/README.md): botón de búsqueda de Spotlight.

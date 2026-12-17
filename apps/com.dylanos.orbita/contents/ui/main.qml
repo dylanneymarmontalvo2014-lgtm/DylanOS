@@ -112,9 +112,12 @@ PlasmoidItem {
                 radiusY: arco.radio
                 startAngle: -90
                 sweepAngle: 360 * Math.min(Math.max(arco.valor, 0), 1)
-                Behavior on sweepAngle {
-                    NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic }
-                }
+                // Sin Behavior: cada cambio de valor repintaba la escena
+                // completa a la frecuencia del compositor. Medido en la ISO
+                // del 2026-12-11 (QEMU, llvmpipe, 75 Hz): plasmashell pasaba
+                // de ~105 % de un núcleo a ~7 % al quitarlo. Los arcos de los
+                // medidores se actualizan cada 1,5 s y el de segundos cada 1 s;
+                // el salto es imperceptible y no encola animaciones continuas.
             }
         }
     }
@@ -195,7 +198,7 @@ PlasmoidItem {
             anchors.fill: parent
             radio: medidor.width * 0.4
             grosor: medidor.grosor
-            valor: medidor.valor / 100
+            valor: Math.round(Math.min(Math.max(medidor.valor, 0), 100)) / 100
             color: medidor.colorArco
         }
         ColumnLayout {

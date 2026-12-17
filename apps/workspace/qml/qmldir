@@ -1,0 +1,2 @@
+module Theme
+singleton Theme.qml Theme

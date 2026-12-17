@@ -45,6 +45,11 @@ SystemService::SystemService(QObject *parent)
     connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, &SystemService::reloadTheme);
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, &SystemService::reloadTheme);
     m_iconTheme = iconThemeName();
+
+    // Precargar datos de forma asíncrona al iniciar
+    QTimer::singleShot(0, this, &SystemService::refreshAudio);
+    QTimer::singleShot(0, this, &SystemService::refreshNetwork);
+    QTimer::singleShot(0, this, &SystemService::refreshBluetooth);
 }
 
 bool SystemService::has(const QString &program) const
@@ -86,6 +91,40 @@ void SystemService::launchDetached(const QString &program, const QStringList &ar
         return;
     }
     QProcess::startDetached(program, args);
+}
+
+/* --------------------- Helpers asíncronos --------------------- */
+
+void SystemService::runAsync(const QString &program, const QStringList &args, const QString &tag)
+{
+    if (!has(program)) {
+        emit actionFailed(QStringLiteral("%1 no está instalado").arg(program));
+        return;
+    }
+    QProcess *process = new QProcess(this);
+    process->setProperty("dylanos-async-tag", tag);
+    connect(process, &QProcess::finished, this, [this, process, tag](int code, QProcess::ExitStatus status) {
+        onProcessFinished(tag, code, status);
+        process->deleteLater();
+    });
+    process->start(program, args);
+}
+
+/* --------------------- Helpers asíncronos --------------------- */
+
+void SystemService::runAsync(const QString &program, const QStringList &args, const QString &tag)
+{
+    if (!has(program)) {
+        emit actionFailed(QStringLiteral("%1 no está instalado").arg(program));
+        return;
+    }
+    QProcess *process = new QProcess(this);
+    process->setProperty("dylanos-async-tag", tag);
+    connect(process, &QProcess::finished, this, [this, process, tag](int code, QProcess::ExitStatus status) {
+        onProcessFinished(tag, code, status);
+        process->deleteLater();
+    });
+    process->start(program, args);
 }
 
 void SystemService::openKcm(const QVariantList &candidates)
@@ -828,23 +867,34 @@ static QVariantList pactlDevices(const QString &kind)
     return result;
 }
 
-QVariantMap SystemService::audio()
+// Los getters síncronos devuelven el valor cacheado; la recarga es asíncrona vía refreshAudio().
+QVariantMap SystemService::audio() const
 {
-    QVariantMap audio;
-    if (!has(QStringLiteral("pactl"))) {
-        audio.insert(QStringLiteral("available"), false);
-        return audio;
+    QVariantMap result = m_audioCache;
+    if (result.isEmpty()) {
+        result.insert(QStringLiteral("available"), false);
     }
-    audio.insert(QStringLiteral("available"), true);
-    audio.insert(QStringLiteral("sinks"), pactlDevices(QStringLiteral("sinks")));
-    audio.insert(QStringLiteral("sources"), pactlDevices(QStringLiteral("sources")));
-    audio.insert(QStringLiteral("defaultSink"), exec(QStringLiteral("pactl"), {QStringLiteral("get-default-sink")}));
-    audio.insert(QStringLiteral("defaultSource"), exec(QStringLiteral("pactl"), {QStringLiteral("get-default-source")}));
-    audio.insert(QStringLiteral("volume"), parseVolumePercent(exec(QStringLiteral("pactl"), {QStringLiteral("get-sink-volume"), QStringLiteral("@DEFAULT_SINK@")})));
-    audio.insert(QStringLiteral("micVolume"), parseVolumePercent(exec(QStringLiteral("pactl"), {QStringLiteral("get-source-volume"), QStringLiteral("@DEFAULT_SOURCE@")})));
-    audio.insert(QStringLiteral("muted"), exec(QStringLiteral("pactl"), {QStringLiteral("get-sink-mute"), QStringLiteral("@DEFAULT_SINK@")}).contains(QLatin1String("yes"), Qt::CaseInsensitive));
-    audio.insert(QStringLiteral("micMuted"), exec(QStringLiteral("pactl"), {QStringLiteral("get-source-mute"), QStringLiteral("@DEFAULT_SOURCE@")}).contains(QLatin1String("yes"), Qt::CaseInsensitive));
-    return audio;
+    return result;
+}
+
+void SystemService::refreshAudio()
+{
+    if (!has(QStringLiteral("pactl"))) {
+        m_audioCache.clear();
+        m_audioCache.insert(QStringLiteral("available"), false);
+        emit audioChanged();
+        return;
+    }
+    m_audioCache.insert(QStringLiteral("available"), true);
+
+    runAsync(QStringLiteral("pactl"), {QStringLiteral("list"), QStringLiteral("sinks")}, QStringLiteral("audio:pactl:sinks"));
+    runAsync(QStringLiteral("pactl"), {QStringLiteral("list"), QStringLiteral("sources")}, QStringLiteral("audio:pactl:sources"));
+    runAsync(QStringLiteral("pactl"), {QStringLiteral("get-default-sink")}, QStringLiteral("audio:pactl:defaultSink"));
+    runAsync(QStringLiteral("pactl"), {QStringLiteral("get-default-source")}, QStringLiteral("audio:pactl:defaultSource"));
+    runAsync(QStringLiteral("pactl"), {QStringLiteral("get-sink-volume"), QStringLiteral("@DEFAULT_SINK@")}, QStringLiteral("audio:pactl:volume"));
+    runAsync(QStringLiteral("pactl"), {QStringLiteral("get-source-volume"), QStringLiteral("@DEFAULT_SOURCE@")}, QStringLiteral("audio:pactl:micVolume"));
+    runAsync(QStringLiteral("pactl"), {QStringLiteral("get-sink-mute"), QStringLiteral("@DEFAULT_SINK@")}, QStringLiteral("audio:pactl:muted"));
+    runAsync(QStringLiteral("pactl"), {QStringLiteral("get-source-mute"), QStringLiteral("@DEFAULT_SOURCE@")}, QStringLiteral("audio:pactl:micMuted"));
 }
 
 bool SystemService::setSinkVolume(int percent)
@@ -889,51 +939,33 @@ bool SystemService::setDefaultSource(const QString &name)
 
 /* --------------------------- Red ---------------------------------- */
 
-QVariantMap SystemService::network()
+// Los getters síncronos devuelven el valor cacheado; la recarga es asíncrona vía refreshNetwork().
+QVariantMap SystemService::network() const
 {
-    QVariantMap net;
+    QVariantMap result = m_networkCache;
+    if (result.isEmpty()) {
+        result.insert(QStringLiteral("available"), false);
+        result.insert(QStringLiteral("wifiEnabled"), false);
+        result.insert(QStringLiteral("networks"), QVariantList());
+    }
+    return result;
+}
+
+void SystemService::refreshNetwork()
+{
     if (!has(QStringLiteral("nmcli"))) {
-        net.insert(QStringLiteral("available"), false);
-        // Claves siempre presentes: la página enlaza visible: wifiEnabled && …
-        // y un undefined rompería el binding bool (QA offscreen lo detectó).
-        net.insert(QStringLiteral("wifiEnabled"), false);
-        net.insert(QStringLiteral("networks"), QVariantList());
-        return net;
+        m_networkCache.clear();
+        m_networkCache.insert(QStringLiteral("available"), false);
+        m_networkCache.insert(QStringLiteral("wifiEnabled"), false);
+        m_networkCache.insert(QStringLiteral("networks"), QVariantList());
+        emit networkChanged();
+        return;
     }
-    net.insert(QStringLiteral("available"), true);
-    net.insert(QStringLiteral("wifiEnabled"),
-               exec(QStringLiteral("nmcli"), {QStringLiteral("radio"), QStringLiteral("wifi")}).contains(QLatin1String("enabled")));
-    QVariantList wifiList;
-    const QString list = exec(QStringLiteral("nmcli"),
-                              {QStringLiteral("-g"), QStringLiteral("IN-USE,SSID,SIGNAL,SECURITY"),
-                               QStringLiteral("device"), QStringLiteral("wifi"), QStringLiteral("list")});
-    QString connectedSsid;
-    for (const QString &line : list.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
-        const QStringList f = line.split(QLatin1Char(':'));
-        if (f.size() < 4)
-            continue;
-        QVariantMap ap;
-        ap.insert(QStringLiteral("active"), !f.value(0).isEmpty());
-        ap.insert(QStringLiteral("ssid"), f.value(1));
-        ap.insert(QStringLiteral("signal"), f.value(2).toInt());
-        ap.insert(QStringLiteral("secure"), !f.value(3).isEmpty());
-        wifiList.append(ap);
-        if (!f.value(0).isEmpty())
-            connectedSsid = f.value(1);
-    }
-    net.insert(QStringLiteral("networks"), wifiList);
-    net.insert(QStringLiteral("connectedSsid"), connectedSsid);
-    const QString devices = exec(QStringLiteral("nmcli"),
-                                 {QStringLiteral("-g"), QStringLiteral("TYPE,STATE"),
-                                  QStringLiteral("device"), QStringLiteral("status")});
-    bool ethernetUp = false;
-    for (const QString &line : devices.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
-        const QStringList f = line.split(QLatin1Char(':'));
-        if (f.value(0) == QLatin1String("ethernet") && f.value(1) == QLatin1String("connected"))
-            ethernetUp = true;
-    }
-    net.insert(QStringLiteral("ethernet"), ethernetUp);
-    return net;
+    m_networkCache.insert(QStringLiteral("available"), true);
+
+    runAsync(QStringLiteral("nmcli"), {QStringLiteral("radio"), QStringLiteral("wifi")}, QStringLiteral("network:nmcli:wifi"));
+    runAsync(QStringLiteral("nmcli"), {QStringLiteral("-g"), QStringLiteral("IN-USE,SSID,SIGNAL,SECURITY"), QStringLiteral("device"), QStringLiteral("wifi"), QStringLiteral("list")}, QStringLiteral("network:nmcli:list"));
+    runAsync(QStringLiteral("nmcli"), {QStringLiteral("-g"), QStringLiteral("TYPE,STATE"), QStringLiteral("device"), QStringLiteral("status")}, QStringLiteral("network:nmcli:devices"));
 }
 
 bool SystemService::setWifi(bool enabled)
@@ -973,40 +1005,32 @@ QString SystemService::activeConnectionInfo()
 
 /* ------------------------- Bluetooth ------------------------------ */
 
-QVariantMap SystemService::bluetooth()
+// Los getters síncronos devuelven el valor cacheado; la recarga es asíncrona vía refreshBluetooth().
+QVariantMap SystemService::bluetooth() const
 {
-    QVariantMap bt;
+    QVariantMap result = m_bluetoothCache;
+    if (result.isEmpty()) {
+        result.insert(QStringLiteral("available"), false);
+        result.insert(QStringLiteral("powered"), false);
+        result.insert(QStringLiteral("devices"), QVariantList());
+    }
+    return result;
+}
+
+void SystemService::refreshBluetooth()
+{
     if (!has(QStringLiteral("bluetoothctl"))) {
-        bt.insert(QStringLiteral("available"), false);
-        // Las claves que consume la UI deben existir siempre: sin esto los
-        // bindings `visible: state.powered` reciben undefined en equipos sin
-        // bluetooth y QML emite "Unable to assign [undefined] to bool".
-        bt.insert(QStringLiteral("powered"), false);
-        bt.insert(QStringLiteral("devices"), QVariantList());
-        return bt;
+        m_bluetoothCache.clear();
+        m_bluetoothCache.insert(QStringLiteral("available"), false);
+        m_bluetoothCache.insert(QStringLiteral("powered"), false);
+        m_bluetoothCache.insert(QStringLiteral("devices"), QVariantList());
+        emit bluetoothChanged();
+        return;
     }
-    bt.insert(QStringLiteral("available"), true);
-    const QString show = exec(QStringLiteral("bluetoothctl"), {QStringLiteral("show")});
-    bt.insert(QStringLiteral("powered"), show.contains(QLatin1String("Powered: yes")));
-    bt.insert(QStringLiteral("name"), QSysInfo::machineHostName());
-    QVariantList devices;
-    const QString list = exec(QStringLiteral("bluetoothctl"), {QStringLiteral("devices"), QStringLiteral("Paired")});
-    for (const QString &line : list.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
-        if (!line.startsWith(QLatin1String("Device ")))
-            continue;
-        const QStringList f = line.split(QLatin1Char(' '));
-        if (f.size() < 3)
-            continue;
-        const QString mac = f.value(1);
-        const QString info = exec(QStringLiteral("bluetoothctl"), {QStringLiteral("info"), mac});
-        QVariantMap dev;
-        dev.insert(QStringLiteral("mac"), mac);
-        dev.insert(QStringLiteral("name"), line.section(QLatin1Char(' '), 2));
-        dev.insert(QStringLiteral("connected"), info.contains(QLatin1String("Connected: yes")));
-        devices.append(dev);
-    }
-    bt.insert(QStringLiteral("devices"), devices);
-    return bt;
+    m_bluetoothCache.insert(QStringLiteral("available"), true);
+
+    runAsync(QStringLiteral("bluetoothctl"), {QStringLiteral("show")}, QStringLiteral("bluetooth:show"));
+    runAsync(QStringLiteral("bluetoothctl"), {QStringLiteral("devices"), QStringLiteral("Paired")}, QStringLiteral("bluetooth:devices"));
 }
 
 bool SystemService::setBluetooth(bool enabled)
@@ -1020,29 +1044,14 @@ bool SystemService::setBluetooth(bool enabled)
     return true;
 }
 
-static void bluetoothAsync(QObject *service, const QString &mac, const QString &command, const QString &tag)
-{
-    QProcess *process = new QProcess(service);
-    process->start(QStringLiteral("bluetoothctl"), QStringList{command, mac});
-    QObject::connect(process, &QProcess::finished, service,
-                     [service, process, tag](int code, QProcess::ExitStatus) {
-                         const QString out = QString::fromUtf8(process->readAllStandardOutput());
-                         const QString err = QString::fromUtf8(process->readAllStandardError());
-                         process->deleteLater();
-                         QMetaObject::invokeMethod(service, "taskDone", Qt::DirectConnection,
-                                                   Q_ARG(QString, tag), Q_ARG(bool, code == 0),
-                                                   Q_ARG(QString, code == 0 ? out : (err.isEmpty() ? out : err)));
-                     });
-}
-
 void SystemService::btConnect(const QString &mac)
 {
-    bluetoothAsync(this, mac, QStringLiteral("connect"), QStringLiteral("bt:%1").arg(mac));
+    runAsync(QStringLiteral("bluetoothctl"), {QStringLiteral("connect"), mac}, QStringLiteral("bt:connect:%1").arg(mac));
 }
 
 void SystemService::btDisconnect(const QString &mac)
 {
-    bluetoothAsync(this, mac, QStringLiteral("disconnect"), QStringLiteral("bt:%1").arg(mac));
+    runAsync(QStringLiteral("bluetoothctl"), {QStringLiteral("disconnect"), mac}, QStringLiteral("bt:disconnect:%1").arg(mac));
 }
 
 bool SystemService::btRemove(const QString &mac)
@@ -1388,3 +1397,244 @@ bool SystemService::setAutoUpdates(bool enabled)
 
 
 
+
+void SystemService::onProcessFinished(const QString &tag, int code, QProcess::ExitStatus status)
+{
+    Q_UNUSED(status);
+    QProcess *process = qobject_cast<QProcess *>(sender());
+    if (!process) return;
+
+    const QString out = QString::fromUtf8(process->readAllStandardOutput()).trimmed();
+    const QString err = QString::fromUtf8(process->readAllStandardError()).trimmed();
+    const bool ok = (code == 0);
+
+    // Actualizar cache según el tag - AUDIO
+    if (tag == "audio:pactl:sinks") {
+        QVariantList sinks;
+        QVariantMap current;
+        for (const QString &line : out.split(QLatin1Char('\n'))) {
+            if (line.startsWith(QLatin1String("Sink #"))) {
+                if (!current.isEmpty()) {
+                    if (!current.contains("description"))
+                        current.insert("description", current.value("name"));
+                    sinks.append(current);
+                }
+                current = {};
+                continue;
+            }
+            static const QRegularExpression namePattern(QLatin1String("^\\s*Name: (.+)$"));
+            static const QRegularExpression descriptionPattern(QLatin1String("^\\s*Description: (.+)$"));
+            const auto nameMatch = namePattern.match(line);
+            const auto descriptionMatch = descriptionPattern.match(line);
+            if (nameMatch.hasMatch())
+                current.insert("name", nameMatch.captured(1).trimmed());
+            else if (descriptionMatch.hasMatch())
+                current.insert("description", descriptionMatch.captured(1).trimmed());
+        }
+        if (!current.isEmpty()) {
+            if (!current.contains("description"))
+                current.insert("description", current.value("name"));
+            sinks.append(current);
+        }
+        m_audioCache.insert("sinks", sinks);
+    } else if (tag == "audio:pactl:sources") {
+        QVariantList sources;
+        QVariantMap current;
+        for (const QString &line : out.split(QLatin1Char('\n'))) {
+            if (line.startsWith(QLatin1String("Source #"))) {
+                if (!current.isEmpty()) {
+                    if (!current.contains("description"))
+                        current.insert("description", current.value("name"));
+                    sources.append(current);
+                }
+                current = {};
+                continue;
+            }
+            static const QRegularExpression namePattern(QLatin1String("^\\s*Name: (.+)$"));
+            static const QRegularExpression descriptionPattern(QLatin1String("^\\s*Description: (.+)$"));
+            const auto nameMatch = namePattern.match(line);
+            const auto descriptionMatch = descriptionPattern.match(line);
+            if (nameMatch.hasMatch())
+                current.insert("name", nameMatch.captured(1).trimmed());
+            else if (descriptionMatch.hasMatch())
+                current.insert("description", descriptionMatch.captured(1).trimmed());
+        }
+        if (!current.isEmpty()) {
+            if (!current.contains("description"))
+                current.insert("description", current.value("name"));
+            sources.append(current);
+        }
+        m_audioCache.insert("sources", sources);
+    } else if (tag == "audio:pactl:defaultSink") {
+        m_audioCache.insert("defaultSink", out);
+    } else if (tag == "audio:pactl:defaultSource") {
+        m_audioCache.insert("defaultSource", out);
+    } else if (tag == "audio:pactl:volume") {
+        const QRegularExpression re(QLatin1String("(\\d+)%"));
+        const auto match = re.match(out);
+        m_audioCache.insert("volume", match.hasMatch() ? match.captured(1).toInt() : 0);
+    } else if (tag == "audio:pactl:micVolume") {
+        const QRegularExpression re(QLatin1String("(\\d+)%"));
+        const auto match = re.match(out);
+        m_audioCache.insert("micVolume", match.hasMatch() ? match.captured(1).toInt() : 0);
+    } else if (tag == "audio:pactl:muted") {
+        m_audioCache.insert("muted", out.contains(QLatin1String("yes"), Qt::CaseInsensitive));
+    } else if (tag == "audio:pactl:micMuted") {
+        m_audioCache.insert("micMuted", out.contains(QLatin1String("yes"), Qt::CaseInsensitive));
+    } else if (tag == "network:nmcli:wifi") {
+        m_networkCache.insert("wifiEnabled", out.contains(QLatin1String("enabled")));
+    } else if (tag == "network:nmcli:list") {
+        QVariantList wifiList;
+        QString connectedSsid;
+        for (const QString &line : out.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+            const QStringList f = line.split(QLatin1Char(':'));
+            if (f.size() < 4) continue;
+            QVariantMap ap;
+            ap.insert("active", !f.value(0).isEmpty());
+            ap.insert("ssid", f.value(1));
+            ap.insert("signal", f.value(2).toInt());
+            ap.insert("secure", !f.value(3).isEmpty());
+            wifiList.append(ap);
+            if (!f.value(0).isEmpty()) connectedSsid = f.value(1);
+        }
+        m_networkCache.insert("networks", wifiList);
+        m_networkCache.insert("connectedSsid", connectedSsid);
+    } else if (tag == "network:nmcli:devices") {
+        bool ethernetUp = false;
+        for (const QString &line : out.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+            const QStringList f = line.split(QLatin1Char(':'));
+            if (f.value(0) == QLatin1String("ethernet") && f.value(1) == QLatin1String("connected"))
+                ethernetUp = true;
+        }
+        m_networkCache.insert("ethernet", ethernetUp);
+    } else if (tag == "bluetooth:show") {
+        m_bluetoothCache.insert("powered", out.contains(QLatin1String("Powered: yes")));
+        m_bluetoothCache.insert("name", QSysInfo::machineHostName());
+    } else if (tag == "bluetooth:devices") {
+        QVariantList devices;
+        for (const QString &line : out.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+            if (!line.startsWith(QLatin1String("Device "))) continue;
+            const QStringList f = line.split(QLatin1Char(' '));
+            if (f.size() < 3) continue;
+            const QString mac = f.value(1);
+            const QString name = line.section(QLatin1Char(' '), 2);
+            devices.append(QVariantMap{{"mac", mac}, {"name", name}, {"connected", false}});
+        }
+        m_bluetoothCache.insert("devices", devices);
+        for (const QVariant &devVar : devices) {
+            const QString mac = devVar.toMap().value("mac").toString();
+            runAsync(QStringLiteral("bluetoothctl"), {QStringLiteral("info"), mac}, QStringLiteral("bluetooth:info:%1").arg(mac));
+        }
+    } else if (tag.startsWith("bluetooth:info:")) {
+        const QString mac = tag.mid(13);
+        bool connected = out.contains(QLatin1String("Connected: yes"));
+        QVariantList devices = m_bluetoothCache.value("devices").toList();
+        for (int i = 0; i < devices.size(); ++i) {
+            QVariantMap dev = devices[i].toMap();
+            if (dev.value("mac").toString() == mac) {
+                dev.insert("connected", connected);
+                devices[i] = dev;
+                break;
+            }
+        }
+        m_bluetoothCache.insert("devices", devices);
+    }
+
+    // Emitir señal de cambio correspondiente
+    if (tag.startsWith("audio:")) {
+        m_audioCache.insert("available", true);
+        emit audioChanged();
+    } else if (tag.startsWith("network:")) {
+        m_networkCache.insert("available", true);
+        emit networkChanged();
+    } else if (tag.startsWith("bluetooth:")) {
+        m_bluetoothCache.insert("available", true);
+        emit bluetoothChanged();
+    }
+}
+
+/* --------------------- Getters cacheados --------------------- */
+
+QVariantMap SystemService::audio() const
+{
+    QVariantMap result = m_audioCache;
+    if (result.isEmpty()) {
+        result.insert("available", false);
+    }
+    return result;
+}
+
+void SystemService::refreshAudio()
+{
+    if (!has(QStringLiteral("pactl"))) {
+        m_audioCache.clear();
+        m_audioCache.insert("available", false);
+        emit audioChanged();
+        return;
+    }
+    m_audioCache.insert("available", true);
+
+    runAsync(QStringLiteral("pactl"), {QStringLiteral("list"), QStringLiteral("sinks")}, QStringLiteral("audio:pactl:sinks"));
+    runAsync(QStringLiteral("pactl"), {QStringLiteral("list"), QStringLiteral("sources")}, QStringLiteral("audio:pactl:sources"));
+    runAsync(QStringLiteral("pactl"), {QStringLiteral("get-default-sink")}, QStringLiteral("audio:pactl:defaultSink"));
+    runAsync(QStringLiteral("pactl"), {QStringLiteral("get-default-source")}, QStringLiteral("audio:pactl:defaultSource"));
+    runAsync(QStringLiteral("pactl"), {QStringLiteral("get-sink-volume"), QStringLiteral("@DEFAULT_SINK@")}, QStringLiteral("audio:pactl:volume"));
+    runAsync(QStringLiteral("pactl"), {QStringLiteral("get-source-volume"), QStringLiteral("@DEFAULT_SOURCE@")}, QStringLiteral("audio:pactl:micVolume"));
+    runAsync(QStringLiteral("pactl"), {QStringLiteral("get-sink-mute"), QStringLiteral("@DEFAULT_SINK@")}, QStringLiteral("audio:pactl:muted"));
+    runAsync(QStringLiteral("pactl"), {QStringLiteral("get-source-mute"), QStringLiteral("@DEFAULT_SOURCE@")}, QStringLiteral("audio:pactl:micMuted"));
+}
+
+QVariantMap SystemService::network() const
+{
+    QVariantMap result = m_networkCache;
+    if (result.isEmpty()) {
+        result.insert("available", false);
+        result.insert("wifiEnabled", false);
+        result.insert("networks", QVariantList());
+    }
+    return result;
+}
+
+void SystemService::refreshNetwork()
+{
+    if (!has(QStringLiteral("nmcli"))) {
+        m_networkCache.clear();
+        m_networkCache.insert("available", false);
+        m_networkCache.insert("wifiEnabled", false);
+        m_networkCache.insert("networks", QVariantList());
+        emit networkChanged();
+        return;
+    }
+    m_networkCache.insert("available", true);
+
+    runAsync(QStringLiteral("nmcli"), {QStringLiteral("radio"), QStringLiteral("wifi")}, QStringLiteral("network:nmcli:wifi"));
+    runAsync(QStringLiteral("nmcli"), {QStringLiteral("-g"), QStringLiteral("IN-USE,SSID,SIGNAL,SECURITY"), QStringLiteral("device"), QStringLiteral("wifi"), QStringLiteral("list")}, QStringLiteral("network:nmcli:list"));
+    runAsync(QStringLiteral("nmcli"), {QStringLiteral("-g"), QStringLiteral("TYPE,STATE"), QStringLiteral("device"), QStringLiteral("status")}, QStringLiteral("network:nmcli:devices"));
+}
+
+QVariantMap SystemService::bluetooth() const
+{
+    QVariantMap result = m_bluetoothCache;
+    if (result.isEmpty()) {
+        result.insert("available", false);
+        result.insert("powered", false);
+        result.insert("devices", QVariantList());
+    }
+    return result;
+}
+
+void SystemService::refreshBluetooth()
+{
+    if (!has(QStringLiteral("bluetoothctl"))) {
+        m_bluetoothCache.clear();
+        m_bluetoothCache.insert("available", false);
+        m_bluetoothCache.insert("powered", false);
+        m_bluetoothCache.insert("devices", QVariantList());
+        emit bluetoothChanged();
+        return;
+    }
+    m_bluetoothCache.insert("available", true);
+
+    runAsync(QStringLiteral("bluetoothctl"), {QStringLiteral("show")}, QStringLiteral("bluetooth:show"));
+    runAsync(QStringLiteral("bluetoothctl"), {QStringLiteral("devices"), QStringLiteral("Paired")}, QStringLiteral("bluetooth:devices"));
+}

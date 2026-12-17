@@ -29,12 +29,11 @@ Rectangle {
             color: Theme.success
             anchors.verticalCenter: parent.verticalCenter
 
-            SequentialAnimation on opacity {
-                running: true
-                loops: Animation.Infinite
-                NumberAnimation { to: 0.45; duration: 1000; easing.type: Easing.InOutSine }
-                NumberAnimation { to: 1.0; duration: 1000; easing.type: Easing.InOutSine }
-            }
+            // Sin pulso: una animación infinita en una ventana Qt Quick obliga
+            // a repintar TODO el fotograma a la frecuencia del compositor para
+            // siempre. Medido en la ISO del 2026-12-11 (QEMU, llvmpipe): con el
+            // pulso, dylanos-process consumía ~265 % de un núcleo en reposo;
+            // sin él, el coste pasa a ser el de los refrescos de 1,4 s.
         }
 
         Text {

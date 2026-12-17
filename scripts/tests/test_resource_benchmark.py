@@ -275,6 +275,68 @@ class ContractTests(unittest.TestCase):
         self.assertNotIn("GPU: 0", markdown)
 
 
+class UiProbeContractTests(unittest.TestCase):
+    """La sonda de UI debe certificar (o no) los dos contratos de interfaz."""
+
+    @staticmethod
+    def probe(fps=60.0, jank=1.0, present_p95=9.0, loop_p95=2.0):
+        return {
+            "fps_avg": fps,
+            "jank_percent": jank,
+            "frame_ms": {"p50": 16.0, "p95": 17.0, "max": 20.0},
+            "present_latency_ms": {"p50": 6.0, "p95": present_p95, "max": 30.0},
+            "event_loop_latency_ms": {"p50": 0.1, "p95": loop_p95, "max": 8.0},
+            "renderer": "software",
+        }
+
+    def summary(self):
+        return {
+            "ram_used_max_kib": 200 * 1024,
+            "cpu_system_average_percent": 2.0,
+            "cpu_system_max_percent": 2.5,
+            "swap_system_max_kib": 0,
+        }
+
+    def test_probe_marks_ui_contracts_as_measured_and_passing(self):
+        result = benchmark.evaluate_budget(self.summary(), "system", self.probe())
+        self.assertEqual(result["checks"]["frame_pacing"]["status"], "pass")
+        self.assertEqual(result["checks"]["ui_response"]["status"], "pass")
+        self.assertEqual(result["checks"]["frame_pacing"]["value"], 60.0)
+        self.assertEqual(result["checks"]["ui_response"]["value"], 9.0)
+
+    def test_probe_fails_when_frames_are_dropped(self):
+        result = benchmark.evaluate_budget(self.summary(), "system", self.probe(fps=40.0, jank=35.0))
+        self.assertEqual(result["checks"]["frame_pacing"]["status"], "fail")
+        self.assertEqual(result["checks"]["ui_response"]["status"], "pass")
+        self.assertEqual(result["status"], "fail")
+
+    def test_probe_fails_when_the_interface_is_slow(self):
+        result = benchmark.evaluate_budget(self.summary(), "system",
+                                           self.probe(present_p95=120.0, loop_p95=80.0))
+        self.assertEqual(result["checks"]["ui_response"]["status"], "fail")
+        self.assertEqual(result["checks"]["frame_pacing"]["status"], "pass")
+
+    def test_probe_removes_the_ui_from_unavailable(self):
+        reasons = benchmark._unavailable({"gpu_system_max_percent": None}, "system", self.probe())
+        self.assertNotIn("ui_response", reasons)
+        self.assertNotIn("frame_pacing", reasons)
+        self.assertIn("gpu", reasons)
+
+    def test_markdown_reports_the_ui_table(self):
+        report = {
+            "name": "sesión", "mode": "system", "command": None,
+            "date_utc": "2026-12-08 00:00:00 UTC", "duration_s": 60,
+            "environment": {"platform": "Linux/test", "cpu_model": "CPU de prueba", "cpu_count": 4},
+            "summary": self.summary(),
+            "budget": benchmark.evaluate_budget(self.summary(), "system", self.probe()),
+            "unavailable": {}, "ui_probe": self.probe(),
+        }
+        markdown = benchmark.render_markdown(report)
+        self.assertIn("Interfaz (sonda en sesión real)", markdown)
+        self.assertIn("FPS medios", markdown)
+        self.assertIn("| Bucle de eventos p50 / p95 (ms) | 0.1 / 2.0 |", markdown)
+
+
 if __name__ == "__main__":
     unittest.main()
 

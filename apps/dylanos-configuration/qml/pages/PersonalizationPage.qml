@@ -20,7 +20,7 @@ ScrollView {
         walls = System.wallpapers()
         iconThemeList = System.iconThemes()
         currentScheme = System.configString("kdeglobals", "General", "ColorScheme")
-        glassOn = System.glassEnabled()
+        glassOn = CrimsonGlass.settings.enabled
     }
     Component.onCompleted: Qt.callLater(refresh)
     Connections {
@@ -243,11 +243,15 @@ ScrollView {
                         anchors.verticalCenter: parent.verticalCenter
                         on: root.glassOn
                         onToggled: function (v) {
-                            if (System.setGlassEnabled(v)) {
-                                root.glassOn = v
-                                toast.show(v ? "Crimson-glass activado" : "Crimson-glass desactivado")
+                            if (CrimsonGlass.setOption("enabled", v)) {
+                                if (CrimsonGlass.apply()) {
+                                    root.glassOn = v
+                                    toast.show(v ? "Crimson-glass activado" : "Crimson-glass desactivado")
+                                } else {
+                                    root.glassOn = CrimsonGlass.settings.enabled
+                                }
                             } else {
-                                root.glassOn = System.glassEnabled()
+                                root.glassOn = CrimsonGlass.settings.enabled
                             }
                         }
                     }

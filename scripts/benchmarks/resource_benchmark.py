@@ -407,7 +407,60 @@ def _limit(value: Any, limit: float, unit: str) -> dict[str, Any]:
     return {"status": "pass" if value <= limit else "fail", "value": value, "limit": limit, "unit": unit}
 
 
-def evaluate_budget(summary: dict[str, Any], mode: str) -> dict[str, Any]:
+UI_FPS_MIN = 55.0
+UI_JANK_MAX_PERCENT = 10.0
+UI_PRESENT_P95_MS = 50.0
+UI_EVENT_LOOP_P95_MS = 20.0
+
+
+def _ui_checks(probe: dict[str, Any] | None) -> dict[str, Any]:
+    """Convierte la salida de `ui_probe.py` en los dos contratos de interfaz.
+
+    Los umbrales son los de la especificación: 60 FPS estables se consideran
+    cumplidos desde 55 de media con menos de un 10 % de fotogramas perdidos, y
+    la interfaz responde si el percentil 95 de presentación queda por debajo de
+    50 ms y el bucle de eventos por debajo de 20 ms.
+    """
+    if not probe:
+        return {
+            "ui_response": {"status": "unknown", "value": None, "reason": "Sonda de UI no ejecutada"},
+            "frame_pacing": {"status": "unknown", "value": None, "reason": "Sonda de UI no ejecutada"},
+        }
+
+    frame_ms = probe.get("frame_ms") or {}
+    present = probe.get("present_latency_ms") or {}
+    loop = probe.get("event_loop_latency_ms") or {}
+    fps = probe.get("fps_avg")
+    jank = probe.get("jank_percent")
+    present_p95 = present.get("p95")
+    loop_p95 = loop.get("p95")
+
+    pacing_ok = fps is not None and jank is not None and fps >= UI_FPS_MIN and jank <= UI_JANK_MAX_PERCENT
+    response_ok = (present_p95 is not None and loop_p95 is not None
+                   and present_p95 <= UI_PRESENT_P95_MS and loop_p95 <= UI_EVENT_LOOP_P95_MS)
+    return {
+        "ui_response": {
+            "status": "pass" if response_ok else "fail",
+            "value": present_p95,
+            "limit": UI_PRESENT_P95_MS,
+            "unit": "ms (p95 de presentación)",
+            "event_loop_p95_ms": loop_p95,
+            "event_loop_limit_ms": UI_EVENT_LOOP_P95_MS,
+        },
+        "frame_pacing": {
+            "status": "pass" if pacing_ok else "fail",
+            "value": fps,
+            "limit": UI_FPS_MIN,
+            "unit": "FPS medios",
+            "jank_percent": jank,
+            "jank_limit_percent": UI_JANK_MAX_PERCENT,
+            "frame_p95_ms": frame_ms.get("p95"),
+            "frame_max_ms": frame_ms.get("max"),
+        },
+    }
+
+
+def evaluate_budget(summary: dict[str, Any], mode: str, ui: dict[str, Any] | None = None) -> dict[str, Any]:
     if mode not in ("application", "system"):
         raise ValueError("modo de presupuesto desconocido")
     ram_limit = 200 * 1024 if mode == "application" else 300 * 1024
@@ -424,8 +477,7 @@ def evaluate_budget(summary: dict[str, Any], mode: str) -> dict[str, Any]:
     swap = summary.get("swap_system_max_kib" if mode == "system" else "swap_max_kib")
     checks["swap"] = {"status": "unknown" if swap is None else "pass" if swap == 0 else "warning",
                       "value": swap, "limit": 0, "unit": "KiB"}
-    for key in ("ui_response", "frame_pacing"):
-        checks[key] = {"status": "unknown", "value": None, "reason": "Sonda de UI no ejecutada"}
+    checks.update(_ui_checks(ui))
     failed = any(check["status"] == "fail" for check in checks.values())
     incomplete = any(check["status"] in ("unknown", "warning") for check in checks.values())
     return {
@@ -468,10 +520,31 @@ def render_markdown(report: dict[str, Any]) -> str:
     for label, average, maximum in rows:
         if average in summary or maximum in summary:
             lines.append(f"| {label} | {_shown(summary.get(average))} | {_shown(summary.get(maximum))} |")
+    probe = report.get("ui_probe")
+    if probe:
+        frame_ms = probe.get("frame_ms") or {}
+        present = probe.get("present_latency_ms") or {}
+        loop = probe.get("event_loop_latency_ms") or {}
+        lines.extend([
+            "", "## Interfaz (sonda en sesión real)", "",
+            "| Métrica | Valor |", "|---|---:|",
+            f"| FPS medios | {_shown(probe.get('fps_avg'))} |",
+            f"| Fotograma p50 / p95 / peor (ms) | {_shown(frame_ms.get('p50'))} / "
+            f"{_shown(frame_ms.get('p95'))} / {_shown(frame_ms.get('max'))} |",
+            f"| Fotogramas perdidos | {_shown(probe.get('jank_percent'))} % |",
+            f"| Presentación p50 / p95 (ms) | {_shown(present.get('p50'))} / {_shown(present.get('p95'))} |",
+            f"| Bucle de eventos p50 / p95 (ms) | {_shown(loop.get('p50'))} / {_shown(loop.get('p95'))} |",
+            f"| Renderizador | `{probe.get('renderer')}` |",
+        ])
     lines.extend(["", "## Métricas no disponibles", ""])
     for name, reason in report.get("unavailable", {}).items():
         lines.append(f"- **{name}**: {reason}.")
-    lines.extend(["", "Las cifras no certifican GPU, respuesta de UI ni 60 FPS sin sus sondas específicas.", ""])
+    if probe:
+        lines.extend(["", "La sonda de UI se ejecutó en la sesión real; GPU sigue dependiendo "
+                          "de un contador del controlador.", ""])
+    else:
+        lines.extend(["", "Las cifras no certifican GPU, respuesta de UI ni 60 FPS sin sus "
+                          "sondas específicas.", ""])
     return "\n".join(lines)
 
 
@@ -534,11 +607,11 @@ def _collect(sampler, duration: float, interval: float, warmup: float, stop=None
     return samples, time.monotonic() - start
 
 
-def _unavailable(summary: dict[str, Any], mode: str) -> dict[str, str]:
-    reasons = {
-        "ui_response": "Requiere una sonda dentro de una sesión gráfica real",
-        "frame_pacing": "Requiere una sonda dentro de una sesión gráfica real",
-    }
+def _unavailable(summary: dict[str, Any], mode: str, ui: dict[str, Any] | None = None) -> dict[str, str]:
+    reasons: dict[str, str] = {}
+    if not ui:
+        reasons["ui_response"] = "Requiere una sonda dentro de una sesión gráfica real"
+        reasons["frame_pacing"] = "Requiere una sonda dentro de una sesión gráfica real"
     key = "gpu_system_max_percent" if mode == "system" else "gpu_max_percent"
     if summary.get(key) is None:
         reasons["gpu"] = "Sin contador legible: gpu_busy_percent, nvidia-smi o fdinfo DRM"
@@ -556,6 +629,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--interval", type=float, default=0.5, help="Segundos entre muestras (por defecto 0,5)")
     parser.add_argument("--warmup", type=float, default=0.0, help="Segundos iniciales descartados del resumen")
     parser.add_argument("--pid", type=int, help="Mide un proceso ya en ejecución sin terminarlo")
+    parser.add_argument("--ui-json", type=Path,
+                        help="Salida de ui_probe.py para certificar respuesta de UI y frame pacing")
     parser.add_argument("--output", type=Path, help="Escribe el JSON aquí y el Markdown junto a él")
     parser.add_argument("command", nargs=argparse.REMAINDER, help="Comando a medir; sepáralo con --")
     args = parser.parse_args(argv)
@@ -572,6 +647,13 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("el modo aplicación requiere un comando o --pid")
     if mode == "system" and (command or args.pid is not None):
         parser.error("el modo sistema no acepta comando ni --pid")
+
+    ui_probe: dict[str, Any] | None = None
+    if args.ui_json is not None:
+        try:
+            ui_probe = json.loads(args.ui_json.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            parser.error(f"no se pudo leer --ui-json: {exc}")
 
     procfs = Procfs()
     cpu_count = os.cpu_count() or 1
@@ -615,9 +697,11 @@ def main(argv: list[str] | None = None) -> int:
         "summary": summary,
         "children_observed": children,
         "samples": samples,
-        "budget": evaluate_budget(summary, mode),
-        "unavailable": _unavailable(summary, mode),
+        "budget": evaluate_budget(summary, mode, ui_probe),
+        "unavailable": _unavailable(summary, mode, ui_probe),
     }
+    if ui_probe is not None:
+        report["ui_probe"] = ui_probe
     markdown = render_markdown(report)
     if args.output is not None:
         args.output.parent.mkdir(parents=True, exist_ok=True)

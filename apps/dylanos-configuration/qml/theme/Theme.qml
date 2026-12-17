@@ -1,7 +1,10 @@
 pragma Singleton
 import QtQuick
+import ThemeTokens
 
-// Tokens de diseño del prototipo DylanOS Configuration (previews/DylanOS configuration).
+// Tokens de diseño del prototipo DylanOS Configuration — usa ThemeTokens compartido.
+// Los colores y valores base vienen de ThemeTokens; aquí solo se añaden
+// propiedades específicas de Configuration (breakpoints, sidebar, etc.).
 QtObject {
     id: theme
 
@@ -11,22 +14,27 @@ QtObject {
     // compacto < 1024 px (sidebar de iconos), mediano < 1360 px, amplio ≥ 1360.
     property bool compact: false
 
-    // --accent / --accent-strong
-    // Acento de marca oficial compartido con Plasma, GTK y los demás componentes.
-    readonly property color accent: "#DC143C"
-    readonly property color accentStrong: "#FF4565"
-    readonly property color accentPressed: "#A50F2E"
-    readonly property color glassTint: "#160F13"
-    readonly property color glassBorder: "#FF5274"
-    readonly property color glassSpecular: "#FFFFFF"
-    readonly property color glassShadow: "#B0000000"
-
-    // Radios
+    // Radios específicos de Configuration
     readonly property int radiusWindow: 26
     readonly property int radiusCard: 14
     readonly property int radiusTile: 11
     readonly property int radiusControl: 10
     readonly property int sidebarWidth: 338
+
+    // Delegar a ThemeTokens para colores, radios base, tipografía y movimiento
+    readonly property color accent: ThemeTokens.crimson
+    readonly property color accentStrong: ThemeTokens.crimsonHover
+    readonly property color accentPressed: ThemeTokens.crimsonPressed
+    readonly property color glassTint: ThemeTokens.glassTint
+    readonly property color glassBorder: ThemeTokens.glassBorder
+    readonly property color glassSpecular: ThemeTokens.glassSpecular
+    readonly property color glassShadow: ThemeTokens.glassShadow
+
+    // Radios base (de ThemeTokens)
+    readonly property int radiusWindowBase: ThemeTokens.radiusWindow
+    readonly property int radiusCardBase: ThemeTokens.radiusCard
+    readonly property int radiusTileBase: ThemeTokens.radiusTile
+    readonly property int radiusControlBase: ThemeTokens.radiusControl
 
     // Qt parsea los colores de 8 dígitos como #AARRGGBB (no como #RRGGBBAA
     // de CSS): el prototipo web usaba 221618f0, aquí se reordena a f0221618.
@@ -69,4 +77,7 @@ QtObject {
         _alphaScratch = colorSpec
         return Qt.rgba(_alphaScratch.r, _alphaScratch.g, _alphaScratch.b, factor)
     }
+
+    // Exponer ThemeTokens directamente para acceso conveniente
+    readonly property var Tokens: ThemeTokens
 }

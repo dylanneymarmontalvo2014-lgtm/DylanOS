@@ -26,7 +26,7 @@ El orden exacto y los tipos de panel se definen en el [layout del escritorio](..
 | DylanOS Configuration (`dylanos-configuration`) | Preferencias DylanOS y módulos nativos de KDE | Menú o `dylanos-configuration`; secciones mediante `--page` |
 | DylanOS Spotlight (`dylanos-spotlight`) | Lanzador/búsqueda rápida | `Ctrl+Espacio`, lupa o `dylanos-spotlight` |
 | DylanOS Console (`dylanos-console`) | Terminal Kitty con configuración Crimson | Menú o `dylanos-console [--directory ruta]` |
-| DylanOS Browser (`dylanos-browser`) | Navegador web propio basado en Gecko | `dylanos-browser [URL]`; integración de paquete en fase de preparación |
+| DylanOS Browser (`dylanos-browser`) | Navegador web propio basado en Gecko | `dylanos-browser [URL]`; **navegador predeterminado obligatorio en release** |
 | DylanOS Process (`dylanos-process`) | Monitor real de procesos y recursos del sistema | Menú o `dylanos-process` |
 | `about` | Agradece a las personas listadas como mantenedoras | Terminal: `about` |
 | `neofetch` / `sistema` | Resumen del equipo con logo gráfico; `sistema` es alias Bash | Terminal interactiva |
@@ -37,9 +37,10 @@ El orden exacto y los tipos de panel se definen en el [layout del escritorio](..
 El comando `about` lee `/usr/share/dylanos/MAINTAINERS.txt` y usa los bloques `MANTENEDOR`; no mantiene una lista duplicada dentro del script. Si el archivo no está disponible o no contiene nombres válidos, muestra un error en lugar de inventar créditos.
 
 Los lanzadores de DylanOS Browser y DylanOS Process usan iconos propios (`dylanos-browser` y
-`dylanos-process`) instalados en el tema Hicolor. Browser conserva Firefox ESR como navegador
-estable mientras termina su integración de paquete; Process usa datos reales de KSysGuard y
-`ksystemstats` y conserva la confirmación antes de enviar señales a un proceso.
+`dylanos-process`) instalados en el tema Hicolor. **Browser es el navegador predeterminado
+obligatorio en release; Firefox ESR se purga del ISO.** Process es el monitor nativo con
+núcleo Rust y UI Qt6/QML propia, usa datos reales de `/proc` y `sysfs`, y conserva la
+confirmación antes de enviar señales a un proceso.
 
 ### Workspace
 
@@ -47,7 +48,7 @@ estable mientras termina su integración de paquete; Process usa datos reales de
 - **Archivos**: navegación local, filtro por nombre en la carpeta actual, favoritos XDG, archivos ocultos, apertura con la app predeterminada, crear carpetas, copiar/pegar, renombrar sin reemplazar y papelera. La aplicación dedicada para gestión completa es DylanOS Explorer.
 - **Notas**: notas de texto persistidas localmente en SQLite bajo los datos del usuario; no se sincronizan con la nube.
 - **Desarrollo**: detecta un conjunto acotado de herramientas instaladas y crea plantillas locales Python, Web o C++. Al crear, no descarga dependencias. Permite abrir el proyecto en VS Code, Console o Explorer.
-- **Monitor**: CPU, memoria, disco, uptime y procesos; actualiza aproximadamente cada 2,5 segundos y se puede pausar. El monitor avanzado abre Plasma System Monitor.
+- **Monitor**: CPU, memoria, disco, uptime y procesos; actualiza las stats básicas cada 2,5 segundos y la lista de procesos cada 10s; se puede pausar. El monitor avanzado abre **DylanOS Process** (monitor nativo con núcleo Rust).
 - **Ajustes**: cambia tema del usuario y abre Configuration/KCM para ajustes de red, Bluetooth, sonido, pantallas, energía, teclado, cuentas y escritorio.
 
 ### Spotlight: alcance actual
@@ -64,7 +65,7 @@ Sin privilegios root o sin un dispositivo de destino presente, el backend trabaj
 
 **Particionado manual:** el instalador incluye un editor de particiones real. Los botones «Nueva partición», «Editar», «Eliminar», «Revertir» y «Plan sugerido» operan sobre un plan que no toca el disco hasta que se inicia la instalación; al continuar, el plan se valida en el servidor y después se aplica con `parted` y `mkfs`. El servidor exige una única raíz de al menos 12 GB, una ESP de 300 MiB o más en FAT32, y que la suma no exceda el disco real. Es **destructivo**: se descarta la tabla de particiones anterior del disco elegido. El camino automático crea GPT, una ESP, una partición BIOS boot y una raíz ext4; confirma que el disco elegido sea el de la VM o equipo destinado a DylanOS.
 
-El frontend aún contiene simulación/valores de respaldo históricos. La instalación real requiere backend conectado, privilegios y disco válido; si el backend no responde, el frontend puede iniciar una barra simulada de progreso que **no instala el sistema**. No declares una instalación completada basándote en esa animación. La [guía del instalador](../installer/dylanos-installer/docs/README.md) describe API y ejecución; la validación real requiere probar la ruta del backend en VM.
+El frontend ya NO simula una instalación exitosa: si el backend no responde o falla, muestra el error real y no avanza a una finalización simulada. La instalación real requiere backend conectado, privilegios y disco válido. No declares una instalación completada basándote en una animación. La [guía del instalador](../installer/dylanos-installer/docs/README.md) describe API y ejecución; la validación real requiere probar la ruta del backend en VM.
 
 ## Perfiles de paquetes
 

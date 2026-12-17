@@ -501,6 +501,33 @@ class StagingTest(unittest.TestCase):
             self.assertIn("org.dylanos.widgets.desktop", entries)
             self.assertFalse(list(root.rglob("*.otf")))
 
+    def test_staging_creates_shadow_when_the_chroot_lacks_it(self):
+        """Un chroot sin /etc/shadow deja el ISO sin autenticación PAM."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "etc").mkdir(parents=True)
+            (root / "etc/passwd").write_text(
+                "root:x:0:0:root:/root:/bin/bash\n", encoding="utf-8")
+            module.stage(root)
+            shadow = root / "etc/shadow"
+            self.assertTrue(shadow.is_file(),
+                            "stage() debe crear /etc/shadow si el chroot no lo trae")
+            content = shadow.read_text(encoding="utf-8")
+            self.assertIn("root:*:", content)
+            self.assertIn("dylan::19700:0:99999:7:::", content)
+            self.assertEqual(shadow.stat().st_mode & 0o777, 0o640)
+
+    def test_staging_preserves_an_existing_shadow_entry(self):
+        """La contraseña ya fijada no se debe duplicar ni sobrescribir."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "etc").mkdir(parents=True)
+            original = "root:$6$hash:19700:0:99999:7:::\ndylan::$6$hash:19700:0:99999:7:::\n"
+            shadow = root / "etc/shadow"
+            shadow.write_text(original, encoding="utf-8")
+            module.stage(root)
+            self.assertEqual(shadow.read_text(encoding="utf-8"), original)
+
     def test_installer_frontend_can_be_staged_from_temporary_dist(self):
         with tempfile.TemporaryDirectory() as folder:
             base = Path(folder)

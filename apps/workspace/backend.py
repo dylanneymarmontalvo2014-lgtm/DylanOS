@@ -58,10 +58,15 @@ class Backend(QObject):
         self.watcher.directoryChanged.connect(self.refresh)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.updateStats)
+        self._process_timer = QTimer(self)
+        self._process_timer.timeout.connect(self.updateProcesses)
         self._cpu_history = []
         self._memory_history = []
+        self._processes = []
         if page in (None, "monitor"):
+            # Stats básicas (CPU, memoria, disco) cada 2.5s; procesos cada 10s
             self.timer.start(2500)
+            self._process_timer.start(10000)
         self.updateStats()
         if page in (None, "files"):
             self.refresh()
@@ -261,9 +266,12 @@ class Backend(QObject):
     def pauseMonitor(self, paused):
         if paused:
             self.timer.stop()
+            self._process_timer.stop()
         else:
             self.updateStats()
+            self.updateProcesses()
             self.timer.start(2500)
+            self._process_timer.start(10000)
 
     @Slot(str)
     def action(self, name):
@@ -363,15 +371,6 @@ class Backend(QObject):
             battery = psutil.sensors_battery()
             boot = psutil.boot_time()
             cpu = round(psutil.cpu_percent())
-            processes = []
-            for proc in (psutil.process_iter(["pid", "name", "memory_info"]) if self._page in (None, "monitor") else []):
-                try:
-                    info = proc.info
-                    if info.get("memory_info"):
-                        processes.append(dict(pid=info["pid"], name=info["name"] or "Proceso",
-                                              memory=human_size(info["memory_info"].rss), rss=info["memory_info"].rss))
-                except (psutil.Error, OSError, KeyError):
-                    continue
         except (psutil.Error, OSError):
             class _FallbackMem:
                 percent = 0; used = 0; total = 1024 * 1024 * 1024
@@ -382,17 +381,38 @@ class Backend(QObject):
             battery = None
             boot = time.time()
             cpu = 0
-            processes = []
 
         self._cpu_history = (self._cpu_history + [cpu])[-60:]
         self._memory_history = (self._memory_history + [round(memory.percent)])[-60:]
         self._stats = dict(cpu=cpu, memory=round(memory.percent),
                            cpuHistory=self._cpu_history, memoryHistory=self._memory_history,
-                           processCount=len(processes),
+                           processCount=len(self._processes),
                            memoryText=f"{human_size(memory.used)} de {human_size(memory.total)}",
                            disk=round(disk.percent), free=human_size(disk.free),
                            uptime=f"{int((time.time() - boot) / 3600)} h",
                            battery=f"{round(battery.percent)} %" if battery else "Sin batería",
                            host=platform.node(), kernel=platform.release(),
-                           processes=sorted(processes, key=lambda p: p["rss"], reverse=True))
+                           processes=self._processes)
+        self.statsChanged.emit()
+
+    @Slot()
+    def updateProcesses(self):
+        if self._page not in (None, "monitor"):
+            return
+        processes = []
+        try:
+            for proc in psutil.process_iter(["pid", "name", "memory_info"]):
+                try:
+                    info = proc.info
+                    if info.get("memory_info"):
+                        processes.append(dict(pid=info["pid"], name=info["name"] or "Proceso",
+                                              memory=human_size(info["memory_info"].rss), rss=info["memory_info"].rss))
+                except (psutil.Error, OSError, KeyError):
+                    continue
+        except (psutil.Error, OSError):
+            pass
+        self._processes = sorted(processes, key=lambda p: p["rss"], reverse=True)
+        # Actualizar solo la lista de procesos en stats sin emitir statsChanged completo
+        self._stats["processes"] = self._processes
+        self._stats["processCount"] = len(self._processes)
         self.statsChanged.emit()

@@ -61,6 +61,11 @@ kde-style-breeze
 breeze-gtk-theme
 kde-config-gtk-style
 gsettings-desktop-schemas
+# La sesión predeterminada del ISO es plasmax11.desktop (X11). Con
+# --no-install-recommends, kde-plasma-desktop solo deja kwin-wayland y la
+# sesión X11 arranca SIN gestor de ventanas: sin decoraciones, sin atajos y
+# sin compositor. kwin-x11 aporta /usr/bin/kwin_x11.
+kwin-x11
 kwin-addons
 plasma-nm
 plasma-pa

@@ -12,7 +12,9 @@ pragma Singleton
 import QtQuick
 
 QtObject {
-    SystemPalette { id: systemPalette; colorGroup: SystemPalette.Active }
+    // `QtObject` no tiene propiedad por defecto: declarar el SystemPalette
+    // como hijo es un error de compilación en Qt 6.8 (el Explorer no abría).
+    readonly property SystemPalette systemPalette: SystemPalette { colorGroup: SystemPalette.Active }
     readonly property bool dark: systemPalette.window.hsvValue < 0.5
     // Superficies
     readonly property color windowColor: dark ? "#111114" : "#f4f3f3"

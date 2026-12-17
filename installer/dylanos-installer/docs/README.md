@@ -33,7 +33,7 @@ Los comandos que escriben solo se ejecutan dentro de `perform_installation`, nun
 
 ## Vista previa y límites del frontend
 
-Si el backend no responde, varios componentes React retienen datos locales de demostración como respaldo. El frontend también conserva una secuencia de progreso simulada como fallback cuando la solicitud de instalación falla. Esa animación **no** ejecuta particionado, no copia DylanOS y no prueba que se haya instalado. La interfaz de hardware puede mostrar valores de catálogo si no se reciben datos del backend.
+Si el backend no responde, varios componentes React retienen datos locales de demostración como respaldo. **El frontend ya NO simula una instalación exitosa**: ante fallo del backend muestra el error real y no avanza a una finalización simulada. La interfaz de hardware puede mostrar valores de catálogo si no se reciben datos del backend.
 
 Solo el estado del endpoint real y el log del backend, corriendo con privilegios y disco válido en una VM desechable, sirven para evaluar la instalación. La vista previa QML/HTML o el smoke test de ventana solo demuestra que la interfaz carga. La compilación de frontend no demuestra que una instalación real arranque. Documenta aparte la validación de detección, escritura, reinicio y arranque desde el disco virtual.
 

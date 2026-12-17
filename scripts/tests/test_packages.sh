@@ -153,6 +153,10 @@ assert_eq "APT instala el paquete Browser sin frontend interactivo" "si" \
     "$(grep -A2 'chroot.*apt-get.*install' "$ROOT/scripts/build.sh" | grep -q 'DEBIAN_FRONTEND=noninteractive' && echo si || echo no)"
 assert_eq "default no instala el monitor upstream duplicado" "no" \
     "$(printf '%s' "$default_pkgs" | grep -qx plasma-systemmonitor && echo si || echo no)"
+# La sesión del ISO es X11: sin kwin-x11 no hay gestor de ventanas (ni
+# decoraciones, ni compositor, ni atajos de KWin) porque el build instala con
+# --no-install-recommends y kde-plasma-desktop solo recomienda kwin-x11.
+assert_contains_line "default instala kwin-x11 para la sesión X11" "$default_pkgs" "kwin-x11"
 # DylanOS Process es ahora un monitor propio (núcleo Rust + Qt6/QML). Los
 # checks apuntan a su estructura real: núcleo, interfaz y pruebas de interfaz.
 assert_eq "DylanOS Process compila el núcleo Rust en el build" "si" \

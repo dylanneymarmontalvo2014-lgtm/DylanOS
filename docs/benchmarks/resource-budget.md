@@ -200,14 +200,166 @@ No se adoptó: la fidelidad visual manda.
 - Arnés de medición completo: CLI, GPU de sistema y por proceso, modo `--pid`,
   JSON/Markdown y 22 pruebas unitarias.
 
+## Medición en la ISO live (2026-12-11)
+
+ISO `DylanOS-1.1.0-pre-beta-amd64` construida desde la rama `development`, con
+la sesión X11 por defecto (`plasmax11.desktop`), arrancada en QEMU/KVM con 4
+vCPU y 4 GB, pantalla virtual de 75 Hz, `virtio-gpu` y renderizado por software
+(`llvmpipe`). La sonda `scripts/benchmarks/session_benchmark.py` mide dentro de
+la sesión real: no hay `offscreen` ni `QT_QUICK_BACKEND=software` forzado.
+
+> La ISO de esta medición usa squashfs sin comprimir y un pseudo-archivo de
+> `mksquashfs` para corregir el dueño de `/home/dylan`, porque el build se hizo
+> sin root en un espacio de nombres de usuario. El contenido es el mismo que el
+> de una ISO normal; solo cambia el empaquetado, así que el tamaño del archivo
+> (2.754.707.456 B) no se compara con una release.
+
+### Sistema en reposo
+
+120 s de ventana tras asentar el escritorio, sin aplicaciones de usuario.
+
+| Métrica | Media | Máximo | Contrato |
+|---|---:|---:|---|
+| RAM usada (KiB) | 1.240.842 | 1.293.980 | ≤ 300 MB → **fail** |
+| CPU equipo completo (%) | 4,981 | 29,048 | ≤ 3 % → **fail** |
+| Swap | 0 | 0 | pass |
+| Disco leído/escrito | 0 B/s | 0 B/s | pass |
+| GPU | — | — | unknown (sin contador en QEMU) |
+
+La RAM «usada» es `MemTotal − MemAvailable`, la lectura que ve el usuario. El
+PSS sumado de los 35 procesos es **884,2 MiB** y el RSS sumado 2.072,1 MiB (el
+RSS cuenta varias veces las páginas compartidas). Ambas cifras superan el
+límite de 300 MB por un factor de ~3–4.
+
+El máximo de CPU (29 %) es un transitorio de la ventana; la meseta medida con
+muestras de 10 s fue ≈3,4 % del equipo (plasmashell ~10 % de un núcleo, kwin
+~1,4 %). Ese valor ya está por encima del 3 % y, además, es con renderizado por
+software: una GPU real reduce el coste de composición, no lo garantiza.
+
+### Memoria por proceso (PSS)
+
+| Proceso | PSS (MiB) | RSS (MiB) |
+|---|---:|---:|
+| `plasmashell` | 338,5 | 463,0 |
+| `kwin_x11` | 167,3 | 281,3 |
+| `kded6` | 60,6 | 158,7 |
+| `ksmserver` | 52,3 | 141,2 |
+| `dylanos-store-notifier` | 42,0 | 135,1 |
+| `xdg-desktop-portal-kde` | 34,0 | 123,5 |
+| `dylanos-reveal-daemon` | 33,0 | 119,8 |
+| `kaccess` | 32,7 | 122,2 |
+| `org_kde_powerdevil` | 13,7 | 57,9 |
+| `startplasma-x11` | 10,7 | 47,0 |
+| `kactivitymanagerd` | 8,8 | 43,6 |
+| `kglobalacceld` | 8,6 | 41,1 |
+| `ksystemstats` | 7,7 | 33,9 |
+| `obexd` | 7,8 | 18,3 |
+| `wireplumber` | 6,8 | 15,5 |
+| `xdg-desktop-portal` | 5,8 | 19,4 |
+
+Solo `plasmashell` + `kwin_x11` suman **505,8 MiB de PSS: más que el
+presupuesto completo del sistema**. Ninguna optimización de aplicaciones puede
+compensarlo; para acercarse a 300 MB habría que abandonar el escritorio Plasma
+completo, lo que contradice la identidad de DylanOS.
+
+### Aplicaciones oficiales
+
+Medición de 12 s con 5–6 s de calentamiento, lanzando cada app en la sesión
+real y midiendo su árbol de procesos. `RAM` es el RSS máximo del árbol; `PSS`
+es la parte privada más la proporción de páginas compartidas.
+
+| App | RAM RSS máx (MiB) | PSS máx (MiB) | CPU media (equipo) | Contrato RSS |
+|---|---:|---:|---:|---|
+| Configuration | 141,2 | 42,4 | 0,00 % | dentro |
+| Calculator | 161,1 | 64,8 | 0,00 % | dentro |
+| App Center | 173,2 | 68,4 | 2,50 % | dentro |
+| Explorer | 211,5 | 90,4 | 0,00 % | **fuera** (RSS) |
+| Workspace | 215,2 | 104,6 | 0,00 % | **fuera** (RSS) |
+| Spotlight | 216,9 | 107,6 | 2,46 % | **fuera** (RSS) |
+| Process | 218,8 | 107,9 | 0,00 %* | **fuera** (RSS) |
+| Store | 445,6 | 322,4 | 33,6 %† | **fuera** |
+
+\* Process se midió a 64,4 % de CPU con el pulso del pie de estado; el pulso se
+eliminó y la medición posterior está en la sección de correcciones.
+† La CPU del Store incluye la carga del catálogo y la rotación del destacado.
+
+Lectura honesta de esta tabla:
+
+- Las apps Python (Explorer, Workspace, Spotlight, Process) superan los 200 MiB
+  de **RSS** porque cada proceso nuevo vuelve a mapear PySide6/Qt: ~110 MiB son
+  páginas compartidas que el RSS cuenta enteras en cada app. Su **PSS** (coste
+  marginal real) queda en 90–108 MiB. Con el contrato tal como está escrito
+  (RAM), fallan; con PSS, pasan. El arnés mantiene RSS para no cambiar la regla
+  después de medir, y este documento registra ambas cifras para que la decisión
+  sea explícita.
+- El Store es el único que falla por ambos lados: 322,4 MiB de PSS y 445,6 de
+  RSS con el catálogo AppStream real de la ISO. Es la palanca de aplicación más
+  grande y sigue pendiente (carga por páginas).
+- GPU por proceso: no disponible. QEMU no expone `gpu_busy_percent` ni
+  contadores `drm-engine-*`; no se sustituye por cero.
+
+### Interfaz
+
+Sonda dentro de la ventana durante 20 s:
+
+| Métrica | Valor |
+|---|---:|
+| FPS medios | 78,05 |
+| Fotogramas perdidos (jank) | 0,31 % |
+| p95 de fotograma | 15,39 ms |
+| p95 de presentación | 8,46 ms |
+| p95 del bucle de eventos | 0,27 ms |
+
+El frame pacing es estable y la latencia del hilo de UI es baja, pero la cifra
+sale de `llvmpipe` en una pantalla virtual: certifica que la UI no bloquea, no
+que una GPU concreta mantenga 60 FPS. GPU sigue sin medirse.
+
+### Correcciones aplicadas a partir de esta medición
+
+- **Orbita (plasmoid del reloj):** el `Behavior on sweepAngle` de cada arco
+  repintaba la escena completa a la frecuencia del compositor; `plasmashell`
+  pasaba de ~105 % a ~7 % de un núcleo al quitarlo y cuantizar el valor de los
+  sensores. El escritorio ocioso bajó de ~30 % a ~3,4 % del equipo.
+- **DylanOS Process:** el pulso infinito del pie de estado obligaba a repintar
+  todo el fotograma; con el pulso la app gastaba ~265 % de un núcleo en reposo.
+  Se eliminó la animación; el coste queda en los refrescos de 1,4 s.
+- **Explorer y Process:** `SystemPalette` declarado como hijo de un `QtObject`
+  no compila en Qt 6.8; el Explorer no abría en la ISO. Ahora es una propiedad
+  `readonly property SystemPalette …`, igual que en el Store.
+- **kwin-x11:** la sesión X11 arrancaba sin gestor de ventanas porque
+  `--no-install-recommends` no traía `kwin-x11`. Añadido a la lista de paquetes.
+- **stage.py:** la ISO se quedaba sin `/etc/shadow` y ningún inicio de sesión
+  PAM podía funcionar (el autologin lo ocultaba). Ahora se crea uno mínimo si
+  falta.
+
+### Palancas pendientes, por impacto medido
+
+1. **`plasmashell` (338,5 MiB PSS).** El layout Orbita y los widgets son el
+   grueso. Quitar widgets ahorra memoria, pero el shell base ya supera el
+   presupuesto; no hay recorte que lo acerque a 300 MB.
+2. **Store (322,4 MiB PSS).** Cargar el catálogo por páginas o bajo demanda. Es
+   la única app que se puede bajar de 200 MiB sin tocar el escritorio.
+3. **`kwin_x11` (167,3 MiB).** Compositor; necesario. Sustituirlo o desactivar
+   composición rompe Crimson Glass.
+4. **`dylanos-store-notifier` (42,0 MiB).** Comprueba actualizaciones y vive
+   residente. Pasarlo a un `systemd --user` timer de una sola ejecución lo
+   elimina del reposo.
+5. **`dylanos-reveal-daemon` (33,0 MiB).** Podría ser un `oneshot` al inicio más
+   el efecto de KWin, sin proceso permanente.
+6. **Widgets de escritorio.** Cada widget QML añade objetos y bindings a
+   `plasmashell`; el layout por defecto debería quedarse en lo esencial.
+
 ## Lo que falta para cerrar la especificación
 
-1. Medir el sistema en reposo en la ISO instalada (`--mode system`) y registrar
-   RAM, CPU, swap y disco con la sesión ya asentada.
-2. Añadir una sonda de latencia del bucle de eventos y de frame pacing dentro de
-   una sesión real; sin ella, UI y FPS siguen sin certificar.
-3. Bajar el Store por debajo de 200 MiB de forma sostenida: la mediana ya está
-   en 198,6 MiB, pero la peor ejecución llega a 203,4 MiB. La palanca pendiente
-   es el catálogo completo al arrancar, no las descripciones.
-4. Repetir la tabla en hardware modesto y en la ISO, no solo en el host, y con
-   una sesión gráfica real para medir GPU, latencia y FPS.
+1. ~~Medir el sistema en reposo en la ISO instalada~~ — hecho el 2026-12-11.
+   Resultado: **el límite de 300 MB no es alcanzable con Plasma 6**; el detalle
+   está en la sección anterior.
+2. ~~Añadir una sonda de latencia del bucle de eventos y de frame pacing~~
+   — hecho (`scripts/benchmarks/ui_probe.py` y `--ui-json` del arnés).
+3. Bajar el Store por debajo de 200 MiB de forma sostenida: en la ISO, con el
+   catálogo real, está en 322,4 MiB de PSS. La palanca es la carga por páginas.
+4. Medir GPU y FPS en hardware con aceleración real: QEMU no expone contadores
+   de GPU y `llvmpipe` no representa el coste de composición de una GPU.
+5. Decidir si el contrato de RAM de aplicaciones se define sobre PSS (coste
+   marginal) o sobre RSS (suma con bibliotecas compartidas). Hoy el arnés usa
+   RSS y las apps Python fallan por las páginas compartidas de PySide6.

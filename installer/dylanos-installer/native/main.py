@@ -31,7 +31,9 @@ URL = f"http://127.0.0.1:{PORT}"
 AUTH_TOKEN = ""
 # Ruta compartida con el backend (que puede ejecutarse como root) para poder
 # cerrar la ventana cuando la interfaz pide reiniciar o salir.
-PID_FILE = Path("/tmp/dylanos-installer-gui.pid")
+# Usa XDG_RUNTIME_DIR para evitar ruta global predecible.
+RUNTIME_DIR = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+PID_FILE = RUNTIME_DIR / "dylanos-installer-gui.pid"
 
 
 def port_open(port=PORT, host="127.0.0.1", timeout=0.4):
@@ -81,6 +83,8 @@ def write_pid_file():
     try:
         PID_FILE.parent.mkdir(parents=True, exist_ok=True)
         PID_FILE.write_text(f"{os.getpid()}\n", encoding="utf-8")
+        # Permisos restrictivos: solo el usuario puede leer/escribir
+        PID_FILE.chmod(0o600)
     except OSError:
         pass
 
@@ -91,6 +95,38 @@ def clear_pid_file():
             PID_FILE.unlink()
     except OSError:
         pass
+
+
+def validate_pid_file(pid_file: Path) -> int | None:
+    """Valida que el PID file corresponde a nuestro proceso del instalador.
+    Retorna el PID si es válido, None si no."""
+    try:
+        pid_text = pid_file.read_text(encoding="utf-8").strip()
+        if not pid_text.isdigit():
+            return None
+        pid = int(pid_text)
+        if pid <= 1:
+            return None
+        # Validar que el proceso existe y es nuestro ejecutable
+        exe_path = Path(f"/proc/{pid}/exe")
+        if not exe_path.exists():
+            return None
+        # Resolver el ejecutable real (maneja symlinks)
+        try:
+            real_exe = exe_path.resolve()
+            # Verificar que es python3 ejecutando nuestro backend o main
+            if "python" not in real_exe.name:
+                return None
+        except (OSError, PermissionError):
+            return None
+        # Validar owner del proceso
+        import pwd
+        proc_owner = pwd.getpwuid(os.stat(f"/proc/{pid}").st_uid).pw_uid
+        if proc_owner != os.getuid():
+            return None
+        return pid
+    except (OSError, ValueError, KeyError):
+        return None
 
 
 def main():

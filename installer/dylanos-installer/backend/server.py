@@ -34,7 +34,9 @@ TARGET_DIR = Path("/target")
 LOG_PATH = Path("/var/log/dylanos-install.log") if os.access("/var/log", os.W_OK) else Path("/tmp/dylanos-install.log")
 # PID de la ventana nativa (Qt WebEngine) del instalador; la escribe
 # installer/native/main.py para que el backend pueda cerrarla.
-GUI_PID_PATH = Path("/tmp/dylanos-installer-gui.pid")
+# Usa XDG_RUNTIME_DIR para evitar ruta global predecible.
+RUNTIME_DIR = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+GUI_PID_PATH = RUNTIME_DIR / "dylanos-installer-gui.pid"
 AUTH_TOKEN = ""
 
 SQUASHFS_CANDIDATES = [
@@ -81,37 +83,80 @@ def log(message):
     print(message, flush=True)
 
 
+def _command_argv(cmd):
+    """Normaliza un comando a argv sin interpreting sintaxis de shell."""
+    if isinstance(cmd, str):
+        argv = shlex.split(cmd)
+    else:
+        argv = [str(argumento) for argumento in cmd]
+    if not argv:
+        raise ValueError("El comando no puede estar vacío")
+    return argv
+
+
 def run_cmd(cmd, check=True):
-    """Ejecuta un comando shell y devuelve stdout. Registra los fallos."""
-    res = subprocess.run(cmd, shell=True, capture_output=True, text=True)
+    """Ejecuta un comando sin shell y devuelve stdout. Registra los fallos."""
+    argv = _command_argv(cmd)
+    res = subprocess.run(argv, capture_output=True, text=True)
     if check and res.returncode != 0:
-        log(f"FALLO: {cmd}\n{res.stderr.strip()}")
-        raise RuntimeError(f"Comando falló: {cmd}\nError: {res.stderr.strip()}")
+        log(f"FALLO: {argv!r}\n{res.stderr.strip()}")
+        raise RuntimeError(f"Comando falló: {argv!r}\nError: {res.stderr.strip()}")
     return res.stdout.strip()
 
 
 def run_quiet(cmd):
-    """Ejecuta un comando ignorando el resultado. Devuelve el código de salida."""
-    return subprocess.run(cmd, shell=True, capture_output=True, text=True).returncode
+    """Ejecuta un comando sin shell ignorando el resultado."""
+    return subprocess.run(_command_argv(cmd), capture_output=True, text=True).returncode
 
 
 def run_capture(cmd):
-    """Ejecuta un comando y devuelve (código de salida, salida stdout+stderr).
+    """Ejecuta un comando sin shell y devuelve (código, stdout+stderr).
 
     A diferencia de run_cmd/run_quiet permite intentos en cascada (GRUB UEFI →
     sin NVRAM → removable) conservando el mensaje del fallo para el registro.
     """
-    res = subprocess.run(cmd, shell=True, capture_output=True, text=True)
+    res = subprocess.run(_command_argv(cmd), capture_output=True, text=True)
     return res.returncode, ((res.stdout or "") + (res.stderr or "")).strip()
+
+
+def validate_pid_file(pid_file: Path) -> int | None:
+    """Valida que el PID file corresponde a nuestro proceso del instalador.
+    Retorna el PID si es válido, None si no."""
+    try:
+        pid_text = pid_file.read_text(encoding="utf-8").strip()
+        if not pid_text.isdigit():
+            return None
+        pid = int(pid_text)
+        if pid <= 1:
+            return None
+        # Validar que el proceso existe y es nuestro ejecutable
+        exe_path = Path(f"/proc/{pid}/exe")
+        if not exe_path.exists():
+            return None
+        # Resolver el ejecutable real (maneja symlinks)
+        try:
+            real_exe = exe_path.resolve()
+            # Verificar que es python3 ejecutando nuestro backend o main
+            if "python" not in real_exe.name:
+                return None
+        except (OSError, PermissionError):
+            return None
+        # Validar owner del proceso
+        import pwd
+        proc_owner = pwd.getpwuid(os.stat(f"/proc/{pid}").st_uid).pw_uid
+        if proc_owner != os.getuid():
+            return None
+        return pid
+    except (OSError, ValueError, KeyError):
+        return None
 
 
 def close_gui():
     """Cierra la ventana nativa del instalador (Qt WebEngine) si sigue abierta."""
-    try:
-        pid = int(GUI_PID_PATH.read_text(encoding="utf-8").strip())
-    except (OSError, ValueError):
+    pid = validate_pid_file(GUI_PID_PATH)
+    if pid is None:
         return
-    if pid <= 1 or pid == os.getpid():
+    if pid == os.getpid():
         return
     for sig in (signal.SIGTERM, signal.SIGKILL):
         try:
@@ -489,7 +534,7 @@ def real_storage_summary():
 
     # Respaldo: df sobre / cuando lsblk no responde; se valida que sea numérico
     # para no mostrar basura si otro comando devolvió texto inesperado.
-    for line in run_cmd("df -BG /", check=False).splitlines()[1:]:
+    for line in run_cmd(["df", "-BG", "/"], check=False).splitlines()[1:]:
         parts = line.split()
         if len(parts) >= 4 and parts[1].rstrip("G").isdigit() and parts[3].rstrip("G").isdigit():
             return f"{parts[3].rstrip('G')} GB disponibles de {parts[1].rstrip('G')} GB"
@@ -595,7 +640,7 @@ def get_real_system_info():
     # Estrategia 1: lspci (requiere pciutils; disponible en el live de DylanOS)
     gpu = ""
     try:
-        lspci_out = run_cmd("lspci", check=False)
+        lspci_out = run_cmd(["lspci"], check=False)
         for line in lspci_out.splitlines():
             if any(tag in line for tag in ("VGA", "3D controller", "Display controller")):
                 # Tomar solo la descripción después del segundo ":" para evitar
@@ -1016,10 +1061,10 @@ def apply_partition_plan(disk, partitions):
     # puede satisfacer la restricción»: se liberan los montajes y se rehace la
     # tabla. Las particiones del plan se crean en orden desde el inicio del
     # disco, dejando 1 MiB de guarda para la GPT primaria.
-    run_quiet("swapoff -a")
-    run_quiet("umount -R /target")
+    run_quiet(["swapoff", "-a"])
+    run_quiet(["umount", "-R", "/target"])
     unmount_disk_partitions(disk)
-    run_cmd(f"parted -s {shlex.quote(disk)} mklabel gpt")
+    run_cmd(["parted", "-s", disk, "mklabel", "gpt"])
 
     start_mib = _DISK_GUARD_BYTES // (1024 ** 2)
     created = []
@@ -1029,14 +1074,14 @@ def apply_partition_plan(disk, partitions):
         size_mib = -(-part["sizeBytes"] // (1024 ** 2))
         end_mib = start_mib + size_mib
         dev = f"{disk}{suffix}{index + 1}"
-        run_cmd(
-            f"parted -s {shlex.quote(disk)} mkpart primary "
-            f"{start_mib}MiB {end_mib}MiB"
-        )
+        run_cmd([
+            "parted", "-s", disk, "mkpart", "primary",
+            f"{start_mib}MiB", f"{end_mib}MiB",
+        ])
         if part["role"] == "efi":
             # El flag esp hace que el firmware UEFI reconozca la partición; sin
             # él la instalación arranca en BIOS o no arranca en UEFI.
-            run_quiet(f"parted -s {shlex.quote(disk)} set {index + 1} esp on")
+            run_quiet(["parted", "-s", disk, "set", str(index + 1), "esp", "on"])
         created.append({**part, "device": dev, "number": index + 1})
         start_mib = end_mib
 
@@ -1047,15 +1092,15 @@ def apply_partition_plan(disk, partitions):
         dev = part["device"]
         fs = part["fs"]
         if fs == "swap":
-            run_cmd(f"mkswap -L {shlex.quote(part['label'] or 'swap')} {shlex.quote(dev)}")
+            run_cmd(["mkswap", "-L", part["label"] or "swap", dev])
             devices["swap"] = devices["swap"] or dev
             continue
         if fs == "vfat":
             label = (part["label"] or ("EFI" if part["role"] == "efi" else "VARIOS"))[:11]
-            run_cmd(f"mkfs.vfat -F32 -n {shlex.quote(label)} {shlex.quote(dev)}")
+            run_cmd(["mkfs.vfat", "-F32", "-n", label, dev])
         else:
             label = (part["label"] or "DylanOS")[:16]
-            run_cmd(f"mkfs.ext4 -F -L {shlex.quote(label)} {shlex.quote(dev)}")
+            run_cmd(["mkfs.ext4", "-F", "-L", label, dev])
         devices[part["role"]] = dev
 
     if not devices["root"]:
@@ -1124,18 +1169,38 @@ def validate_user(username, hostname):
 # ────────────────────────────────────────────────────────────────────────
 
 def spawn_progress_monitor(total_bytes, base, span, phase, label):
-    """Hilo que mide /target con du y traduce bytes a porcentaje de progreso."""
+    """Hilo que estima el progreso de extracción sin du -sb costoso.
+
+    Usa conteo de archivos en /target (mucho más barato que du -sb) y
+    una estimación basada en tiempo para evitar E/S repetitiva.
+    """
     stop = threading.Event()
+    start_time = time.monotonic()
 
     def monitor():
         last = base
+        last_files = 0
         while not stop.wait(3.0):
-            done = dir_size_bytes(TARGET_DIR)
-            fraction = min(0.99, done / float(total_bytes)) if total_bytes > 0 else 0.5
+            # Contar archivos en /target (barato: solo stat de directorios)
+            try:
+                files_now = sum(1 for _ in TARGET_DIR.rglob("*") if _.is_file())
+            except Exception:
+                files_now = last_files
+            # Estimar progreso combinando conteo de archivos y tiempo
+            elapsed = time.monotonic() - start_time
+            # Heurística: ~5000 archivos/seg en hardware típico
+            est_files_per_sec = 5000.0
+            est_total_files = max(files_now, int(elapsed * est_files_per_sec))
+            file_fraction = min(0.95, files_now / max(est_total_files, 1)) if est_total_files > 0 else 0
+            # Combinar con estimación de tiempo (asumimos ~60s típico)
+            time_fraction = min(0.95, elapsed / 90.0)
+            fraction = max(file_fraction, time_fraction)
+            fraction = min(0.99, fraction)
             value = int(base + fraction * span)
             if value > last:
                 last = value
                 update_state(value, phase, label, f"{int(fraction * 100)}% del sistema copiado")
+            last_files = files_now
 
     threading.Thread(target=monitor, daemon=True).start()
     return stop
@@ -1200,25 +1265,26 @@ def create_target_user(username, fullname, password, root_password):
     aparecen en la línea de comandos ni en el registro de instalación.
     """
     sanitize_installed_live_access()
-    exists = run_cmd(f"chroot /target id -u {shlex.quote(username)}", check=False)
+    exists = run_cmd(["chroot", "/target", "id", "-u", username], check=False)
     if not exists:
-        run_cmd(
-            f"chroot /target useradd -m -s /bin/bash -c {shlex.quote(fullname or 'DylanOS User')} {shlex.quote(username)}"
-        )
+        run_cmd([
+            "chroot", "/target", "useradd", "-m", "-s", "/bin/bash",
+            "-c", fullname or "DylanOS User", username,
+        ])
     remove_live_installer_shortcuts(username)
     target_groups = ["sudo", "audio", "video", "plugdev", "netdev", "users", "input", "render"]
     # Grant hardware device access only for the dedicated IoT image, never for
     # regular/minimal installs; groups are distro/package-dependent.
     if target_iot_profile_enabled():
         for hardware_group in ("dialout", "i2c", "gpio"):
-            if run_cmd(f"chroot /target getent group {hardware_group}", check=False):
+            if run_cmd(["chroot", "/target", "getent", "group", hardware_group], check=False):
                 target_groups.append(hardware_group)
     groups = ",".join(target_groups)
-    run_quiet(f"chroot /target usermod -aG {groups} {shlex.quote(username)}")
+    run_quiet(["chroot", "/target", "usermod", "-aG", groups, username])
 
     # Eliminar la cuenta live si el usuario eligió otro nombre.
     if username != "dylan":
-        run_quiet("chroot /target userdel -r dylan 2>/dev/null")
+        run_quiet(["chroot", "/target", "userdel", "-r", "dylan"])
 
     for account, secret in ((username, password), ("root", root_password)):
         if not secret:
@@ -1248,7 +1314,7 @@ def enable_target_locale(locale):
     if not enabled:
         updated.append(f"{locale} UTF-8")
     gen.write_text("\n".join(updated) + "\n", encoding="utf-8")
-    run_quiet("chroot /target locale-gen")
+    run_quiet(["chroot", "/target", "locale-gen"])
     Path("/target/etc/default/locale").write_text(
         f"LANG={locale}\n", encoding="utf-8"
     )
@@ -1284,9 +1350,9 @@ def clear_target_root(target=TARGET_DIR):
 def cleanup_mounts():
     """Desmonta todo lo montado bajo /target tras éxito o error."""
     for mount in ("dev", "proc", "sys"):
-        run_quiet(f"umount -R /target/{mount}")
-    run_quiet("umount /target/boot/efi")
-    run_quiet("umount -R /target")
+        run_quiet(["umount", "-R", f"/target/{mount}"])
+    run_quiet(["umount", "/target/boot/efi"])
+    run_quiet(["umount", "-R", "/target"])
 
 
 def unmount_disk_partitions(disk):
@@ -1318,8 +1384,8 @@ def wait_for_partitions(disk):
     Sin udevadm settle, mkfs puede ejecutarse antes de que exista el nodo de
     la partición y fallar con «No such file or directory» en hardware real.
     """
-    run_quiet(f"partprobe {shlex.quote(disk)}")
-    run_quiet("udevadm settle")
+    run_quiet(["partprobe", disk])
+    run_quiet(["udevadm", "settle"])
     time.sleep(2)
 
 
@@ -1395,20 +1461,20 @@ def perform_installation(config):
         elif mode == "manual":
             root_part, efi_part = find_install_partitions(disk)
             log(f"Modo manual: root={root_part} efi={efi_part or '(sin ESP)'}")
-            run_quiet("swapoff -a")
-            run_quiet("umount -R /target")
+            run_quiet(["swapoff", "-a"])
+            run_quiet(["umount", "-R", "/target"])
             unmount_disk_partitions(disk)
         else:
-            run_quiet("swapoff -a")
-            run_quiet("umount -R /target")
+            run_quiet(["swapoff", "-a"])
+            run_quiet(["umount", "-R", "/target"])
             unmount_disk_partitions(disk)
             update_state(8, 0, "Creando particiones EFI y DylanOS...", f"parted {disk}")
-            run_cmd(f"parted -s {shlex.quote(disk)} mklabel gpt")
-            run_cmd(f"parted -s {shlex.quote(disk)} mkpart ESP fat32 1MiB 513MiB")
-            run_cmd(f"parted -s {shlex.quote(disk)} set 1 esp on")
-            run_cmd(f"parted -s {shlex.quote(disk)} mkpart BIOSGRUB fat32 513MiB 514MiB")
-            run_cmd(f"parted -s {shlex.quote(disk)} set 2 bios_grub on")
-            run_cmd(f"parted -s {shlex.quote(disk)} mkpart DylanOS ext4 514MiB 100%")
+            run_cmd(["parted", "-s", disk, "mklabel", "gpt"])
+            run_cmd(["parted", "-s", disk, "mkpart", "ESP", "fat32", "1MiB", "513MiB"])
+            run_cmd(["parted", "-s", disk, "set", "1", "esp", "on"])
+            run_cmd(["parted", "-s", disk, "mkpart", "BIOSGRUB", "fat32", "513MiB", "514MiB"])
+            run_cmd(["parted", "-s", disk, "set", "2", "bios_grub", "on"])
+            run_cmd(["parted", "-s", disk, "mkpart", "DylanOS", "ext4", "514MiB", "100%"])
             wait_for_partitions(disk)
             root_part, efi_part = auto_root, auto_efi
 
@@ -1421,10 +1487,10 @@ def perform_installation(config):
             # formateó el plan, y el modo manual sin plan reutiliza una ext4
             # existente que el usuario quiere conservar.
             if mode != "manual":
-                run_cmd(f"mkfs.vfat -F32 -n EFI {shlex.quote(efi_part)}")
-                run_cmd(f"mkfs.ext4 -F -L DylanOS {shlex.quote(root_part)}")
+                run_cmd(["mkfs.vfat", "-F32", "-n", "EFI", efi_part])
+                run_cmd(["mkfs.ext4", "-F", "-L", "DylanOS", root_part])
             TARGET_DIR.mkdir(parents=True, exist_ok=True)
-            run_cmd(f"mount {shlex.quote(root_part)} /target")
+            run_cmd(["mount", root_part, "/target"])
             # El modo manual reutiliza una partición ext4 existente. Hay que
             # vaciarla antes de extraer el sistema live: unsquashfs -f solo
             # reemplaza rutas coincidentes y deja archivos viejos de usuario o
@@ -1433,11 +1499,11 @@ def perform_installation(config):
             if not manual_plan:
                 clear_target_root(TARGET_DIR)
             if manual_devices["home"]:
-                run_cmd("mkdir -p /target/home")
-                run_cmd(f"mount {shlex.quote(manual_devices['home'])} /target/home")
+                run_cmd(["mkdir", "-p", "/target/home"])
+                run_cmd(["mount", manual_devices["home"], "/target/home"])
             if efi_part:
-                run_cmd("mkdir -p /target/boot/efi")
-                run_cmd(f"mount {shlex.quote(efi_part)} /target/boot/efi")
+                run_cmd(["mkdir", "-p", "/target/boot/efi"])
+                run_cmd(["mount", efi_part, "/target/boot/efi"])
                 efi_mounted = True
 
         # ── Fase 2: extracción del sistema base desde el squashfs ──
@@ -1464,7 +1530,7 @@ def perform_installation(config):
         if demo:
             time.sleep(1.0)
         else:
-            root_uuid = run_cmd(f"blkid -s UUID -o value {shlex.quote(root_part)}", check=False)
+            root_uuid = run_cmd(["blkid", "-s", "UUID", "-o", "value", root_part], check=False)
             fstab = ""
             if root_uuid:
                 fstab += f"UUID={root_uuid} / ext4 errors=remount-ro 0 1\n"
@@ -1474,18 +1540,18 @@ def perform_installation(config):
             # de fstab que apunta a algo inexistente impide arrancar el sistema.
             if manual_devices["home"]:
                 home_uuid = run_cmd(
-                    f"blkid -s UUID -o value {shlex.quote(manual_devices['home'])}", check=False
+                    ["blkid", "-s", "UUID", "-o", "value", manual_devices["home"]], check=False
                 )
                 if home_uuid:
                     fstab += f"UUID={home_uuid} /home ext4 defaults 0 2\n"
             if manual_devices["swap"]:
                 swap_uuid = run_cmd(
-                    f"blkid -s UUID -o value {shlex.quote(manual_devices['swap'])}", check=False
+                    ["blkid", "-s", "UUID", "-o", "value", manual_devices["swap"]], check=False
                 )
                 if swap_uuid:
                     fstab += f"UUID={swap_uuid} none swap sw 0 0\n"
             if efi_mounted:
-                efi_uuid = run_cmd(f"blkid -s UUID -o value {shlex.quote(efi_part)}", check=False)
+                efi_uuid = run_cmd(["blkid", "-s", "UUID", "-o", "value", efi_part], check=False)
                 if efi_uuid:
                     fstab += f"UUID={efi_uuid} /boot/efi vfat umask=0077 0 1\n"
             Path("/target/etc/fstab").write_text(fstab, encoding="utf-8")
@@ -1503,12 +1569,12 @@ def perform_installation(config):
             # Se usa run_cmd (no run_quiet): un montaje fallado debe ser un
             # error claro aquí, no un fallo confuso en la fase de GRUB.
             for folder in ("dev", "proc", "sys"):
-                run_cmd(f"mkdir -p /target/{folder}")
-            run_cmd("mount -t proc proc /target/proc")
-            run_cmd("mount --rbind /dev /target/dev")
-            run_cmd("mount --make-rslave /target/dev")
-            run_cmd("mount --rbind /sys /target/sys")
-            run_cmd("mount --make-rslave /target/sys")
+                run_cmd(["mkdir", "-p", f"/target/{folder}"])
+            run_cmd(["mount", "-t", "proc", "proc", "/target/proc"])
+            run_cmd(["mount", "--rbind", "/dev", "/target/dev"])
+            run_cmd(["mount", "--make-rslave", "/target/dev"])
+            run_cmd(["mount", "--rbind", "/sys", "/target/sys"])
+            run_cmd(["mount", "--make-rslave", "/target/sys"])
 
             locale = normalize_locale(language)
             update_state(78, 3, "Aplicando idioma y configuración regional...", locale)
@@ -1521,11 +1587,11 @@ def perform_installation(config):
             create_target_user(username, fullname, password, root_password)
 
             update_state(87, 3, "Eliminando componentes del medio live...", "live-boot, live-config")
-            run_quiet("chroot /target apt-get -y -qq purge live-boot live-config live-config-systemd live-tools")
-            run_quiet("chroot /target apt-get -y -qq autoremove --purge")
+            run_quiet(["chroot", "/target", "apt-get", "-y", "-qq", "purge", "live-boot", "live-config", "live-config-systemd", "live-tools"])
+            run_quiet(["chroot", "/target", "apt-get", "-y", "-qq", "autoremove", "--purge"])
 
             update_state(89, 3, "Generando imagen de arranque del kernel...", "update-initramfs")
-            run_quiet("chroot /target update-initramfs -u -k all")
+            run_quiet(["chroot", "/target", "update-initramfs", "-u", "-k", "all"])
 
         # ── Fase 4: cargador de arranque GRUB ──
         update_state(90, 4, "Instalando cargador de arranque GRUB...", "Configuración UEFI / BIOS")
@@ -1573,8 +1639,8 @@ def perform_installation(config):
 
             # grub.cfg es imprescindible para arrancar: sin él GRUB cae al menú
             # vacío/rescue, así que un fallo aquí sí debe abortar.
-            run_cmd("mkdir -p /target/boot/grub")
-            run_cmd("chroot /target update-grub")
+            run_cmd(["mkdir", "-p", "/target/boot/grub"])
+            run_cmd(["chroot", "/target", "update-grub"])
 
             update_state(97, 4, "Finalizando escritura en disco...", "sync")
             cleanup_mounts()
@@ -1736,10 +1802,13 @@ class InstallerRequestHandler(http.server.SimpleHTTPRequestHandler):
 
         elif path == "/api/reboot":
             self.send_json({"ok": True})
-            threading.Thread(
-                target=lambda: (time.sleep(1.0), close_gui(), run_quiet("systemctl reboot || reboot")),
-                daemon=True,
-            ).start()
+            def do_reboot():
+                time.sleep(1.0)
+                close_gui()
+                # Try systemctl first, fall back to reboot command
+                if run_quiet(["systemctl", "reboot"]) != 0:
+                    run_quiet(["reboot"])
+            threading.Thread(target=do_reboot, daemon=True).start()
 
         elif path == "/api/quit":
             self.send_json({"ok": True})

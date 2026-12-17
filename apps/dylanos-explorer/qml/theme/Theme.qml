@@ -3,7 +3,10 @@ import QtQuick
 
 // Visual tokens measured from the DylanOS Crimson reference screenshot.
 QtObject {
-    SystemPalette { id: systemPalette; colorGroup: SystemPalette.Active }
+    // `QtObject` no tiene propiedad por defecto: un hijo declarativo
+    // (SystemPalette { … }) es un error de compilación en Qt 6.8 y la app no
+    // arrancaba en la ISO. Se declara como propiedad tipada.
+    readonly property SystemPalette systemPalette: SystemPalette { colorGroup: SystemPalette.Active }
     readonly property bool dark: systemPalette.window.hsvValue < 0.5
     // surfaces
     readonly property color bgDeep: dark ? "#0a0506" : "#f4f1f1"

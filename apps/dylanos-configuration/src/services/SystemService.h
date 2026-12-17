@@ -65,7 +65,8 @@ public:
     Q_INVOKABLE bool setGlassEnabled(bool enabled);
 
     // Sonido real vía pactl.
-    Q_INVOKABLE QVariantMap audio();
+    Q_INVOKABLE QVariantMap audio() const;        // valor cacheado
+    Q_INVOKABLE void refreshAudio();              // recarga asíncrona
     Q_INVOKABLE bool setSinkVolume(int percent);
     Q_INVOKABLE bool setMicVolume(int percent);
     Q_INVOKABLE bool setSinkMute(bool mute);
@@ -74,13 +75,15 @@ public:
     Q_INVOKABLE bool setDefaultSource(const QString &name);
 
     // Red real vía nmcli.
-    Q_INVOKABLE QVariantMap network();
+    Q_INVOKABLE QVariantMap network() const;      // valor cacheado
+    Q_INVOKABLE void refreshNetwork();            // recarga asíncrona
     Q_INVOKABLE bool setWifi(bool enabled);
     Q_INVOKABLE void connectWifi(const QString &ssid, const QString &password);
     Q_INVOKABLE QString activeConnectionInfo();
 
     // Bluetooth real vía bluetoothctl.
-    Q_INVOKABLE QVariantMap bluetooth();
+    Q_INVOKABLE QVariantMap bluetooth() const;    // valor cacheado
+    Q_INVOKABLE void refreshBluetooth();          // recarga asíncrona
     Q_INVOKABLE bool setBluetooth(bool enabled);
     Q_INVOKABLE void btConnect(const QString &mac);
     Q_INVOKABLE void btDisconnect(const QString &mac);
@@ -129,6 +132,9 @@ signals:
     void brightnessChanged();
     void actionFailed(const QString &message);
     void taskDone(const QString &tag, bool ok, const QString &output);
+    void audioChanged();
+    void networkChanged();
+    void bluetoothChanged();
 
 private slots:
     void reloadTheme();
@@ -143,6 +149,14 @@ private:
     QString readKey(const QString &file, const QString &group, const QString &key) const;
     bool isDarkSchemeFile(const QString &path) const;
     QString resolveWallpaperImage(const QString &dir) const;
+
+    // Helpers asíncronos para operaciones que bloquean
+    void runAsync(const QString &program, const QStringList &args, const QString &tag);
+    void onProcessFinished(const QString &tag, int code, QProcess::ExitStatus status);
+
+    QVariantMap m_audioCache;
+    QVariantMap m_networkCache;
+    QVariantMap m_bluetoothCache;
 
 
     QFileSystemWatcher m_watcher;

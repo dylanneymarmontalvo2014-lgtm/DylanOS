@@ -6,6 +6,7 @@ correctamente con y sin herramientas opcionales del sistema (lspci, lsblk, etc.)
 import io
 import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -160,21 +161,40 @@ class GrubRobustnessTest(unittest.TestCase):
 
     def test_run_capture_reports_code_and_output(self):
         """run_capture devuelve el código real y la salida combinada."""
-        code, output = server.run_capture("printf hola")
+        code, output = server.run_capture(["printf", "hola"])
         self.assertEqual(code, 0)
         self.assertIn("hola", output)
-        code, _ = server.run_capture("exit 3")
+        code, _ = server.run_capture(["sh", "-c", "exit 3"])
         self.assertEqual(code, 3)
+
+    def test_los_comandos_no_se_interpretan_con_un_shell(self):
+        """Los metacaracteres se entregan como argumentos, no se ejecutan."""
+        with tempfile.TemporaryDirectory() as temporal:
+            marca = Path(temporal) / "inyectado"
+            valor = f"$(touch {marca})"
+            salida = server.run_cmd(["printf", "%s", valor], check=False)
+            self.assertEqual(salida, valor)
+            self.assertFalse(marca.exists())
+        self.assertNotIn("shell=True", self.SOURCE)
+
+    def test_los_comandos_privilegiados_usan_argv(self):
+        """mkfs, parted, blkid, chroot y useradd no dependen del shell."""
+        for comando in ("mkfs.ext4", "parted", "blkid", "chroot", "useradd"):
+            with self.subTest(comando=comando):
+                self.assertNotRegex(
+                    self.SOURCE,
+                    rf'run_(?:cmd|quiet|capture)\(\s*f?"{comando}',
+                )
 
     def test_chroot_sys_is_rbound_for_efivarfs(self):
         """/sys se replica en cascada para que efivarfs sea visible en el chroot."""
-        self.assertIn("mount --rbind /sys /target/sys", self.SOURCE)
-        self.assertIn("mount --make-rslave /target/sys", self.SOURCE)
-        self.assertNotIn("mount --bind /sys", self.SOURCE)
+        self.assertIn('["mount", "--rbind", "/sys", "/target/sys"]', self.SOURCE)
+        self.assertIn('["mount", "--make-rslave", "/target/sys"]', self.SOURCE)
+        self.assertNotIn('["mount", "--bind", "/sys"', self.SOURCE)
 
     def test_automatic_layout_creates_bios_boot_partition(self):
         """El GPT automático crea partición BIOS boot y la raíz pasa a ser la 3."""
-        self.assertIn("set 2 bios_grub on", self.SOURCE)
+        self.assertIn('["parted", "-s", disk, "set", "2", "bios_grub", "on"]', self.SOURCE)
         self.assertIn('auto_root = f"{disk}{suffix}3"', self.SOURCE)
 
     def test_uefi_grub_falls_back_to_no_nvram_and_removable(self):
@@ -387,8 +407,8 @@ class InstallPreparationTest(unittest.TestCase):
         with patch.object(server, "run_quiet", side_effect=fake_quiet):
             with patch.object(server.time, "sleep"):
                 server.wait_for_partitions("/dev/sda")
-        self.assertTrue(any("partprobe" in c for c in commands), "Falta partprobe")
-        self.assertTrue(any("udevadm settle" in c for c in commands),
+        self.assertTrue(any("partprobe" in str(c) for c in commands), "Falta partprobe")
+        self.assertTrue(any("udevadm" in str(c) and "settle" in str(c) for c in commands),
                         "Falta udevadm settle: mkfs puede correr antes de que exista el nodo")
 
     def test_find_install_partitions_tolerates_null_size(self):
@@ -535,10 +555,11 @@ class IoTHardwareAccessTest(unittest.TestCase):
     def test_installed_user_gets_serial_and_hardware_groups_only_for_iot(self):
         commands = []
         def fake_group_probe(cmd, check=True):
-            if " id -u " in f" {cmd} ":
+            cmd_str = " ".join(cmd) if isinstance(cmd, list) else cmd
+            if " id -u " in f" {cmd_str} ":
                 return "1000"
-            if "getent group" in cmd:
-                group = cmd.rsplit(" ", 1)[-1]
+            if "getent group" in cmd_str:
+                group = cmd_str.rsplit(" ", 1)[-1]
                 return "{}:x:20:root".format(group) if group in {"dialout", "i2c"} else ""
             return ""
         def fake_quiet(cmd):
@@ -549,10 +570,10 @@ class IoTHardwareAccessTest(unittest.TestCase):
              patch.object(server, "run_cmd", side_effect=fake_group_probe), \
              patch.object(server, "run_quiet", side_effect=fake_quiet):
             server.create_target_user("tester", "Test User", "", "")
-        group_cmd = next(cmd for cmd in commands if " usermod -aG " in cmd)
-        self.assertIn("dialout", group_cmd)
-        self.assertIn("i2c", group_cmd)
-        self.assertNotIn(",gpio,", group_cmd)
+        group_cmd = next(cmd for cmd in commands if isinstance(cmd, list) and "usermod" in cmd and "-aG" in cmd)
+        self.assertIn("dialout", " ".join(group_cmd))
+        self.assertIn("i2c", " ".join(group_cmd))
+        self.assertNotIn("gpio", " ".join(group_cmd))
 
     def test_regular_profile_does_not_grant_serial_or_i2c_access(self):
         commands = []
@@ -564,9 +585,9 @@ class IoTHardwareAccessTest(unittest.TestCase):
              patch.object(server, "run_cmd", return_value="1000"), \
              patch.object(server, "run_quiet", side_effect=fake_quiet):
             server.create_target_user("tester", "Test User", "", "")
-        group_cmd = next(cmd for cmd in commands if " usermod -aG " in cmd)
-        self.assertNotIn("dialout", group_cmd)
-        self.assertNotIn(",i2c,", group_cmd)
+        group_cmd = next(cmd for cmd in commands if isinstance(cmd, list) and "usermod" in cmd and "-aG" in cmd)
+        self.assertNotIn("dialout", " ".join(group_cmd))
+        self.assertNotIn("i2c", " ".join(group_cmd))
 
 
 class LiveInstallerShortcutTest(unittest.TestCase):

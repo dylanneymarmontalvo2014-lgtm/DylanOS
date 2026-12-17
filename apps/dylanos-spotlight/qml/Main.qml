@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtQuick.Window
+import Theme
 
 ApplicationWindow {
     id: window
@@ -10,15 +11,15 @@ ApplicationWindow {
     visible: true
     flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Dialog
     color: "transparent"
-    font.family: "Inter"
+    font.family: Theme.fontFamily
 
     SystemPalette { id: systemPalette; colorGroup: SystemPalette.Active }
     readonly property bool dark: systemPalette.window.hsvValue < 0.5
-    readonly property color textPrimary: dark ? window.textPrimary : "#211a1b"
-    readonly property color textSecondary: dark ? window.textSecondary : "#655b5d"
-    readonly property color panelColor: dark ? window.panelColor : window.textPrimary
-    readonly property color surfaceColor: dark ? window.surfaceColor : "#f1eded"
-    readonly property color borderColor: dark ? window.borderColor : "#d8d0d1"
+    readonly property color textPrimary: dark ? Theme.textPrimaryDark : Theme.textPrimaryLight
+    readonly property color textSecondary: dark ? Theme.textSecondaryDark : Theme.textSecondaryLight
+    readonly property color panelColor: dark ? Theme.panelDark : Theme.panelLight
+    readonly property color surfaceColor: dark ? Theme.surfaceDark : Theme.surfaceLight
+    readonly property color borderColor: dark ? Theme.borderDark : Theme.borderLight
     property string currentFilter: "Todo"
     readonly property var filterOptions: ["Todo", "Apps", "Proyectos", "Archivos", "Web", "Calcular"]
 
@@ -35,9 +36,9 @@ ApplicationWindow {
     Rectangle {
         id: card
         anchors.fill: parent
-        radius: 18
-        color: window.dark ? "#f00e0d11" : "#f7f5f5f6"
-        border.color: "#44DC143C"
+        radius: Theme.radiusXLarge
+        color: window.dark ? Theme.cardDark : Theme.cardLight
+        border.color: Theme.border
         border.width: 1
 
         // Liquid glass top highlight
@@ -46,8 +47,8 @@ ApplicationWindow {
             anchors.left: parent.left
             anchors.right: parent.right
             height: 1
-            radius: 18
-            color: window.dark ? "#30ffffff" : "#24000000"
+            radius: Theme.radiusXLarge
+            color: window.dark ? Theme.borderStrongDark : Theme.borderStrongLight
         }
 
         ColumnLayout {
@@ -60,16 +61,16 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Text {
                     text: "B Ú S Q U E D A"
-                    color: window.dark ? "#8a8694" : "#81787a"
+                    color: window.dark ? Theme.textSecondaryDark : Theme.textSecondaryLight
                     font.pixelSize: 11
                     font.bold: true
                     font.letterSpacing: 2
                 }
                 Item { Layout.fillWidth: true }
                 Rectangle {
-                    radius: 6
+                    radius: Theme.radiusSmall
                     color: window.surfaceColor
-                    border.color: window.dark ? "#30ffffff" : "#24000000"
+                    border.color: window.dark ? Theme.borderStrongDark : Theme.borderStrongLight
                     implicitWidth: shortcutText.implicitWidth + 12
                     implicitHeight: 20
                     Text {
@@ -93,9 +94,9 @@ ApplicationWindow {
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 48
-                radius: 12
+                radius: Theme.radiusMedium
                 color: window.panelColor
-                border.color: searchInput.activeFocus ? "#DC143C" : window.borderColor
+                border.color: searchInput.activeFocus ? Theme.accent : window.borderColor
                 border.width: 1
 
                 RowLayout {
@@ -106,7 +107,7 @@ ApplicationWindow {
 
                     Text {
                         text: "⌕"
-                        color: "#DC143C"
+                        color: Theme.accent
                         font.pixelSize: 22
                         font.bold: true
                     }
@@ -120,7 +121,7 @@ ApplicationWindow {
                         font.pixelSize: 16
                         background: null
                         selectByMouse: true
-                        selectionColor: "#DC143C"
+                        selectionColor: Theme.accent
                         onTextChanged: backend.setQuery(text)
 
                         Keys.onDownPressed: {
@@ -135,9 +136,9 @@ ApplicationWindow {
                     }
 
                     Rectangle {
-                        radius: 5
+                        radius: Theme.radiusSmall
                         color: window.surfaceColor
-                        border.color: "#35ffffff"
+                        border.color: Theme.borderStrongDark
                         implicitWidth: escText.implicitWidth + 10
                         implicitHeight: 18
                         Text {
@@ -164,9 +165,9 @@ ApplicationWindow {
 
                         implicitWidth: tabLabel.implicitWidth + 16
                         implicitHeight: 28
-                        radius: 14
-                        color: active ? "#DC143C" : hoverArea.containsMouse ? "#201d24" : "transparent"
-                        border.color: active ? "#DC143C" : "#20ffffff"
+                        radius: Theme.radiusMedium
+                        color: active ? Theme.accent : hoverArea.containsMouse ? "#201d24" : "transparent"
+                        border.color: active ? Theme.accent : Theme.borderStrongLight
 
                         Text {
                             id: tabLabel
@@ -225,9 +226,9 @@ ApplicationWindow {
 
                     width: resultList.width - 6
                     height: 52
-                    radius: 10
+                    radius: Theme.radiusMedium
                     color: isCurrent ? "#30261923" : itemMouse.containsMouse ? "#18161f" : "transparent"
-                    border.color: isCurrent ? "#77DC143C" : "transparent"
+                    border.color: isCurrent ? Theme.accentStrong : "transparent"
 
                     RowLayout {
                         anchors.fill: parent
@@ -344,7 +345,7 @@ ApplicationWindow {
                 Item { Layout.fillWidth: true }
                 Text {
                     text: "↵ Abrir    ↑↓ navegar"
-                    color: window.dark ? "#8a8694" : "#81787a"
+                    color: window.dark ? Theme.textSecondaryDark : Theme.textSecondaryLight
                     font.pixelSize: 11
                 }
                 Item { Layout.fillWidth: true }

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtCore
+import Theme
 
 ApplicationWindow {
     id: win
@@ -9,13 +10,13 @@ ApplicationWindow {
     minimumWidth: 900; minimumHeight: 640
     visible: true
     title: pageTitle + " · DylanOS"
-    font.family: "Inter"; font.pixelSize: 14
+    font.family: Theme.fontFamily; font.pixelSize: 14
     // Ventana DylanOS Shell: sin decoración de KWin. El título vive en la
     // barra superior propia y los controles (cerrar/minimizar/maximizar)
     // son parte del frontend, como en Explorer y Configuration.
     color: "transparent"
     flags: Qt.Window | Qt.FramelessWindowHint
-    readonly property int radius: 22
+    readonly property int radius: Theme.radiusWindow
     property string page: initialPage
     SystemPalette { id: systemPalette; colorGroup: SystemPalette.Active }
     readonly property bool dark: systemPalette.window.hsvValue < 0.5
@@ -23,15 +24,15 @@ ApplicationWindow {
     readonly property string pageTitle: names[page] || "DylanOS"
     readonly property var symbols: ({welcome:"✦", files:"▤", notes:"▥", dev:"⌘", monitor:"◴", settings:"⚙"})
     palette.window: win.color
-    palette.windowText: dark ? "#f5f5f7" : "#202024"
-    palette.text: dark ? "#f5f5f7" : "#202024"
-    palette.buttonText: dark ? "#f5f5f7" : "#202024"
-    palette.base: dark ? "#202025" : "#ffffff"
-    palette.button: dark ? "#2b2b32" : "#ebebf0"
-    palette.mid: dark ? "#3c3b44" : "#dcdce4"
-    palette.highlight: "#DC143C"
-    palette.highlightedText: "white"
-    palette.placeholderText: dark ? "#aaa7b4" : "#666373"
+    palette.windowText: dark ? Theme.textDark : Theme.textLight
+    palette.text: dark ? Theme.textDark : Theme.textLight
+    palette.buttonText: dark ? Theme.textDark : Theme.textLight
+    palette.base: dark ? Theme.baseDark : Theme.baseLight
+    palette.button: dark ? Theme.buttonDark : Theme.buttonLight
+    palette.mid: dark ? Theme.midDark : Theme.midLight
+    palette.highlight: Theme.highlight
+    palette.highlightedText: Theme.highlightText
+    palette.placeholderText: dark ? Theme.placeholderDark : Theme.placeholderLight
     onClosing: function(close) { if (page === "notes" && content.item) close.accepted = content.item.flush() }
 
     // Retained for internal navigation/QA; app launchers create separate processes.
@@ -50,20 +51,20 @@ ApplicationWindow {
         anchors.fill: parent
         radius: win.radius
         clip: true
-        color: win.dark ? "#151519" : "#f5f5f7"
+        color: win.dark ? Theme.windowBgDark : Theme.windowBgLight
         border.width: 1
-        border.color: win.dark ? "#2e2736" : "#d6d0d4"
+        border.color: win.dark ? Theme.windowBorderDark : Theme.windowBorderLight
 
         Rectangle {
             id: chrome
             anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right
             height: 78
             gradient: Gradient {
-                GradientStop { position: 0; color: win.dark ? "#28131e" : "#faf7fa" }
-                GradientStop { position: 1; color: win.dark ? "#141018" : "#eeedf3" }
+                GradientStop { position: 0; color: win.dark ? Theme.chromeTopDark : Theme.chromeTopLight }
+                GradientStop { position: 1; color: win.dark ? Theme.chromeBottomDark : Theme.chromeBottomLight }
             }
             Rectangle { anchors.top: parent.top; width: parent.width; height: 1; color: win.dark ? "#1affffff" : "#30ffffff" }
-            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: win.dark ? "#35DC143C" : win.palette.mid }
+            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: win.dark ? Theme.accentStrong : win.palette.mid }
         RowLayout {
             anchors.fill: parent; spacing: 14
             anchors.leftMargin: 20; anchors.rightMargin: 28
@@ -73,32 +74,32 @@ ApplicationWindow {
                 Layout.alignment: Qt.AlignVCenter
                 Rectangle {
                     width: 13; height: 13; radius: 13
-                    color: closeBtn.containsMouse ? "#ff766d" : "#ff5f57"
+                    color: closeBtn.containsMouse ? Theme.closeHover : Theme.closeNormal
                     Accessible.name: "Cerrar"; Accessible.role: Accessible.Button
-                    Rectangle { anchors.centerIn: parent; visible: closeBtn.containsMouse; width: 6; height: 1.6; radius: 1; color: "#4d0000" }
+                    Rectangle { anchors.centerIn: parent; visible: closeBtn.containsMouse; width: 6; height: 1.6; radius: 1; color: Theme.closeInner }
                     MouseArea { id: closeBtn; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.close() }
                 }
                 Rectangle {
                     width: 13; height: 13; radius: 13
-                    color: minBtn.containsMouse ? "#ffd066" : "#febc2e"
+                    color: minBtn.containsMouse ? Theme.minHover : Theme.minNormal
                     Accessible.name: "Minimizar"; Accessible.role: Accessible.Button
-                    Rectangle { anchors.centerIn: parent; visible: minBtn.containsMouse; width: 6; height: 1.6; radius: 1; color: "#5b3d00" }
+                    Rectangle { anchors.centerIn: parent; visible: minBtn.containsMouse; width: 6; height: 1.6; radius: 1; color: Theme.minInner }
                     MouseArea { id: minBtn; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.showMinimized() }
                 }
                 Rectangle {
                     width: 13; height: 13; radius: 13
-                    color: maxBtn.containsMouse ? "#48dc60" : "#28c840"
+                    color: maxBtn.containsMouse ? Theme.maxHover : Theme.maxNormal
                     Accessible.name: "Maximizar"; Accessible.role: Accessible.Button
                     Rectangle {
                         anchors.centerIn: parent
                         visible: maxBtn.containsMouse && win.visibility !== Window.Maximized
-                        width: 5; height: 5; radius: 1; color: "#004d10"
+                        width: 5; height: 5; radius: 1; color: Theme.maxInner
                     }
                     Rectangle {
                         anchors.centerIn: parent
                         visible: maxBtn.containsMouse && win.visibility === Window.Maximized
-                        width: 7; height: 7; radius: 1; color: "#004d10"
-                        Rectangle { anchors.centerIn: parent; width: 4; height: 4; radius: 1; color: maxBtn.containsMouse ? "#48dc60" : "#28c840" }
+                        width: 7; height: 7; radius: 1; color: Theme.maxInner
+                        Rectangle { anchors.centerIn: parent; width: 4; height: 4; radius: 1; color: maxBtn.containsMouse ? Theme.maxHover : Theme.maxNormal }
                     }
                     MouseArea { id: maxBtn; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.visibility === Window.Maximized ? win.showNormal() : win.showMaximized() }
                 }
@@ -107,7 +108,7 @@ ApplicationWindow {
             Rectangle {
                 Layout.leftMargin: 8; width: 42; height: 42; radius: 14
                 color: win.dark ? "#46232f" : "#f8dfe6"; border.color: win.dark ? "#69404d" : "#edc5d0"
-                Label { anchors.centerIn: parent; text: win.symbols[win.page]; color: win.dark ? "#ffa2b7" : "#b61035"; font.pixelSize: 24 }
+                Label { anchors.centerIn: parent; text: win.symbols[win.page]; color: win.dark ? Theme.accentStrong : Theme.accent; font.pixelSize: 24 }
             }
             ColumnLayout {
                 spacing: 3
@@ -146,8 +147,8 @@ ApplicationWindow {
         id: toast
         x: Math.max(16, (win.width - width) / 2); y: win.height - height - 115
         width: Math.min(650, win.width - 40); padding: 16
-        background: Rectangle { color: win.palette.button; border.color: win.palette.mid; radius: 16 }
-        contentItem: Label { id: toastLabel; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage }
+        background: Rectangle { color: win.palette.button; border.color: Theme.semantic.border; radius: Theme.radiusCard }
+        contentItem: Label { id: toastLabel; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage; color: win.palette.text }
     }
     Timer { id: toastTimer; interval: 6500; onTriggered: toast.close() }
 }

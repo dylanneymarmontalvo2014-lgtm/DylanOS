@@ -21,10 +21,10 @@ Qt6/QML que replica el prototipo previews/DylanOS configuration.
 - qml/components/: IconTile, Toggle, Slider, Select, Segmented, Tabs,
   Group/Panel/Row, Badge, Dialog, EmptyState, ErrorBanner, Meter, Toast...
   equivalentes 1:1 a src/components/ui.tsx del prototipo.
-- qml/pages/: las 16 rutas base del prototipo (System, About, Personalization,
+- qml/pages/: las 20 rutas del prototipo (System, About, Personalization,
   Network, Bluetooth, Apps, Accounts, DateTime, Privacy, Power, Accessibility,
-  Updates, Display, Sound, Notifications, Storage) y la ruta integrada
-  `Crimson Glass`, `Gaming` y `IoT & Embedded Systems`.
+  Updates, Display, Sound, Notifications, Storage, CrimsonGlass, Gaming, IoT,
+  LoginManager).
 
 ## Funciones reales vs. delegadas
 
