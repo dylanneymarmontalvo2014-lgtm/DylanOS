@@ -343,12 +343,14 @@ class DefaultLayoutApplicationTest(unittest.TestCase):
         self.assertFalse(layout.has_marker(),
                          "no debe marcarse el layout si la aplicación falló")
 
-    def test_generated_script_adds_the_three_widgets(self):
+    def test_generated_script_replaces_default_widgets_with_shortcuts(self):
         script = layout.build_script(800)
         for widget_type, _ in layout.DEFAULT_LAYOUT:
             self.assertIn(widget_type, script)
-        # Idempotente por tipo: no duplica un widget ya presente.
-        self.assertIn("widgets(", script)
+        self.assertIn("com.dylanos.orbita", script)
+        self.assertIn("encontrados[k].remove()", script)
+        self.assertIn("desk.addWidget('com.dylanos.desktop-shortcuts'", script)
+        self.assertIn("desk.widgets('com.dylanos.desktop-shortcuts').length===0", script)
 
 
 class WidgetPackagingTest(unittest.TestCase):

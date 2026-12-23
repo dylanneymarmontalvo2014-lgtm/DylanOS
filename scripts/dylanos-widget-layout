@@ -1,29 +1,9 @@
 #!/usr/bin/env python3
-"""Aplica el layout inicial de DylanOS Widgets una sola vez por usuario.
+"""Actualiza una vez por usuario el escritorio a los accesos Crimson.
 
-Regla crítica del encargo: la sesión Live (USB, sin instalar) no debe mostrar
-NINGÚN widget; solo un sistema instalado en disco, en el primer inicio de
-sesión de un usuario real, recibe los tres widgets por defecto.
-
-Por qué no basta con el layout de Plasma
-----------------------------------------
-`.../layouts/org.kde.plasma.desktop-layout.js` se ejecuta tanto en la sesión
-Live como en la instalada cuando el perfil es nuevo, y el squashfs es el
-mismo en ambos casos. Un marcador en /usr/share tampoco distingue: viaja en
-la imagen. Por eso el layout NO se toca (sigue sin añadir widgets, con su
-test intacto) y la decisión se toma aquí, en tiempo de sesión:
-
-  1. ¿Estamos en el medio live? (misma detección que el instalador:
-     /run/live/medium o /lib/live/mount/medium) → salir sin hacer nada.
-  2. ¿Este usuario ya recibió el layout? → salir (nunca se re-aplica).
-  3. ¿El escritorio ya tiene widgets de estos tipos? → marcar y salir.
-
-El script se invoca desde el autostart de sesión con
-`--apply-widget-layout --headless` a través de dylanos-configuration.
-
-Salida: 0 si no había nada que hacer o si se aplicó; 2 si el shell de Plasma
-no respondió (para que el autostart pueda reintentar en el siguiente login
-sin marcar el layout como aplicado).
+Retira únicamente los cuatro widgets predeterminados del diseño anterior,
+conserva los plasmoides que haya añadido el usuario y crea los accesos de la
+izquierda si todavía no existen. La sesión live usa el layout de Plasma.
 """
 import argparse
 import json
@@ -107,19 +87,19 @@ def layout_geometry(screen_height):
 
 
 def build_script(screen_height):
-    """Script JavaScript que Plasma evalúa vía org.kde.PlasmaShell."""
-    rects = layout_geometry(screen_height)
-    parts = ["var d=desktops(); if (d.length === 0) { print('sin escritorio'); }",
-             "for (var i = 0; i < d.length; i++) {",
-             "  var desk = d[i];"]
-    for widget_type, x, y, w, h in rects:
-        parts.append(
-            "  if (desk.widgets('%s').length === 0) "
-            "desk.addWidget('%s', %d, %d, %d, %d);"
-            % (widget_type, widget_type, x, y, w, h)
-        )
-    parts.append("}")
-    return "\n".join(parts)
+    """Retira los widgets anteriores y deja solo los accesos del escritorio."""
+    return """var d=desktops();
+for (var i=0; i<d.length; i++) {
+  var desk=d[i];
+  var antiguos=['com.dylanos.orbita','com.dylanos.widgets.clock',
+    'com.dylanos.widgets.calendar','com.dylanos.widgets.weather'];
+  for (var j=0; j<antiguos.length; j++) {
+    var encontrados=desk.widgets(antiguos[j]);
+    for (var k=0; k<encontrados.length; k++) encontrados[k].remove();
+  }
+  if (i===0 && desk.widgets('com.dylanos.desktop-shortcuts').length===0)
+    desk.addWidget('com.dylanos.desktop-shortcuts', 40, 212, 112, 420);
+}"""
 
 
 def state_dir():
@@ -134,16 +114,19 @@ def marker_path():
 
 
 def has_marker():
-    return marker_path().is_file()
+    try:
+        return json.loads(marker_path().read_text(encoding="utf-8")).get("version") == 2
+    except (OSError, ValueError):
+        return False
 
 
 def write_marker(screen_height):
     target = marker_path()
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps({
-        "version": 1,
+        "version": 2,
         "screenHeight": int(screen_height),
-        "widgets": [name for name, _ in DEFAULT_LAYOUT],
+        "widgets": ["com.dylanos.desktop-shortcuts"],
     }, indent=2) + "\n", encoding="utf-8")
 
 
@@ -193,7 +176,6 @@ def main(argv=None):
         parser.error("se requiere --apply o --print-layout")
 
     if is_live_session():
-        print("Sesión live: no se añaden widgets.", file=sys.stderr)
         return 0
 
     if has_marker():

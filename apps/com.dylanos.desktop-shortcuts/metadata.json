@@ -1,0 +1,13 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Id": "com.dylanos.desktop-shortcuts",
+    "Name": "Accesos del escritorio DylanOS",
+    "Description": "Accesos directos del escritorio Crimson",
+    "Icon": "folder-home",
+    "Category": "Utilities",
+    "License": "GPL-3.0-or-later",
+    "Version": "1.0"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

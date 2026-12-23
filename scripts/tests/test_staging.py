@@ -272,8 +272,8 @@ class StagingTest(unittest.TestCase):
             # Diseño Órbita: la hora va en la isla del centro y el reloj en
             # anillo, a la derecha del escritorio.
             self.assertIn("com.dylanos.isla", shell_layout)
-            self.assertIn("com.dylanos.orbita", shell_layout)
-            for applet in ("com.dylanos.isla", "com.dylanos.orbita"):
+            self.assertIn("com.dylanos.desktop-shortcuts", shell_layout)
+            for applet in ("com.dylanos.isla", "com.dylanos.desktop-shortcuts"):
                 staged = root / "usr/share/plasma/plasmoids" / applet
                 self.assertTrue((staged / "metadata.json").is_file(), applet)
                 self.assertTrue((staged / "contents/ui/main.qml").is_file(), applet)

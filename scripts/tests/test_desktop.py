@@ -96,11 +96,11 @@ assert(inner.order.indexOf('hiddenItems') < inner.order.lastIndexOf('extraItems'
 assert.equal(screens[1].widgets.length, 0);
 assert.equal(screens[0].widgets.length, 1);
 const orbita = screens[0].widgets[0];
-assert.equal(orbita.type, 'com.dylanos.orbita');
+assert.equal(orbita.type, 'com.dylanos.desktop-shortcuts');
 const [x, y, w, h] = orbita.geometry;
-assert(x > 640 && x + w <= 1280, 'el reloj debe ir a la derecha: ' + orbita.geometry);
+assert(x >= 0 && x + w < 640, 'los accesos deben ir a la izquierda: ' + orbita.geometry);
 // Plasma no deja widgets en los 3 × 64 px que reserva para las islas.
-assert(y >= 192 && y + h <= 800 - 118, 'el reloj choca con las islas o el dock: ' + orbita.geometry);
+assert(y >= 192 && y + h <= 800 - 124, 'el reloj choca con las islas o el dock: ' + orbita.geometry);
 assert(screens[0].settings['ItemGeometries-1280x800'].startsWith('Applet-' + orbita.id + ':'));
 // Sin geometría de pantalla no se añade el reloj y el script no falla.
 const fallback = run({gridUnit: 18});

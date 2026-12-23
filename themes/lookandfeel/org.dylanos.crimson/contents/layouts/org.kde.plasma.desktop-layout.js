@@ -126,29 +126,15 @@ if (dentro) {
 // Lo que Plasma reserva arriba: 64 px por cada isla flotante.
 var reservaArriba = 3 * (altoIsla + 2 * margenFlotante);
 
-// Widget Órbita a la derecha del escritorio: la hora dentro de un anillo
-// carmesí y las burbujas de CPU, memoria y disco. Los widgets de la galería
-// (reloj, calendario y clima) los pone dylanos-widget-layout a la izquierda,
-// solo en el sistema instalado.
+// Accesos de la referencia: solo en el primer escritorio, a la izquierda.
 if (allDesktops.length > 0 && typeof screenGeometry === "function") {
     var escritorio = allDesktops[0];
     var pantalla = screenGeometry(escritorio.screen);
     if (pantalla && pantalla.width > 0 && pantalla.height > 0) {
-        // En pantallas bajitas el widget se encoge para no chocar con el dock.
-        var ancho = Math.round(panelUnit * 19);
-        var alto = Math.round(panelUnit * 26);
-        var libre = pantalla.height - reservaArriba - dock.height - 2 * margenFlotante - 2 * panelUnit;
-        if (alto > libre) {
-            ancho = Math.round(ancho * libre / alto);
-            alto = Math.round(libre);
-        }
-        var x = pantalla.width - ancho - Math.round(Math.max(panelUnit * 2, pantalla.width * 0.05));
+        var x = Math.round(panelUnit * 2);
         var y = reservaArriba + Math.round(panelUnit);
-        var orbita = escritorio.addWidget("com.dylanos.orbita", x, y, ancho, alto);
-
-        // Guarda la posición: sin esto Plasma acomoda el widget arriba a la
-        // izquierda la siguiente vez que arranca.
-        var geometria = "Applet-" + orbita.id + ":" + x + "," + y + "," + ancho + "," + alto + ",0;";
+        var accesos = escritorio.addWidget("com.dylanos.desktop-shortcuts", x, y, 112, 420);
+        var geometria = "Applet-" + accesos.id + ":" + x + "," + y + ",112,420,0;";
         escritorio.currentConfigGroup = [];
         escritorio.writeConfig("ItemGeometries-" + pantalla.width + "x" + pantalla.height, geometria);
         escritorio.writeConfig("ItemGeometriesHorizontal", geometria);
