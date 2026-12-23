@@ -19,8 +19,8 @@ from typing import Any
 
 BENCHMARK = Path(__file__).resolve().with_name("resource_benchmark.py")
 
-# Comandos reales del ecosistema oficial. `dylanos` es el wrapper del Workspace;
-# el resto son binarios instalados por sus paquetes.
+# Comandos reales de todas las aplicaciones oficiales. `dylanos` es el wrapper
+# del Workspace; el resto son binarios instalados por sus paquetes.
 APPS: dict[str, list[str]] = {
     "configuration": ["dylanos-configuration", "--page", "system"],
     "explorer": ["dylanos-explorer"],
@@ -30,6 +30,9 @@ APPS: dict[str, list[str]] = {
     "workspace": ["dylanos", "--page", "welcome"],
     "store": ["dylanos-store"],
     "process": ["dylanos-process"],
+    "browser": ["dylanos-browser", "about:blank"],
+    "console": ["dylanos-console"],
+    "widgets": ["dylanos-widgets"],
 }
 
 STATUS_LABEL = {
@@ -84,7 +87,6 @@ def render_markdown(entries: dict[str, dict[str, Any]]) -> str:
         "",
         "Límites por aplicación: 200 MiB de RAM, 3 % de CPU normalizada y 1 % de GPU.",
         "Una métrica ausente deja el estado en «incompleto»; no se considera aprobada.",
-        "DylanOS Browser queda excluido de este presupuesto.",
         "",
     ])
     return "\n".join(lines)

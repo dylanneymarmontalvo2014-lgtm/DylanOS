@@ -24,10 +24,10 @@ def report(name, rss_kib=102400, pss_kib=51200, cpu=1.5, cpu_max=2.5, gpu=None, 
 
 
 class AppBudgetTests(unittest.TestCase):
-    def test_official_apps_exclude_the_browser(self):
-        self.assertNotIn("browser", budgets.APPS)
+    def test_all_official_apps_have_real_launch_commands(self):
         for name in ("configuration", "explorer", "calculator", "app-center",
-                     "spotlight", "workspace", "store"):
+                     "spotlight", "workspace", "store", "process", "browser",
+                     "console", "widgets"):
             self.assertIn(name, budgets.APPS)
             self.assertTrue(budgets.APPS[name])
 

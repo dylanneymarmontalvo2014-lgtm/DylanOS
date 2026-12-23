@@ -247,12 +247,14 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(result["status"], "incomplete")
         self.assertEqual(result["checks"]["ram_rss_max"]["limit"], 200 * 1024)
         self.assertEqual(result["checks"]["gpu"]["status"], "unknown")
-        self.assertEqual(result["checks"]["frame_pacing"]["status"], "unknown")
+        self.assertNotIn("frame_pacing", result["checks"])
 
     def test_system_budget_uses_300_mib_and_swap_target(self):
         result = benchmark.evaluate_budget(self.summary(300), "system")
         self.assertTrue(result["measured_within_limits"])
         self.assertEqual(result["checks"]["ram_used_max"]["limit"], 300 * 1024)
+        self.assertEqual(result["checks"]["disk_read_average"]["limit"], 1024)
+        self.assertEqual(result["checks"]["disk_write_average"]["limit"], 1024)
 
     def test_exceeding_a_measured_limit_fails(self):
         result = benchmark.evaluate_budget(self.summary(201), "application")
@@ -309,6 +311,10 @@ class UiProbeContractTests(unittest.TestCase):
         self.assertEqual(result["checks"]["frame_pacing"]["status"], "fail")
         self.assertEqual(result["checks"]["ui_response"]["status"], "pass")
         self.assertEqual(result["status"], "fail")
+
+    def test_probe_requires_at_least_60_fps(self):
+        result = benchmark.evaluate_budget(self.summary(), "system", self.probe(fps=59.9))
+        self.assertEqual(result["checks"]["frame_pacing"]["status"], "fail")
 
     def test_probe_fails_when_the_interface_is_slow(self):
         result = benchmark.evaluate_budget(self.summary(), "system",

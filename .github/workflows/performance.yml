@@ -1,0 +1,70 @@
+name: Performance
+
+on:
+  push:
+    branches: [development]
+  pull_request:
+    branches: [development]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-contracts:
+    name: Verify performance contracts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Test resource measurements and budget thresholds
+        run: |
+          python3 -m unittest \
+            scripts.tests.test_app_budgets \
+            scripts.tests.test_benchmark_ui \
+            scripts.tests.test_resource_benchmark \
+            scripts.tests.test_session_benchmark -v
+
+  measure-session:
+    name: Measure DylanOS session
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: [self-hosted, linux, x64, dylanos-performance]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify real graphical session and official applications
+        run: |
+          test -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" || {
+            echo "El runner debe ejecutar dentro de una sesión gráfica real." >&2
+            exit 1
+          }
+          python3 -c 'from PySide6.QtQuick import QQuickView'
+          for app in \
+            dylanos-configuration dylanos-explorer dylanos-calculator \
+            dylanos-app-center dylanos-spotlight dylanos dylanos-store \
+            dylanos-process dylanos-browser dylanos-console dylanos-widgets
+          do
+            command -v "$app" >/dev/null || {
+              echo "Falta la aplicación oficial requerida: $app" >&2
+              exit 1
+            }
+          done
+      - name: Measure the idle system, interface, and official apps
+        run: |
+          python3 scripts/benchmarks/session_benchmark.py \
+            --strict \
+            --settle-seconds 30 \
+            --idle-seconds 60 \
+            --ui-seconds 20 \
+            --app-seconds 15 \
+            --output-dir benchmark-results/performance
+      - name: Upload raw measurements and summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dylanos-performance-${{ github.run_id }}
+          if-no-files-found: warn
+          path: benchmark-results/performance/
