@@ -407,19 +407,19 @@ def _limit(value: Any, limit: float, unit: str) -> dict[str, Any]:
     return {"status": "pass" if value <= limit else "fail", "value": value, "limit": limit, "unit": unit}
 
 
-UI_FPS_MIN = 55.0
+UI_FPS_MIN = 60.0
 UI_JANK_MAX_PERCENT = 10.0
 UI_PRESENT_P95_MS = 50.0
 UI_EVENT_LOOP_P95_MS = 20.0
+SYSTEM_DISK_AVERAGE_MAX_BYTES_PER_SECOND = 1024.0
 
 
 def _ui_checks(probe: dict[str, Any] | None) -> dict[str, Any]:
     """Convierte la salida de `ui_probe.py` en los dos contratos de interfaz.
 
-    Los umbrales son los de la especificación: 60 FPS estables se consideran
-    cumplidos desde 55 de media con menos de un 10 % de fotogramas perdidos, y
-    la interfaz responde si el percentil 95 de presentación queda por debajo de
-    50 ms y el bucle de eventos por debajo de 20 ms.
+    Se exige una media de 60 FPS y menos de un 10 % de fotogramas perdidos.
+    La interfaz responde si el percentil 95 de presentación queda por debajo
+    de 50 ms y el bucle de eventos por debajo de 20 ms.
     """
     if not probe:
         return {
@@ -474,10 +474,20 @@ def evaluate_budget(summary: dict[str, Any], mode: str, ui: dict[str, Any] | Non
         "gpu": _limit(summary.get("gpu_system_max_percent" if mode == "system" else "gpu_max_percent"),
                       3.0 if mode == "system" else 1.0, "%"),
     }
+    if mode == "system":
+        checks["disk_read_average"] = _limit(
+            summary.get("disk_read_average_bytes_per_second"),
+            SYSTEM_DISK_AVERAGE_MAX_BYTES_PER_SECOND, "B/s",
+        )
+        checks["disk_write_average"] = _limit(
+            summary.get("disk_write_average_bytes_per_second"),
+            SYSTEM_DISK_AVERAGE_MAX_BYTES_PER_SECOND, "B/s",
+        )
     swap = summary.get("swap_system_max_kib" if mode == "system" else "swap_max_kib")
     checks["swap"] = {"status": "unknown" if swap is None else "pass" if swap == 0 else "warning",
                       "value": swap, "limit": 0, "unit": "KiB"}
-    checks.update(_ui_checks(ui))
+    if mode == "system":
+        checks.update(_ui_checks(ui))
     failed = any(check["status"] == "fail" for check in checks.values())
     incomplete = any(check["status"] in ("unknown", "warning") for check in checks.values())
     return {
@@ -609,7 +619,7 @@ def _collect(sampler, duration: float, interval: float, warmup: float, stop=None
 
 def _unavailable(summary: dict[str, Any], mode: str, ui: dict[str, Any] | None = None) -> dict[str, str]:
     reasons: dict[str, str] = {}
-    if not ui:
+    if mode == "system" and not ui:
         reasons["ui_response"] = "Requiere una sonda dentro de una sesión gráfica real"
         reasons["frame_pacing"] = "Requiere una sonda dentro de una sesión gráfica real"
     key = "gpu_system_max_percent" if mode == "system" else "gpu_max_percent"
