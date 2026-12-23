@@ -44,7 +44,7 @@ function run(globals, geometries) {
 }
 const {panels, screens} = run({gridUnit: 18}, {0: {x: 0, y: 0, width: 1280, height: 800},
                                                1: {x: 0, y: 0, width: 1280, height: 800}});
-for (const s of screens) assert.equal(s.settings.Image, 'file:///usr/share/wallpapers/DylanOS/dylanos-default.png');
+for (const s of screens) assert.equal(s.settings.Image, 'file:///usr/share/wallpapers/DylanOS/DylanOS-Dark.png');
 // Arriba, tres islas sueltas: el botón del menú, la isla del centro y una
 // píldora a la derecha. Todas flotan y esquivan las ventanas, porque KWin
 // apila uno debajo de otro los paneles de un mismo borde que reservan espacio.

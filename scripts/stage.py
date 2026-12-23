@@ -232,6 +232,7 @@ def stage(destination, installer_dist=None, version=None):
         ("branding/wallpapers/dylanos-default.png", "/usr/share/wallpapers/DylanOS/dylanos-default.png"),
         ("branding/wallpapers/DylanOS-Dark.png", "/usr/share/wallpapers/DylanOS/DylanOS-Dark.png"),
         ("branding/wallpapers/DylanOS-Light.png", "/usr/share/wallpapers/DylanOS/DylanOS-Light.png"),
+        ("scripts/dylanos-theme-wallpaper", "/usr/bin/dylanos-theme-wallpaper"),
         ("themes/colors", "/usr/share/color-schemes"),
         ("themes/gtk/DylanOS-Crimson-Light", "/usr/share/themes/DylanOS-Crimson-Light"),
         ("themes/gtk/DylanOS-Crimson", "/usr/share/themes/DylanOS-Crimson"),

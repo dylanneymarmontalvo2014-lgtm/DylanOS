@@ -254,8 +254,8 @@ echo "ozi ozi" extra
     def test_shell_keeps_wallpaper_and_console_contract(self):
         layout = (ROOT / "themes/lookandfeel/org.dylanos.crimson/contents/layouts/org.kde.plasma.desktop-layout.js").read_text(encoding="utf-8")
         kitty = (ROOT / "configs/kitty/kitty.conf").read_text(encoding="utf-8")
-        wallpaper = ROOT / "branding/wallpapers/dylanos-default.png"
-        self.assertIn('desktop.writeConfig("Image", "file:///usr/share/wallpapers/DylanOS/dylanos-default.png")', layout)
+        wallpaper = ROOT / "branding/wallpapers/DylanOS-Dark.png"
+        self.assertIn('desktop.writeConfig("Image", "file:///usr/share/wallpapers/DylanOS/DylanOS-Dark.png")', layout)
         self.assertIn("scrollback_lines 50000", kitty)
         self.assertIn("background_opacity 0.50", kitty)
         self.assertIn("background_blur 24", kitty)

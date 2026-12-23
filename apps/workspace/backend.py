@@ -328,6 +328,8 @@ class Backend(QObject):
                 result = subprocess.run(command, capture_output=True, text=True, timeout=20)
                 if result.returncode:
                     raise OSError("No se completó el cambio de apariencia: " + result.stderr.strip()[:300])
+            if shutil.which("dylanos-theme-wallpaper"):
+                subprocess.run(["dylanos-theme-wallpaper"], check=True, timeout=30)
             # Persist both GTK versions without clobbering other user settings.
             gtk_theme = "DylanOS-Crimson" + ("-Light" if variant == "Light" else "")
             config_root = Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config")))

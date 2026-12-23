@@ -33,8 +33,8 @@ Item {
     // Solo fondos de escritorio reales (nunca el de la pantalla de bloqueo).
     readonly property var wallpaperCandidates: [
         stateUrl ? (stateUrl + "/dylanos/desktop-wallpaper") : "",
-        "file:///usr/share/wallpapers/DylanOS/dylanos-default.png",
-        "file:///usr/share/wallpapers/DylanOS/DylanOS-Dark.png"
+        "file:///usr/share/wallpapers/DylanOS/DylanOS-Dark.png",
+        "file:///usr/share/wallpapers/DylanOS/dylanos-default.png"
     ].filter(u => u.length > 0)
     property int wallpaperIndex: 0
 

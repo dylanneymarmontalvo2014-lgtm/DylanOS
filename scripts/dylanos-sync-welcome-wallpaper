@@ -7,8 +7,8 @@ set -eu
 config_dir="${XDG_CONFIG_HOME:-${HOME:-/tmp}/.config}"
 state_dir="${XDG_STATE_HOME:-${HOME:-/tmp}/.local/state}"
 appletsrc="$config_dir/plasma-org.kde.plasma.desktop-appletsrc"
-default_wp="${DYLANOS_DEFAULT_WALLPAPER:-/usr/share/wallpapers/DylanOS/dylanos-default.png}"
-secondary_wp="/usr/share/wallpapers/DylanOS/DylanOS-Dark.png"
+default_wp="${DYLANOS_DEFAULT_WALLPAPER:-/usr/share/wallpapers/DylanOS/DylanOS-Dark.png}"
+secondary_wp="/usr/share/wallpapers/DylanOS/dylanos-default.png"
 target=""
 
 if [ -r "$appletsrc" ]; then

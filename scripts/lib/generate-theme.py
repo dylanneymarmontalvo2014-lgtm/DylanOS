@@ -268,7 +268,6 @@ def aurorae_glass_light():
 
 def main():
     for light in (False, True):
-        wallpaper(light)
         colors(light)
     write("themes/plasma/DylanOS-Crimson/metadata.json", json.dumps({"KPlugin":{"Id":"DylanOS-Crimson", "Name":"DylanOS Crimson", "Version":"1.0.0", "License":"GPL-3.0-or-later", "Authors":[{"Name":"DylanOS"}]}}, indent=2))
     write("themes/plasma/DylanOS-Crimson/metadata.desktop", "[Desktop Entry]\nName=DylanOS Crimson\nX-KDE-PluginInfo-Name=DylanOS-Crimson\nX-KDE-PluginInfo-License=GPL-3.0-or-later\n\n[ContrastEffect]\nenabled=false\n\n[BlurBehindEffect]\nenabled=true\n")

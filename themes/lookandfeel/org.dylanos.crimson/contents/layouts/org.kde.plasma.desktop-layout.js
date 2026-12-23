@@ -25,7 +25,7 @@ for (var i = 0; i < allDesktops.length; i++) {
     var desktop = allDesktops[i];
     desktop.wallpaperPlugin = "org.kde.image";
     desktop.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"];
-    desktop.writeConfig("Image", "file:///usr/share/wallpapers/DylanOS/dylanos-default.png");
+    desktop.writeConfig("Image", "file:///usr/share/wallpapers/DylanOS/DylanOS-Dark.png");
 }
 
 var panelUnit = (typeof gridUnit === "number" && gridUnit > 0) ? gridUnit : 18;

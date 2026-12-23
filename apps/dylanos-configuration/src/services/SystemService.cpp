@@ -602,6 +602,8 @@ bool SystemService::applyColorScheme(const QString &name)
         emit actionFailed(m_lastError);
         return false;
     }
+    if (has(QStringLiteral("dylanos-theme-wallpaper")))
+        QProcess::startDetached(QStringLiteral("dylanos-theme-wallpaper"), QStringList());
     emit darkChanged();
     return true;
 }

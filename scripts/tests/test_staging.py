@@ -130,6 +130,7 @@ class StagingTest(unittest.TestCase):
                      "usr/share/aurorae/themes/shared/close.svg",
                      "etc/skel/.config/kwinrc",
                      "usr/share/wallpapers/DylanOS/DylanOS-Dark.png",
+                     "usr/bin/dylanos-theme-wallpaper",
                      "usr/share/wallpapers/DylanOS/dylanos-default.png",
                      "usr/share/plasma/look-and-feel/org.dylanos.crimson/contents/splash/Splash.qml",
                      "usr/share/plasma/plasmoids/com.dylanos.activeapp/contents/ui/main.qml",

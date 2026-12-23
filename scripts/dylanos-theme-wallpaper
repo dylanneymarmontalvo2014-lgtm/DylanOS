@@ -1,0 +1,37 @@
+#!/bin/sh
+# Sincroniza los fondos oficiales al cambiar el esquema sin reemplazar uno personalizado.
+set -eu
+
+wallpaper_dir="${DYLANOS_WALLPAPER_DIR:-/usr/share/wallpapers/DylanOS}"
+config_dir="${XDG_CONFIG_HOME:-${HOME}/.config}"
+appletsrc="$config_dir/plasma-org.kde.plasma.desktop-appletsrc"
+scheme=$(awk '
+    /^\[/ { general = ($0 == "[General]"); next }
+    general && /^ColorScheme=/ { sub(/^ColorScheme=/, ""); print; exit }
+' "$config_dir/kdeglobals" 2>/dev/null || true)
+
+case "$scheme" in
+    *Light*|*light*) target="$wallpaper_dir/DylanOS-Light.png" ;;
+    *) target="$wallpaper_dir/DylanOS-Dark.png" ;;
+esac
+[ -f "$target" ] || exit 1
+
+if [ -r "$appletsrc" ]; then
+    images=$(awk '
+        /^\[/ { wallpaper = (index($0, "[Wallpaper]") > 0 && substr($0, length($0) - 8) == "[General]"); next }
+        wallpaper && /^Image=/ { sub(/^Image=/, ""); print }
+    ' "$appletsrc")
+    old_ifs=$IFS
+    IFS='
+'
+    for image in $images; do
+        case "$image" in
+            ""|"file://$wallpaper_dir/DylanOS-Dark.png"|"file://$wallpaper_dir/DylanOS-Light.png"|"file://$wallpaper_dir/dylanos-default.png"|"$wallpaper_dir/DylanOS-Dark.png"|"$wallpaper_dir/DylanOS-Light.png"|"$wallpaper_dir/dylanos-default.png") ;;
+            *) IFS=$old_ifs; exit 0 ;;
+        esac
+    done
+    IFS=$old_ifs
+fi
+
+command -v plasma-apply-wallpaperimage >/dev/null 2>&1 || exit 1
+plasma-apply-wallpaperimage "$target"
