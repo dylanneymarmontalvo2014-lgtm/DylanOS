@@ -12,10 +12,15 @@ desarrollo, con renderizado `offscreen` y backend Quick por software.
 |---|---:|---:|---:|---:|---|
 | Sistema en reposo (sin apps de usuario) | ≤ 300 MB | ≤ 3 % | ≤ 3 % | 0 MB ideal | casi nulo |
 | Aplicación oficial en uso normal | ≤ 200 MB | ≤ 3 % | ≤ 1 % | — | — |
-| Interfaz | — | — | — | — | 60 FPS estables como mínimo |
+| Interfaz | — | — | — | — | ≥ 60 FPS estables |
 
 Una operación pesada puede superar el límite de forma temporal, pero debe volver
-al objetivo al terminar. DylanOS Browser queda fuera de este presupuesto.
+al objetivo al terminar. El arnés incluye el navegador, la consola y la galería
+de widgets; una métrica que no pueda medir no se considera aprobada.
+
+Para concretar «actividad de disco cercana a 0», el gate limita a 1 KiB/s el
+promedio de lectura y escritura durante la ventana de reposo. Swap distinto de
+cero se informa como advertencia, ya que el objetivo está marcado como ideal.
 
 Equivalencias con el ecosistema actual:
 
@@ -363,3 +368,18 @@ que una GPU concreta mantenga 60 FPS. GPU sigue sin medirse.
 5. Decidir si el contrato de RAM de aplicaciones se define sobre PSS (coste
    marginal) o sobre RSS (suma con bibliotecas compartidas). Hoy el arnés usa
    RSS y las apps Python fallan por las páginas compartidas de PySide6.
+
+## GitHub Actions
+
+`Performance` ejecuta las pruebas del contrato en GitHub-hosted runners al
+actualizar `development` o abrir un PR. La medición completa se inicia
+manualmente con `workflow_dispatch` en un runner self-hosted de DylanOS con la
+etiqueta `dylanos-performance`, conectado a una sesión gráfica real y con
+contadores de GPU disponibles. El runner debe tener instaladas las aplicaciones
+oficiales y `python3` con PySide6. No se usa QEMU ni `offscreen` para certificar
+estas métricas: ambos falsearían o dejarían incompletos GPU, reposo y FPS.
+
+El job de rendimiento falla si un límite se excede, si falta una aplicación o
+si falta una sonda requerida. Publica el JSON y Markdown aun cuando la
+medición no apruebe los límites. Los resultados históricos de esta página son
+líneas base, no una indicación de que el sistema actual ya cumpla el contrato.

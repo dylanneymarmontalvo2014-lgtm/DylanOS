@@ -24,6 +24,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 
 BENCHMARKS = Path(__file__).resolve().parent
 RESOURCE = BENCHMARKS / "resource_benchmark.py"
@@ -33,6 +34,40 @@ APPS = BENCHMARKS / "app_budgets.py"
 
 def _run(command: list[str], **kwargs) -> subprocess.CompletedProcess:
     return subprocess.run(command, capture_output=True, text=True, **kwargs)
+
+
+def strict_failures(report: dict, expected_apps: set[str]) -> list[str]:
+    """Devuelve métricas ausentes, fuera de límite o aplicaciones no medidas."""
+    failures: list[str] = []
+    idle = report.get("idle", {})
+    idle_checks = idle.get("budget", {}).get("checks", {})
+    required_idle = (
+        "ram_used_max", "cpu_average", "cpu_max", "gpu",
+        "disk_read_average", "disk_write_average", "ui_response", "frame_pacing",
+    )
+    for metric in required_idle:
+        status = idle_checks.get(metric, {}).get("status", "unknown")
+        if status != "pass":
+            failures.append(f"sistema en reposo: {metric}={status}")
+    swap_status = idle_checks.get("swap", {}).get("status", "unknown")
+    if swap_status not in ("pass", "warning"):
+        failures.append(f"sistema en reposo: swap={swap_status}")
+
+    measured_apps = report.get("apps", {}).get("apps", {})
+    for name in sorted(expected_apps - measured_apps.keys()):
+        failures.append(f"aplicación {name}: sin informe")
+    for name in sorted(expected_apps & measured_apps.keys()):
+        entry = measured_apps[name]
+        app_report = entry.get("report")
+        if app_report is None:
+            failures.append(f"aplicación {name}: {entry.get('error', 'sin informe')}")
+            continue
+        checks = app_report.get("budget", {}).get("checks", {})
+        for metric in ("ram_rss_max", "cpu_average", "cpu_max", "gpu"):
+            status = checks.get(metric, {}).get("status", "unknown")
+            if status != "pass":
+                failures.append(f"aplicación {name}: {metric}={status}")
+    return failures
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -45,11 +80,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--app-seconds", type=float, default=15.0)
     parser.add_argument("--skip-apps", action="store_true")
     parser.add_argument("--skip-ui", action="store_true")
+    parser.add_argument("--strict", action="store_true",
+                        help="falla ante límites excedidos o métricas requeridas ausentes")
     args = parser.parse_args(argv)
 
     if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
         print("session_benchmark: ejecútalo dentro de la sesión gráfica", file=sys.stderr)
         return 2
+    if args.settle_seconds < 0:
+        parser.error("--settle-seconds no puede ser negativo")
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     report: dict = {
@@ -66,6 +105,10 @@ def main(argv: list[str] | None = None) -> int:
             report["ui_probe"] = json.loads(ui_json.read_text(encoding="utf-8"))
         else:
             report["ui_probe_error"] = (completed.stderr or completed.stdout).strip()
+
+    if args.settle_seconds:
+        print(f"Esperando {args.settle_seconds:g} s antes de medir el reposo…", flush=True)
+        time.sleep(args.settle_seconds)
 
     idle_json = args.output_dir / "idle.json"
     idle_command = [sys.executable, str(RESOURCE), "--name", "system", "--mode", "system",
@@ -128,6 +171,12 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 lines.append(f"| `{name}` | — | — | {entry.get('error', 'no disponible')} |")
         lines.append("")
+    failures: list[str] = []
+    if args.strict:
+        from app_budgets import APPS
+        failures = strict_failures(report, set(APPS) if not args.skip_apps else set())
+        if failures:
+            lines += ["## Contratos no aprobados", "", *(f"- {failure}" for failure in failures), ""]
     (args.output_dir / "session-budget.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
 
@@ -136,7 +185,7 @@ def main(argv: list[str] | None = None) -> int:
         states.append(report["idle"]["budget"]["status"])
     if "apps" in report:
         states += [e["report"]["budget"]["status"] for e in report["apps"]["apps"].values() if "report" in e]
-    return 1 if "fail" in states else 0
+    return 1 if "fail" in states or failures else 0
 
 
 if __name__ == "__main__":
