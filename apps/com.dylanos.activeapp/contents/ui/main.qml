@@ -5,12 +5,14 @@ import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.plasma.plasmoid
 import org.kde.taskmanager as TaskManager
+import org.kde.plasma.plasma5support as P5Support
 import "ActiveAppLogic.js" as ActiveAppLogic
 
 PlasmoidItem {
     id: root
 
     property string activeAppName: "DylanOS"
+    property string activeAppId: ""
     property int activeIndex: -1
     property bool hasActiveTask: false
     property bool canMinimize: false
@@ -19,6 +21,25 @@ PlasmoidItem {
     property bool isMaximized: false
     property bool isKeepAbove: false
     property real requestedWidth: 192
+
+    P5Support.DataSource {
+        id: shortcutRunner
+        engine: "executable"
+        connectedSources: []
+        onNewData: (sourceName, data) => disconnectSource(sourceName)
+    }
+
+    function openBrowserPage(page) {
+        var browser = root.activeAppId === "org.dylanos.browser" ? "dylanos-browser"
+                    : root.activeAppId === "firefox-esr" ? "firefox-esr" : "firefox"
+        if (["about:preferences", "about:downloads", "about:addons", "about:config"].indexOf(page) >= 0)
+            shortcutRunner.connectSource(browser + " --new-tab " + page)
+    }
+
+    readonly property bool isGeckoBrowser: activeAppId === "org.dylanos.browser"
+        || activeAppId.toLowerCase().indexOf("firefox") >= 0
+    readonly property bool isConfiguration: activeAppId === "org.dylanos.configuration"
+    readonly property bool isExplorer: activeAppId === "org.dylanos.explorer"
 
     TaskManager.TasksModel {
         id: tasksModel
@@ -39,7 +60,7 @@ PlasmoidItem {
 
     Component.onCompleted: root.updateActiveApp()
 
-    Layout.fillWidth: true
+    Layout.fillWidth: false
     Layout.fillHeight: true
     Layout.minimumWidth: 192
     Layout.maximumWidth: 4096
@@ -48,9 +69,8 @@ PlasmoidItem {
     preferredRepresentation: fullRepresentation
     fullRepresentation: Item {
         id: container
-        implicitWidth: Math.max(192, contentRow.implicitWidth + 24)
-        implicitHeight: parent ? parent.height : 30
-        clip: true
+        implicitWidth: Math.max(192, contentRow.implicitWidth + 20)
+        implicitHeight: parent ? parent.height : 42
         onImplicitWidthChanged: root.requestedWidth = implicitWidth
         Component.onCompleted: root.requestedWidth = implicitWidth
 
@@ -61,13 +81,13 @@ PlasmoidItem {
             anchors.right: parent.right
             anchors.leftMargin: 8
             anchors.rightMargin: 8
-            spacing: 8
+            spacing: 12
 
             Text {
                 id: titleLabel
                 text: root.activeAppName
                 font.bold: true
-                font.pixelSize: 13
+                font.pixelSize: 15
                 font.family: "Inter"
                 color: PlasmaCore.Theme.textColor
                 verticalAlignment: Text.AlignVCenter
@@ -76,217 +96,128 @@ PlasmoidItem {
                 Layout.minimumWidth: 0
             }
 
-            // Botones de acciones disponibles en el dock superior para TODAS las aplicaciones
-            RowLayout {
-                id: actionButtons
-                spacing: 6
-                visible: root.hasActiveTask
+            QQC2.ToolButton {
+                id: shortcutsButton
+                text: "Atajos"
+                font.pixelSize: 14
+                font.family: "Inter"
+                Accessible.name: "Atajos de la aplicación activa"
+                Layout.preferredHeight: 30
+                onClicked: shortcutsMenu.open()
 
-                // Separador vertical sutil entre título y acciones
-                Rectangle {
-                    Layout.preferredWidth: 1
-                    Layout.preferredHeight: 14
-                    color: "#33FFFFFF"
-                    Layout.alignment: Qt.AlignVCenter
+                background: Rectangle {
+                    radius: 6
+                    color: shortcutsButton.down ? "#9c0b28"
+                        : shortcutsButton.hovered ? "#332f2026" : "transparent"
                 }
 
-                // Nueva instancia real del lanzador asociado. En Firefox,
-                // VS Code y el resto de apps multi-ventana abre otra ventana.
-                QQC2.ToolButton {
-                    id: newWindowButton
-                    Layout.preferredWidth: 22
-                    Layout.preferredHeight: 22
-                    focusPolicy: Qt.StrongFocus
-                    Accessible.name: "Abrir una ventana nueva"
-                    onClicked: root.actionNewInstance()
-
-                    background: Rectangle {
-                        radius: 6
-                        color: newWindowButton.down ? "#9c0b28" : newWindowButton.hovered ? PlasmaCore.Theme.textColor.hsvValue > 0.5 ? "#2A2A2E" : "#e9e7e7" : "transparent"
-                        border.color: newWindowButton.hovered || newWindowButton.activeFocus ? "#ff5274" : "transparent"
-                        border.width: 1
+                contentItem: RowLayout {
+                    spacing: 5
+                    Text {
+                        text: "Atajos"
+                        color: PlasmaCore.Theme.textColor
+                        font.pixelSize: 14
+                        font.family: "Inter"
                     }
-
-                    contentItem: Text {
-                        text: "+"
-                        color: newWindowButton.hovered ? "#FFFFFF" : "#B3B3B3"
-                        font.pixelSize: 15
-                        font.weight: Font.DemiBold
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
+                    Text {
+                        text: "⌄"
+                        color: PlasmaCore.Theme.disabledTextColor
+                        font.pixelSize: 14
                     }
                 }
 
-                // Botón de menú desplegable de Acciones
-                QQC2.ToolButton {
-                    id: actionsMenuBtn
-                    Layout.preferredWidth: actionsMenuRow.implicitWidth + 12
-                    Layout.preferredHeight: 22
-                    focusPolicy: Qt.StrongFocus
-                    Accessible.name: "Abrir acciones de ventana"
-                    onClicked: actionsMenu.open()
+                QQC2.Menu {
+                    id: shortcutsMenu
+                    y: shortcutsButton.height
 
-                    background: Rectangle {
-                        radius: 4
-                        color: actionsMenuBtn.down ? "#9c0b28" : actionsMenuBtn.hovered ? PlasmaCore.Theme.textColor.hsvValue > 0.5 ? "#2A2A2E" : "#e9e7e7" : PlasmaCore.Theme.textColor.hsvValue > 0.5 ? "#1A1A1E" : "#f5f3f3"
-                        border.color: actionsMenuBtn.hovered || actionsMenuBtn.activeFocus ? "#ff5274" : "#2E2736"
-                        border.width: 1
+                    QQC2.MenuItem {
+                        text: "Configuración del navegador"
+                        visible: root.isGeckoBrowser
+                        onTriggered: root.openBrowserPage("about:preferences")
                     }
-
-                    contentItem: RowLayout {
-                        id: actionsMenuRow
-                        spacing: 4
-
-                        Text {
-                            text: "Acciones"
-                            color: actionsMenuBtn.hovered ? "#ffffff" : "#D0D0D0"
-                            font.pixelSize: 11
-                            font.family: "Inter"
-                            horizontalAlignment: Text.AlignRight
-                        }
-                        Text {
-                            text: "▾"
-                            color: PlasmaCore.Theme.disabledTextColor
-                            font.pixelSize: 10
-                        }
+                    QQC2.MenuItem {
+                        text: "Descargas"
+                        visible: root.isGeckoBrowser
+                        onTriggered: root.openBrowserPage("about:downloads")
                     }
-
-                    QQC2.Menu {
-                        id: actionsMenu
-                        y: parent.height + 4
-
-                        QQC2.MenuItem {
-                            text: "Minimizar"
-                            enabled: root.canMinimize
-                            onTriggered: root.actionMinimize()
-                        }
-                        QQC2.MenuItem {
-                            text: root.isMaximized ? "Restaurar tamaño" : "Maximizar"
-                            enabled: root.canMaximize
-                            onTriggered: root.actionMaximize()
-                        }
-                        QQC2.MenuItem {
-                            text: root.isKeepAbove ? "Desactivar siempre visible" : "Mantener siempre encima"
-                            onTriggered: root.actionKeepAbove()
-                        }
-                        QQC2.MenuSeparator {}
-                        QQC2.MenuItem {
-                            text: "Cerrar ventana"
-                            enabled: root.canClose
-                            onTriggered: root.actionClose()
-                        }
+                    QQC2.MenuItem {
+                        text: "Complementos"
+                        visible: root.isGeckoBrowser
+                        onTriggered: root.openBrowserPage("about:addons")
                     }
-                }
-
-                // Botón directo: Minimizar
-                QQC2.ToolButton {
-                    id: minimizeButton
-                    Layout.preferredWidth: 22
-                    Layout.preferredHeight: 22
-                    focusPolicy: Qt.StrongFocus
-                    enabled: root.canMinimize
-                    opacity: root.canMinimize ? 1 : 0.38
-                    Accessible.name: "Minimizar ventana"
-                    onClicked: root.actionMinimize()
-
-                    background: Rectangle {
-                        radius: 4
-                        color: minimizeButton.down ? "#30FFFFFF" : minimizeButton.hovered ? PlasmaCore.Theme.textColor.hsvValue > 0.5 ? "#2A2A2E" : "#e9e7e7" : "transparent"
-                        border.color: minimizeButton.hovered || minimizeButton.activeFocus ? "#40FFFFFF" : "transparent"
-                        border.width: 1
+                    QQC2.MenuItem {
+                        text: "Configuración avanzada"
+                        visible: root.isGeckoBrowser
+                        onTriggered: root.openBrowserPage("about:config")
                     }
-
-                    contentItem: Text {
-                        text: "—"
-                        color: minimizeButton.hovered ? "#FFFFFF" : "#B3B3B3"
-                        font.pixelSize: 11
-                        font.bold: true
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
+                    QQC2.MenuItem {
+                        text: "Red e Internet"
+                        visible: root.isConfiguration
+                        onTriggered: shortcutRunner.connectSource("dylanos-configuration --page network")
                     }
-                }
-
-                // Botón directo: Maximizar / Restaurar
-                QQC2.ToolButton {
-                    id: maximizeButton
-                    Layout.preferredWidth: 22
-                    Layout.preferredHeight: 22
-                    focusPolicy: Qt.StrongFocus
-                    enabled: root.canMaximize
-                    opacity: root.canMaximize ? 1 : 0.38
-                    Accessible.name: "Maximizar o restaurar ventana"
-                    onClicked: root.actionMaximize()
-
-                    background: Rectangle {
-                        radius: 4
-                        color: maximizeButton.down ? "#30FFFFFF" : maximizeButton.hovered ? PlasmaCore.Theme.textColor.hsvValue > 0.5 ? "#2A2A2E" : "#e9e7e7" : "transparent"
-                        border.color: maximizeButton.hovered || maximizeButton.activeFocus ? "#40FFFFFF" : "transparent"
-                        border.width: 1
+                    QQC2.MenuItem {
+                        text: "Personalización"
+                        visible: root.isConfiguration
+                        onTriggered: shortcutRunner.connectSource("dylanos-configuration --page personalization")
                     }
-
-                    contentItem: Text {
-                        text: root.isMaximized ? "❐" : "□"
-                        color: maximizeButton.hovered ? "#FFFFFF" : "#B3B3B3"
-                        font.pixelSize: root.isMaximized ? 11 : 12
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
+                    QQC2.MenuItem {
+                        text: "Pantalla"
+                        visible: root.isConfiguration
+                        onTriggered: shortcutRunner.connectSource("dylanos-configuration --page display")
                     }
-                }
-
-                // Mantener encima es una acción KWin real y reversible.
-                QQC2.ToolButton {
-                    id: keepAboveButton
-                    Layout.preferredWidth: 22
-                    Layout.preferredHeight: 22
-                    focusPolicy: Qt.StrongFocus
-                    Accessible.name: "Mantener ventana encima"
-                    onClicked: root.actionKeepAbove()
-
-                    background: Rectangle {
-                        radius: 6
-                        color: keepAboveButton.down ? "#9c0b28"
-                            : root.isKeepAbove ? "#5ADC143C"
-                            : keepAboveButton.hovered ? PlasmaCore.Theme.textColor.hsvValue > 0.5 ? "#2A2A2E" : "#e9e7e7" : "transparent"
-                        border.color: root.isKeepAbove ? "#ff5274"
-                            : keepAboveButton.hovered || keepAboveButton.activeFocus ? "#40FFFFFF" : "transparent"
-                        border.width: 1
+                    QQC2.MenuItem {
+                        text: "Sonido"
+                        visible: root.isConfiguration
+                        onTriggered: shortcutRunner.connectSource("dylanos-configuration --page sound")
                     }
-
-                    contentItem: Text {
-                        text: "⌃"
-                        color: root.isKeepAbove || keepAboveButton.hovered ? "#FFFFFF" : "#B3B3B3"
-                        font.pixelSize: 13
-                        font.bold: true
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
+                    QQC2.MenuItem {
+                        text: "Carpeta personal"
+                        visible: root.isExplorer
+                        onTriggered: shortcutRunner.connectSource("dylanos-explorer")
                     }
-                }
-
-                // Botón directo: Cerrar (con acento Crimson al pasar el cursor)
-                QQC2.ToolButton {
-                    id: closeButton
-                    Layout.preferredWidth: 22
-                    Layout.preferredHeight: 22
-                    focusPolicy: Qt.StrongFocus
-                    enabled: root.canClose
-                    opacity: root.canClose ? 1 : 0.38
-                    Accessible.name: "Cerrar ventana"
-                    onClicked: root.actionClose()
-
-                    background: Rectangle {
-                        radius: 4
-                        color: closeButton.down ? "#9c0b28" : closeButton.hovered ? "#DC143C" : "transparent"
-                        border.color: closeButton.hovered || closeButton.activeFocus ? "#ff5274" : "transparent"
-                        border.width: 1
+                    QQC2.MenuItem {
+                        text: "Papelera"
+                        visible: root.isExplorer
+                        onTriggered: shortcutRunner.connectSource("dylanos-explorer --path trash:/")
                     }
-
-                    contentItem: Text {
-                        text: "✕"
-                        color: closeButton.hovered ? "#FFFFFF" : "#B3B3B3"
-                        font.pixelSize: 11
-                        font.bold: true
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
+                    QQC2.MenuSeparator { visible: (root.isGeckoBrowser || root.isConfiguration || root.isExplorer) && root.hasActiveTask }
+                    QQC2.MenuItem {
+                        text: "Configuración de DylanOS"
+                        visible: !root.hasActiveTask
+                        onTriggered: shortcutRunner.connectSource("dylanos-configuration")
+                    }
+                    QQC2.MenuItem {
+                        text: "Archivos"
+                        visible: !root.hasActiveTask
+                        onTriggered: shortcutRunner.connectSource("dylanos-explorer")
+                    }
+                    QQC2.MenuItem {
+                        text: "Nueva ventana"
+                        visible: root.hasActiveTask
+                        onTriggered: root.actionNewInstance()
+                    }
+                    QQC2.MenuItem {
+                        text: "Minimizar"
+                        visible: root.hasActiveTask
+                        enabled: root.canMinimize
+                        onTriggered: root.actionMinimize()
+                    }
+                    QQC2.MenuItem {
+                        text: root.isMaximized ? "Restaurar tamaño" : "Maximizar"
+                        visible: root.hasActiveTask
+                        enabled: root.canMaximize
+                        onTriggered: root.actionMaximize()
+                    }
+                    QQC2.MenuItem {
+                        text: root.isKeepAbove ? "Desactivar siempre visible" : "Mantener siempre encima"
+                        visible: root.hasActiveTask
+                        onTriggered: root.actionKeepAbove()
+                    }
+                    QQC2.MenuItem {
+                        text: "Cerrar ventana"
+                        visible: root.hasActiveTask
+                        enabled: root.canClose
+                        onTriggered: root.actionClose()
                     }
                 }
             }
@@ -317,6 +248,7 @@ PlasmoidItem {
                 root.activeIndex = i
                 root.hasActiveTask = true
                 root.activeAppName = resolveAppName(idx)
+                root.activeAppId = String(tasksModel.data(idx, TaskManager.AbstractTasksModel.AppId) || "").replace(/\.desktop$/, "")
                 root.canMinimize = tasksModel.data(idx, TaskManager.AbstractTasksModel.IsMinimizable) === true
                 root.canMaximize = tasksModel.data(idx, TaskManager.AbstractTasksModel.IsMaximizable) === true
                 root.canClose = tasksModel.data(idx, TaskManager.AbstractTasksModel.IsClosable) === true
@@ -330,6 +262,7 @@ PlasmoidItem {
             root.activeIndex = -1
             root.hasActiveTask = false
             root.activeAppName = "DylanOS"
+            root.activeAppId = ""
             root.canMinimize = false
             root.canMaximize = false
             root.canClose = false

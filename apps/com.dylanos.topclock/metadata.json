@@ -1,0 +1,13 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Id": "com.dylanos.topclock",
+        "Name": "Fecha y hora de DylanOS",
+        "Description": "Fecha y hora compactas de la barra superior",
+        "Icon": "clock",
+        "Category": "Date and Time",
+        "License": "GPL-3.0-or-later",
+        "Version": "1.0.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

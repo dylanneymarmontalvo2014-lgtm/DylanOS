@@ -13,7 +13,7 @@ class ShellContractTest(unittest.TestCase):
         qml = (ROOT / "apps/com.dylanos.activeapp/contents/ui/main.qml").read_text(encoding="utf-8")
         self.assertIn("Layout.minimumWidth: 192", qml)
         self.assertIn("anchors.right: parent.right", qml)
-        title = qml.split("id: titleLabel", 1)[1].split("// Botones de acciones", 1)[0]
+        title = qml.split("id: titleLabel", 1)[1].split("QQC2.ToolButton", 1)[0]
         self.assertIn("Layout.fillWidth: true", title)
         self.assertIn("Layout.minimumWidth: 0", title)
 
@@ -25,10 +25,11 @@ class ShellContractTest(unittest.TestCase):
         for action in ("requestNewInstance", "requestToggleMinimized", "requestToggleMaximized", "requestToggleKeepAbove", "requestClose"):
             self.assertIn(f"tasksModel.{action}", qml)
         self.assertIn('return "Aplicación"', qml)
-        for accessible_name in ("Abrir una ventana nueva", "Minimizar ventana", "Maximizar o restaurar ventana",
-                                "Mantener ventana encima", "Abrir acciones de ventana", "Cerrar ventana"):
-            self.assertIn(f'Accessible.name: "{accessible_name}"', qml)
-        self.assertGreaterEqual(qml.count("QQC2.ToolButton {"), 6)
+        self.assertIn('Accessible.name: "Atajos de la aplicación activa"', qml)
+        self.assertIn('text: "Configuración del navegador"', qml)
+        self.assertIn('root.openBrowserPage("about:preferences")', qml)
+        self.assertIn('text: "Descargas"', qml)
+        self.assertIn('text: "Complementos"', qml)
 
     def test_official_code_launcher_is_used_consistently(self):
         layout = (ROOT / "themes/lookandfeel/org.dylanos.crimson/contents/layouts/org.kde.plasma.desktop-layout.js").read_text(encoding="utf-8")

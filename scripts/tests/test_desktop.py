@@ -45,39 +45,24 @@ function run(globals, geometries) {
 const {panels, screens} = run({gridUnit: 18}, {0: {x: 0, y: 0, width: 1280, height: 800},
                                                1: {x: 0, y: 0, width: 1280, height: 800}});
 for (const s of screens) assert.equal(s.settings.Image, 'file:///usr/share/wallpapers/DylanOS/DylanOS-Dark.png');
-// Arriba, tres islas sueltas: el botón del menú, la isla del centro y una
-// píldora a la derecha. Todas flotan y esquivan las ventanas, porque KWin
-// apila uno debajo de otro los paneles de un mismo borde que reservan espacio.
-// Son solo tres porque Plasma resta al escritorio 64 px por cada isla.
+// Un único panel superior continuo, con el reloj entre dos separadores.
 const top = panels.filter(p => p.location === 'top');
 const bottom = panels.filter(p => p.location === 'bottom');
-assert.equal(top.length, 3);
+assert.equal(top.length, 1);
 assert.equal(bottom.length, 1);
-for (const p of top) {
-  assert.equal(p.floating, true);
-  assert.equal(p.hiding, 'dodgewindows');
-  assert.equal(p.height, 48);
-  assert(!p.widgets.some(w => w.type === 'org.kde.plasma.pager'));
-}
-// El botón del menú es un círculo de largo fijo.
-assert.equal(top[0].alignment, 'left');
-assert.equal(top[0].lengthMode, 'custom');
-assert.equal(top[0].length, 68);
-assert.equal(top[0].minimumLength, 68);
-assert.equal(top[0].maximumLength, 68);
-assert.equal(top[0].widgets.length, 1);
-assert.equal(top[0].widgets[0].type, 'org.kde.plasma.kickoff');
+assert.equal(top[0].floating, false);
+assert.equal(top[0].lengthMode, 'fill');
+assert.equal(top[0].hiding, 'letwindowscover');
+assert.equal(top[0].height, 42);
+assert.deepEqual(top[0].widgets.map(w => w.type), [
+  'org.kde.plasma.kicker', 'com.dylanos.activeapp',
+  'org.kde.plasma.panelspacer', 'com.dylanos.topclock',
+  'org.kde.plasma.panelspacer', 'org.kde.plasma.networkmanagement',
+  'org.kde.plasma.bluetooth', 'org.kde.plasma.battery',
+  'com.dylanos.controlcenter', 'org.kde.plasma.volume',
+  'org.kde.plasma.notifications']);
 assert.equal(top[0].widgets[0].settings.icon, 'distributor-logo-dylanos');
-assert.equal(top[1].alignment, 'center');
-assert.equal(top[1].lengthMode, 'fit');
-assert.deepEqual(top[1].widgets.map(w => w.type), ['com.dylanos.isla']);
-// La píldora de la derecha junta los botones, en orden.
-assert.equal(top[2].alignment, 'right');
-assert.equal(top[2].lengthMode, 'fit');
-assert.deepEqual(top[2].widgets.map(w => w.type), [
-  'com.dylanos.search', 'org.kde.plasma.networkmanagement', 'org.kde.plasma.volume',
-  'org.kde.plasma.battery', 'com.dylanos.controlcenter']);
-assert(!top.some(p => p.widgets.some(w => w.type === 'com.dylanos.activeapp' || w.type === 'org.kde.plasma.appmenu')));
+assert(!top[0].widgets.some(w => w.type === 'org.kde.plasma.pager' || w.type === 'com.dylanos.isla'));
 // Dock inferior: flotante, centrado, ajustado a su contenido y con autoocultado.
 const dock = bottom[0];
 assert.equal(dock.alignment, 'center');
@@ -85,7 +70,7 @@ assert.equal(dock.lengthMode, 'fit');
 assert.equal(dock.floating, true);
 assert.equal(dock.hiding, 'dodgewindows');
 assert.deepEqual(dock.widgets.map(w => w.type), ['com.dylanos.dock', 'org.kde.plasma.trash', 'org.kde.plasma.systemtray']);
-// La bandeja esconde lo que ya está en la píldora de arriba y lo demás; escribe
+// La bandeja esconde los controles ya presentes arriba; escribe
 // hiddenItems antes que extraItems, porque solo relee al cambiar extraItems.
 const inner = dock.widgets[2].inner;
 assert.equal(inner.settings.extraItems, 'org.kde.plasma.brightness,org.kde.plasma.clipboard');
@@ -99,15 +84,15 @@ const orbita = screens[0].widgets[0];
 assert.equal(orbita.type, 'com.dylanos.desktop-shortcuts');
 const [x, y, w, h] = orbita.geometry;
 assert(x >= 0 && x + w < 640, 'los accesos deben ir a la izquierda: ' + orbita.geometry);
-// Plasma no deja widgets en los 3 × 64 px que reserva para las islas.
-assert(y >= 192 && y + h <= 800 - 124, 'el reloj choca con las islas o el dock: ' + orbita.geometry);
+// Los accesos comienzan bajo la barra superior.
+assert(y >= 42 && y + h <= 800 - 124, 'los accesos chocan con la barra o el dock: ' + orbita.geometry);
 assert(screens[0].settings['ItemGeometries-1280x800'].startsWith('Applet-' + orbita.id + ':'));
-// Sin geometría de pantalla no se añade el reloj y el script no falla.
+// Sin geometría de pantalla no se añaden los accesos y el script no falla.
 const fallback = run({gridUnit: 18});
 for (const s of fallback.screens) assert.equal(s.widgets.length, 0);
 // Sin gridUnit disponible el script no debe fallar.
 const sinUnidad = run({}, {});
-assert.equal(sinUnidad.panels.length, 4);
+assert.equal(sinUnidad.panels.length, 2);
 for (const s of sinUnidad.screens) assert.equal(s.widgets.length, 0);
 ''', str(LAYOUT)], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)

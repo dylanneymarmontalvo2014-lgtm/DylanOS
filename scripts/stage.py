@@ -254,6 +254,7 @@ def stage(destination, installer_dist=None, version=None):
         ("branding/wallpapers/DylanOS-Dark.png", "/usr/share/grub/themes/dylanos/background.png"),
         ("apps/dylanos-spotlight", "/usr/share/dylanos/spotlight"),
         ("apps/com.dylanos.activeapp", "/usr/share/plasma/plasmoids/com.dylanos.activeapp"),
+        ("apps/com.dylanos.topclock", "/usr/share/plasma/plasmoids/com.dylanos.topclock"),
         ("apps/com.dylanos.dock", "/usr/share/plasma/plasmoids/com.dylanos.dock"),
         ("apps/com.dylanos.search", "/usr/share/plasma/plasmoids/com.dylanos.search"),
         # Diseño Órbita: la isla negra de arriba y el reloj en anillo.

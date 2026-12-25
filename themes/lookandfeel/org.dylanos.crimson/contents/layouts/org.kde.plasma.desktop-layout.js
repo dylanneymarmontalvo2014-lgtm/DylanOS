@@ -1,25 +1,7 @@
 // Initial layout for new profiles. Never remove an existing user's panels.
 //
-// Diseño Órbita en Crimson: arriba no hay una barra sino islas sueltas.
-// - A la izquierda, el botón redondo del menú con el logotipo de DylanOS.
-// - Al centro, la isla negra con la hora y lo que está sonando
-//   (com.dylanos.isla).
-// - A la derecha, una píldora con Spotlight, red, volumen, batería y el
-//   Centro de Control.
-// Abajo va el DylanOS Dock, con la papelera y la bandeja del sistema al final.
-// El estilo de Plasma (scripts/gen-panel-background.py) les da la forma de
-// píldora o de círculo.
-//
-// Las islas esquivan las ventanas en vez de reservar espacio: en Wayland,
-// KWin pone uno debajo de otro los paneles de un mismo borde que reservan
-// espacio, y un panel que no reserva queda debajo de los que sí. Así todas
-// quedan en la misma fila; cuando una ventana las tapa se esconden y vuelven
-// al acercar el puntero al borde de arriba.
-//
-// Son solo tres islas a propósito: Plasma reserva para los íconos y widgets
-// del escritorio el grueso de CADA panel de arriba como si estuvieran
-// apilados (64 px por isla flotante). Con un círculo por botón eran siete
-// islas y 448 px del escritorio perdidos.
+// Barra superior continua inspirada en la referencia: aplicación y atajos,
+// fecha centrada y controles reales del sistema a la derecha.
 var allDesktops = desktops();
 for (var i = 0; i < allDesktops.length; i++) {
     var desktop = allDesktops[i];
@@ -29,54 +11,29 @@ for (var i = 0; i < allDesktops.length; i++) {
 }
 
 var panelUnit = (typeof gridUnit === "number" && gridUnit > 0) ? gridUnit : 18;
-var altoIsla = 48;
-// Una isla de un solo ícono mide 4 px más de ancho que de alto (el margen
-// que Plasma deja entre applets). Los paneles de largo fijo cuentan además el
-// margen flotante de 8 px de cada lado.
-var anchoBoton = altoIsla + 4;
-var margenFlotante = 8;
+var altoBarra = 42;
+var superior = new Panel;
+superior.location = "top";
+superior.height = altoBarra;
+superior.floating = false;
+superior.lengthMode = "fill";
+superior.hiding = "letwindowscover";
+superior.opacity = "translucent";
 
-function isla(alineacion) {
-    var panel = new Panel;
-    panel.location = "top";
-    panel.height = altoIsla;
-    panel.floating = true;
-    panel.lengthMode = "fit";
-    panel.alignment = alineacion;
-    panel.hiding = "dodgewindows";
-    panel.opacity = "translucent";
-    return panel;
-}
-
-// Un círculo de largo fijo: Plasma no respeta el desplazamiento de los
-// paneles «ajustar al contenido» y además los deja un poco más anchos.
-function circulo(alineacion, desplazamiento) {
-    var panel = isla(alineacion);
-    panel.lengthMode = "custom";
-    panel.minimumLength = anchoBoton + 2 * margenFlotante;
-    panel.maximumLength = anchoBoton + 2 * margenFlotante;
-    panel.length = anchoBoton + 2 * margenFlotante;
-    panel.offset = desplazamiento;
-    return panel;
-}
-
-// Botón del menú: un círculo con la D.
-var launcher = circulo("left", 0).addWidget("org.kde.plasma.kickoff");
+// Kicker ofrece el menú de aplicaciones compacto, con el logo oficial.
+var launcher = superior.addWidget("org.kde.plasma.kicker");
 launcher.currentConfigGroup = ["General"];
 launcher.writeConfig("icon", "distributor-logo-dylanos");
+superior.addWidget("com.dylanos.activeapp");
+superior.addWidget("org.kde.plasma.panelspacer");
+superior.addWidget("com.dylanos.topclock");
+superior.addWidget("org.kde.plasma.panelspacer");
 
-// Isla central: la hora y, cuando algo suena, la canción.
-isla("center").addWidget("com.dylanos.isla");
-
-// Píldora de la derecha. DylanOS NO incluye el cambiador de escritorios
-// (org.kde.plasma.pager): los escritorios virtuales se gestionan con los
-// atajos de KWin y el dock.
-var botones = ["com.dylanos.search", "org.kde.plasma.networkmanagement",
-               "org.kde.plasma.volume", "org.kde.plasma.battery",
-               "com.dylanos.controlcenter"];
-var derecha = isla("right");
+var botones = ["org.kde.plasma.networkmanagement", "org.kde.plasma.bluetooth",
+               "org.kde.plasma.battery", "com.dylanos.controlcenter",
+               "org.kde.plasma.volume", "org.kde.plasma.notifications"];
 for (var b = 0; b < botones.length; b++) {
-    derecha.addWidget(botones[b]);
+    superior.addWidget(botones[b]);
 }
 
 // Dock inferior flotante de DylanOS con ocultamiento inteligente
@@ -105,14 +62,14 @@ dockApplet.writeConfig("zoomPercent", 145);
 dockApplet.writeConfig("intelligentHide", true);
 dock.addWidget("org.kde.plasma.trash");
 
-// La bandeja va al final del dock, sin lo que ya tiene su círculo arriba:
+// La bandeja va al final del dock, sin los controles ya presentes arriba:
 // solo se ve su flecha y los íconos de las apps que la usan (Steam, Discord…).
 var bandeja = dock.addWidget("org.kde.plasma.systemtray");
 var idBandeja = bandeja.readConfig ? bandeja.readConfig("SystrayContainmentId") : null;
 var dentro = (idBandeja && typeof desktopById === "function") ? desktopById(idBandeja) : null;
 if (dentro) {
     dentro.currentConfigGroup = ["General"];
-    var arriba = botones.concat(["org.kde.plasma.notifications", "org.kde.plasma.mediacontroller"]);
+    var arriba = botones.concat(["org.kde.plasma.mediacontroller"]);
     var extra = String(dentro.readConfig("extraItems") || "").split(",").filter(function (item) {
         return item.length > 0 && arriba.indexOf(item) < 0;
     });
@@ -123,8 +80,8 @@ if (dentro) {
     dentro.writeConfig("extraItems", extra.join(","));
 }
 
-// Lo que Plasma reserva arriba: 64 px por cada isla flotante.
-var reservaArriba = 3 * (altoIsla + 2 * margenFlotante);
+// La barra superior reserva una sola franja del escritorio.
+var reservaArriba = altoBarra;
 
 // Accesos de la referencia: solo en el primer escritorio, a la izquierda.
 if (allDesktops.length > 0 && typeof screenGeometry === "function") {

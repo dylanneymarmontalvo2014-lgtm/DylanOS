@@ -223,11 +223,10 @@ class StagingTest(unittest.TestCase):
             # debe autoejecutarse al iniciar sesión (nada de /etc/xdg/autostart).
             self.assertFalse((root / "etc/xdg/autostart/dylanos-installer.desktop").exists(),
                              "El instalador no debe autoejecutarse en la sesión live")
-            # El nombre de la aplicación activa no se corta con topes fijos:
-            # el applet toma el espacio libre del panel y solo elida cuando
-            # de verdad no queda sitio (nada de máximos de 200/400 px).
+            # El nombre de la app mantiene su ancho natural para que los dos
+            # separadores puedan centrar la fecha y la hora.
             activeapp = (root / "usr/share/plasma/plasmoids/com.dylanos.activeapp/contents/ui/main.qml").read_text()
-            self.assertIn("Layout.fillWidth: true", activeapp)
+            self.assertIn("Layout.fillWidth: false", activeapp)
             self.assertNotIn("maxTitleWidth", activeapp)
             # DylanOS Shell: búsqueda (Spotlight) y Centro de Control en la
             # barra superior, papelera al final del dock, reloj 12h con fecha.
@@ -265,15 +264,15 @@ class StagingTest(unittest.TestCase):
             cc_meta = json.loads((cc_root / "metadata.json").read_text())
             self.assertEqual(cc_meta["KPlugin"]["Version"], "0.4.0")
             shell_layout = (root / "usr/share/plasma/look-and-feel/org.dylanos.crimson/contents/layouts/org.kde.plasma.desktop-layout.js").read_text()
-            self.assertIn("com.dylanos.search", shell_layout)
+            self.assertIn("org.kde.plasma.kicker", shell_layout)
             self.assertNotIn("com.dylanos.dashboard", shell_layout)
             self.assertIn("com.dylanos.controlcenter", shell_layout)
             self.assertIn("org.kde.plasma.trash", shell_layout)
-            # Diseño Órbita: la hora va en la isla del centro y el reloj en
-            # anillo, a la derecha del escritorio.
-            self.assertIn("com.dylanos.isla", shell_layout)
+            # La barra superior centra la fecha y la hora en un único panel.
+            self.assertIn("com.dylanos.topclock", shell_layout)
+            self.assertNotIn('addWidget("com.dylanos.isla")', shell_layout)
             self.assertIn("com.dylanos.desktop-shortcuts", shell_layout)
-            for applet in ("com.dylanos.isla", "com.dylanos.desktop-shortcuts"):
+            for applet in ("com.dylanos.topclock", "com.dylanos.desktop-shortcuts"):
                 staged = root / "usr/share/plasma/plasmoids" / applet
                 self.assertTrue((staged / "metadata.json").is_file(), applet)
                 self.assertTrue((staged / "contents/ui/main.qml").is_file(), applet)

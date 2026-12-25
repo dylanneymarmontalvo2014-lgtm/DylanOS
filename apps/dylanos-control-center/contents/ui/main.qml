@@ -35,35 +35,18 @@ PlasmoidItem {
         Layout.minimumWidth: 38
         Layout.minimumHeight: 26
 
-        // Va solo en su círculo de la barra superior (diseño Órbita), así que
-        // ya no lleva los separadores de la antigua barra de menú.
+        // El centro de control tiene su icono propio junto a las notificaciones.
         Rectangle {
             id: avatarCircle
             width: 22; height: 22; radius: 11
-            color: mouseArea.containsMouse || root.expanded ? "#FF2A54" : "#DC143C"
+            color: mouseArea.containsMouse || root.expanded ? "#4433222A" : "transparent"
             anchors.centerIn: parent
 
-            Image {
+            Kirigami.Icon {
                 anchors.centerIn: parent
-                width: 14; height: 14
-                source: "logo.png"
-                fillMode: Image.PreserveAspectFit
-                mipmap: true
-            }
-
-            Rectangle {
-                visible: root.notificationCount > 0
-                width: Math.max(16, countLabel.implicitWidth + 8); height: 16; radius: 8
+                width: 19; height: 19
+                source: "configure"
                 color: "#FFFFFF"
-                anchors.top: parent.top; anchors.topMargin: -5
-                anchors.right: parent.right; anchors.rightMargin: -7
-                border.color: "#DC143C"; border.width: 1
-                QQC2.Label {
-                    id: countLabel
-                    anchors.centerIn: parent
-                    text: root.notificationCount > 99 ? "99+" : root.notificationCount
-                    color: "#DC143C"; font.pixelSize: 9; font.bold: true
-                }
             }
         }
 

@@ -27,6 +27,7 @@ check_applet() {
     local status
 
     output="$(mktemp "${TMPDIR:-/tmp}/dylanos-${applet//./-}.XXXXXX.log")"
+    mkdir -p "$CHROOT/usr/share/plasma/plasmoids/$applet"
     set +e
     if [[ "$sandbox" == "bwrap" ]]; then
         timeout 6 bwrap --unshare-all --share-net --die-with-parent \
@@ -73,4 +74,5 @@ check_applet() {
 }
 
 check_applet com.dylanos.activeapp
+check_applet com.dylanos.topclock
 check_applet com.dylanos.dock
