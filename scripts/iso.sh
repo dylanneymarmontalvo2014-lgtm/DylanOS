@@ -36,6 +36,10 @@ if findmnt -rn -o TARGET | grep -q "^$CHROOT/"; then
     echo 'El chroot tiene montajes activos. Desmóntalos antes de generar la ISO.' >&2
     exit 1
 fi
+# shellcheck source=scripts/lib/linux-zen.sh
+. "$ROOT/scripts/lib/linux-zen.sh"
+# Validar antes de gastar tiempo generando SquashFS.
+dylanos_select_zen_kernel "$CHROOT" >/dev/null
 # El payload DylanOS del chroot debe reflejar el repositorio ACTUAL. Los
 # rebuilds manuales (p. ej. recompilar una sola app) dejan el staging
 # desactualizado y el ISO hereda entradas .desktop y pines del dock viejos;
@@ -48,8 +52,8 @@ mkdir -p "$IMAGE/live" "$IMAGE/boot/grub"
 # (ver docs/auditoria-boot-hang-initramfs.md).
 sudo mksquashfs "$CHROOT" "$IMAGE/live/filesystem.squashfs.new" -noappend -comp zstd -Xcompression-level 15 -processors "$SQUASHFS_PROCESSORS" -wildcards -e 'dev/*' 'proc/*' 'sys/*' 'run/*' 'tmp/*'
 sudo mv "$IMAGE/live/filesystem.squashfs.new" "$IMAGE/live/filesystem.squashfs"
-KERNEL="$(find "$CHROOT/boot" -maxdepth 1 -name 'vmlinuz-*' -printf '%f\n' | sort -V | tail -1)"
-[[ -n "$KERNEL" ]] || { echo 'No se encontró el kernel.' >&2; exit 1; }
+# La ISO nunca debe elegir accidentalmente el kernel Debian de recuperación.
+KERNEL="$(dylanos_select_zen_kernel "$CHROOT")"
 INITRD="initrd.img-${KERNEL#vmlinuz-}"
 [[ -f "$CHROOT/boot/$INITRD" ]] || { echo "Falta initrd para $KERNEL" >&2; exit 1; }
 install -m 0644 "$CHROOT/boot/$KERNEL" "$IMAGE/live/vmlinuz"

@@ -1,7 +1,8 @@
 # DylanOS — paquetes del sistema base
 # Un paquete por línea. '#' inicia un comentario.
 
-# Núcleo e init
+# Núcleo Debian de recuperación y configuración base. Linux Zen se construye
+# e instala en el chroot mediante scripts/lib/build-linux-zen.sh.
 linux-image-amd64
 systemd-sysv
 

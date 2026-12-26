@@ -190,6 +190,11 @@ systemctl enable sddm NetworkManager
 printf '%s\n' "$PROFILE" > /etc/dylanos-profile
 passwd -l root
 CHROOT_SCRIPT
+# shellcheck source=scripts/lib/linux-zen.sh
+. "$ROOT/scripts/lib/linux-zen.sh"
+chroot "$CHROOT" /bin/bash -s -- "$BUILD_JOBS" "$LINUX_ZEN_TAG" "$LINUX_ZEN_COMMIT" "$LINUX_ZEN_RELEASE" \
+    < "$ROOT/scripts/lib/build-linux-zen.sh"
+dylanos_select_zen_kernel "$CHROOT" >/dev/null
 mkdir -p "$CHROOT/tmp/dylanos-src"
 # DylanOS Browser: el build candidato genera un payload con inventario SHA-256.
 # Debhelper lo vuelve a verificar, construye el paquete dentro de Debian 13 y APT

@@ -88,6 +88,8 @@ La paleta se mantiene en [`branding/colors/dylanos.conf`](branding/colors/dylano
 
 ## Construir y probar
 
+La construcción integra [Linux Zen](https://github.com/zen-kernel/zen-kernel/releases/tag/v7.3.10-zen1) desde su versión y commit fijados en `scripts/lib/linux-zen.sh`. Compila el kernel oficial en el chroot Debian, genera e instala su paquete .deb y exige que la ISO arranque con su imagen e initramfs. No se modifican los kernels del host ni se guarda el código fuente en la raíz del repositorio. Debian conserva su kernel como recuperación. La primera compilación requiere espacio, memoria y tiempo adicionales; `--resume` reutiliza el Zen ya instalado. Se necesita validar la ISO en QEMU y hardware real antes de publicarla. El kernel personalizado no lleva una firma Secure Boot de Debian: el arranque seguro necesita firma y enrolamiento propios.
+
 Desde la raíz del repositorio ejecuta `bash init.sh`. Detecta el sistema: en Debian/Ubuntu amd64 instala dependencias nativas y prepara `.venv`; en otras distribuciones Linux amd64 usa Docker. Acepta el plugin `docker compose` y `docker-compose` v2 standalone (no Compose v1). Si falta Docker o Compose, intenta instalarlos y arrancar el servicio automáticamente en Arch, Fedora/RHEL, openSUSE y Alpine; en otras distribuciones Docker debe estar instalado. Consulta la [matriz de hosts de compilación](docs/build-hosts.md) para conocer los requisitos. Antes de instalar paquetes, iniciar el daemon o construir la imagen, muestra lo que hará y pide confirmación. Si respondes que no, no hace cambios.
 
 ```bash
