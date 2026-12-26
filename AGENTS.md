@@ -102,8 +102,15 @@ técnica viva: `docs/architecture.md`. Este archivo es el índice operativo de r
   DBus `org.dylanos.dylanos-store`, desktop `org.dylanos.store.desktop`. QA de captura:
   `dylanos-store --screenshot out.png --size 1280x800 --view home` (chroot, con DBus).
 - `apps/dylanos-spotlight/` — Búsqueda rápida (Python, ventana frameless).
-- `apps/ozi-flappy/` — Easter egg de consola: Flappy Bird ASCII, iniciado únicamente por `echo "ozi ozi"` en una sesión Bash interactiva con TTY; lógica comprobable con `python3 apps/ozi-flappy/ozi-flappy.py --self-test`.
-- `apps/dylanos-browser/` — **DylanOS Browser predeterminado**: fork vendorizado de
+- `apps/dylanos-welcome/` — **DylanOS Welcome**: bienvenida nativa que SUSTITUYE a KDE
+  Plasma Welcome (`plasma-welcome` se purga en build.sh; stage.py borra su lanzador y
+  autostart y escribe `/etc/xdg/autostart/org.dylanos.welcome.desktop` con `--first-run`).
+  React (ui/, TypeScript) corre en `QJSEngine` con reconciler propio y se pinta con
+  QPainter (shell/); NADA de navegador/WebEngine. Núcleo Rust sin dependencias (core/) con
+  datos reales (.desktop, kglobalshortcutsrc, dpkg y apt-get -s). Tras «Explorar» se cierra
+  sola a los 5 s salvo «Abrir de nuevo». Icono `org.dylanos.welcome`. No instala paquetes
+  todavía. QA: `scripts/tests/test_welcome.py`; detalles en su README.
+- `apps/dylanos-browser/` — **DylanOS Browser en desarrollo**: fork vendorizado de
   Zen/Gecko. `npm run build:linux -- candidate` genera un payload ignorado con inventario
   SHA-256; `scripts/build.sh` lo exige, vuelve a verificarlo, construye el `.deb` dentro
   del chroot y lo instala. Desktop ID `org.dylanos.browser.desktop`; HTTP/HTTPS/HTML

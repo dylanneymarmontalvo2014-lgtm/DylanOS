@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- DylanOS Welcome · icono oficial (crimson #DC143C sobre #1A1A1A/#0A0A0A) -->
+  <defs>
+    <linearGradient id="fondo" x1="0" y1="0" x2="0" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1A1A1A"/>
+      <stop offset="1" stop-color="#0A0A0A"/>
+    </linearGradient>
+    <radialGradient id="brillo" cx="256" cy="150" r="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#DC143C" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#DC143C" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="carmesi" x1="120" y1="100" x2="400" y2="400" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ff2a54"/>
+      <stop offset="1" stop-color="#9c0b28"/>
+    </linearGradient>
+    <linearGradient id="chispa" x1="330" y1="100" x2="420" y2="200" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ff5274"/>
+      <stop offset="1" stop-color="#DC143C"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fondo)" stroke="#2e2736" stroke-width="4"/>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#brillo)"/>
+
+  <!-- Órbita de bienvenida -->
+  <circle cx="256" cy="262" r="178" fill="none" stroke="#DC143C" stroke-opacity="0.32" stroke-width="3"
+          stroke-dasharray="2 14" stroke-linecap="round"/>
+  <path d="M96 340 A178 178 0 0 1 150 128" fill="none" stroke="#ff5274" stroke-opacity="0.75"
+        stroke-width="5" stroke-linecap="round"/>
+
+  <!-- Estrella principal: destello de bienvenida -->
+  <path fill="url(#carmesi)"
+        d="M246 106 C256 200 312 248 410 258 C312 268 256 316 246 410 C236 316 180 268 82 258 C180 248 236 200 246 106 Z"/>
+  <path fill="#ffffff" fill-opacity="0.22"
+        d="M246 106 C250 160 272 200 304 226 C276 214 256 178 246 106 Z"/>
+
+  <!-- Chispa secundaria -->
+  <path fill="url(#chispa)"
+        d="M378 112 C382 142 398 154 428 158 C398 162 382 174 378 204 C374 174 358 162 328 158 C358 154 374 142 378 112 Z"/>
+  <circle cx="132" cy="380" r="9" fill="#DC143C"/>
+</svg>

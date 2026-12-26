@@ -1,0 +1,27 @@
+[package]
+name = "dylanos-welcome-core"
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.75"
+license = "GPL-3.0-only"
+description = "Núcleo de datos reales de DylanOS Welcome"
+publish = false
+
+[lib]
+name = "dylanos_welcome_core"
+crate-type = ["staticlib", "rlib"]
+
+[[bin]]
+name = "dylanos-welcome-probe"
+path = "src/bin/probe.rs"
+
+# Sin dependencias: igual que DylanOS Process, el ISO compila con
+# `cargo build --offline` dentro del chroot y no arrastra cadena de suministro.
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=DylanOS Spotlight
+GenericName=Búsqueda rápida
+Comment=Buscar aplicaciones, proyectos, archivos y cálculos
+Exec=dylanos-spotlight
+Icon=system-search
+Terminal=false
+Categories=Utility;

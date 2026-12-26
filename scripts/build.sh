@@ -309,6 +309,36 @@ update-initramfs -u -k all
 # Herramienta de compilación de la caché: se instala solo durante el build.
 apt-get -y install --no-install-recommends desktop-file-utils
 update-desktop-database /usr/share/applications
+
+# ── DylanOS Welcome ─────────────────────────────────────────────────────────
+# Sustituye a KDE Plasma Welcome. React se ejecuta en el motor JS de Qt con un
+# reconciliador propio (sin navegador); los datos reales vienen de un núcleo
+# Rust sin dependencias. El paquete JS se genera aquí, con el usuario actual y
+# fuera del chroot (Node no se instala en el ISO); el resto se compila dentro,
+# contra la misma pila Qt/glibc que verá el usuario.
+command -v npm >/dev/null || { echo "build.sh: falta npm para empaquetar DylanOS Welcome" >&2; exit 1; }
+(cd "$ROOT/apps/dylanos-welcome/ui" && npm ci --no-audit --no-fund && npm run build)
+rm -rf "$CHROOT/tmp/dylanos-src/dylanos-welcome" "$CHROOT/tmp/dylanos-src/welcome-packages"
+mkdir -p "$CHROOT/tmp/dylanos-src/dylanos-welcome" "$CHROOT/tmp/dylanos-src/welcome-packages"
+cp -a "$ROOT/apps/dylanos-welcome/." "$CHROOT/tmp/dylanos-src/dylanos-welcome/"
+rm -rf "$CHROOT/tmp/dylanos-src/dylanos-welcome/core/target" "$CHROOT/tmp/dylanos-src/dylanos-welcome/ui/node_modules"
+for profile in iot gaming development; do
+    mkdir -p "$CHROOT/tmp/dylanos-src/welcome-packages/$profile"
+    cp "$ROOT/packages/$profile/packages.list" "$CHROOT/tmp/dylanos-src/welcome-packages/$profile/"
+done
+chroot "$CHROOT" /bin/bash -c 'set -euo pipefail
+    apt-get -y install --no-install-recommends rustc cargo
+    cd /tmp/dylanos-src/dylanos-welcome/core
+    cargo test --release --offline --locked
+    cargo build --release --offline --locked
+'
+chroot "$CHROOT" cmake -S /tmp/dylanos-src/dylanos-welcome -B /tmp/dylanos-src/dylanos-welcome/build -GNinja \
+    -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
+    -DDYLANOS_PACKAGES_SRC=/tmp/dylanos-src/welcome-packages
+chroot "$CHROOT" cmake --build /tmp/dylanos-src/dylanos-welcome/build --parallel "$BUILD_JOBS"
+chroot "$CHROOT" env QT_QPA_PLATFORM=offscreen \
+    ctest --test-dir /tmp/dylanos-src/dylanos-welcome/build --output-on-failure
+chroot "$CHROOT" cmake --install /tmp/dylanos-src/dylanos-welcome/build
 apt-get -y purge desktop-file-utils
 # rustc y cargo solo se necesitan para compilar el núcleo de DylanOS Process:
 # no se envía una cadena de herramientas de Rust dentro del ISO. El autoremove
@@ -336,6 +366,8 @@ apt-get clean
 # Materializar la caché antes de borrar los índices APT: quitarlos sin cachear
 # deja la tienda vacía aunque el catálogo editorial tenga entradas.
 appstreamcli refresh-cache --force
+# KDE Plasma Welcome (si lo trajo kde-plasma-desktop) se sustituye por DylanOS Welcome.
+apt-get -y purge plasma-welcome
 # Los índices APT descargados sí pueden retirarse: el caché AppStream ya quedó.
 rm -rf /var/lib/apt/lists/*
 rm -f /usr/sbin/policy-rc.d

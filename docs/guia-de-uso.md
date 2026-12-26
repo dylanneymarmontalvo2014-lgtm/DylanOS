@@ -19,6 +19,7 @@ El orden exacto y los tipos de panel se definen en el [layout del escritorio](..
 | Aplicación o comando | Uso | Cómo abrir |
 |---|---|---|
 | DylanOS Workspace (`dylanos`) | Bienvenida, archivos básicos, notas locales, desarrollo, monitor y ajustes | Menú o `dylanos --page welcome`; páginas: `welcome`, `files`, `notes`, `dev`, `monitor`, `settings` |
+| DylanOS Welcome (`dylanos-welcome`) | Bienvenida y recorrido del sistema (sustituye a KDE Plasma Welcome); se abre sola en el primer inicio de sesión | Menú o `dylanos-welcome`; ver su [README](../apps/dylanos-welcome/README.md) |
 | DylanOS Explorer (`dylanos-explorer`) | Gestor de archivos del sistema basado en KIO | Menú «Archivos» o `dylanos-explorer [ruta]`; ver su [guía](../apps/dylanos-explorer/README.md) |
 | DylanOS Store (`dylanos-store`) | Catálogo/gestión de software mediante libdiscover y los backends configurados | Menú o `dylanos-store`; Workspace abre actualizaciones con `dylanos-store --mode Update` |
 | DylanOS App Center (`dylanos-app-center`) | Explorar y lanzar aplicaciones XDG instaladas | Menú; ver `apps/dylanos-app-center/` |

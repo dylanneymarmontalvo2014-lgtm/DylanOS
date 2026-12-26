@@ -506,7 +506,6 @@ exec /usr/bin/python3 /usr/share/dylanos/installer/native/main.py "$@"
           "exec /usr/bin/dylanos-configuration --page \"$page\"\n",
           0o755)
     for key, name, icon, category in [
-        ("welcome", "Bienvenido a DylanOS", "distributor-logo-dylanos", "Utility"),
         ("notes", "Notas", "accessories-text-editor", "Utility;TextEditor"),
         ("dev", "Desarrollo DylanOS", "applications-development", "Development"),
         ("monitor", "Monitor DylanOS", "utilities-system-monitor", "System;Monitor"),
@@ -620,13 +619,34 @@ exec /usr/bin/python3 /usr/share/dylanos/installer/native/main.py "$@"
         "/usr/share/applications/org.kde.kwalletmanager5.desktop",
     ]:
         hide_duplicate(duplicate)
-    write("/usr/bin/dylanos-welcome", '''#!/bin/sh
-state="${XDG_STATE_HOME:-$HOME/.local/state}/dylanos"
-if [ ! -e "$state/welcome-seen" ]; then
-    mkdir -p "$state"
-    if dylanos --page welcome; then touch "$state/welcome-seen"; fi
-fi
-''', 0o755)
+    # DylanOS Welcome (React nativo + núcleo Rust) sustituye a KDE Plasma Welcome
+    # y al wrapper que abría `dylanos --page welcome`. El binario
+    # /usr/bin/dylanos-welcome lo instala el CMake de apps/dylanos-welcome; aquí
+    # solo se deja el lanzador canónico, el icono y el arranque de sesión.
+    copy("apps/dylanos-welcome/org.dylanos.welcome.desktop",
+         "/usr/share/applications/org.dylanos.welcome.desktop")
+    copy("apps/dylanos-welcome/assets/icons/org.dylanos.welcome.svg",
+         "/usr/share/icons/hicolor/scalable/apps/org.dylanos.welcome.svg")
+    for size in (48, 64, 128, 256):
+        copy(f"apps/dylanos-welcome/assets/icons/org.dylanos.welcome-{size}.png",
+             f"/usr/share/icons/hicolor/{size}x{size}/apps/org.dylanos.welcome.png")
+    # `--first-run` abre la ventana solo si el usuario aún no la vio (o pidió
+    # verla en cada inicio); el estado lo lleva el núcleo Rust.
+    write("/etc/xdg/autostart/org.dylanos.welcome.desktop",
+          "[Desktop Entry]\nType=Application\nName=DylanOS Welcome\n"
+          "Comment=Bienvenida de DylanOS en el primer inicio de sesión\n"
+          "Exec=/usr/bin/dylanos-welcome --first-run\n"
+          "TryExec=/usr/bin/dylanos-welcome\n"
+          "Icon=org.dylanos.welcome\n"
+          "OnlyShowIn=KDE;\nNoDisplay=true\nX-KDE-autostart-after=panel\n")
+    # KDE Plasma Welcome se reemplaza por completo: ni lanzador ni autostart.
+    remove("/usr/share/applications/org.kde.plasma-welcome.desktop")
+    remove("/etc/xdg/autostart/org.kde.plasma-welcome.desktop")
+    # El wrapper sh de builds anteriores (abría `dylanos --page welcome`) no debe
+    # sobrevivir en un chroot reutilizado; el binario nativo no se toca.
+    legacy_wrapper = dest / "usr/bin/dylanos-welcome"
+    if legacy_wrapper.is_file() and b"--page welcome" in legacy_wrapper.read_bytes()[:400]:
+        remove("/usr/bin/dylanos-welcome")
     write("/etc/sddm.conf.d/10-dylanos.conf", "[Theme]\nCurrent=DylanOS-Crimson\nCursorTheme=breeze_cursors\n\n[General]\nInputMethod=\n\n[Autologin]\nUser=dylan\nSession=plasmax11.desktop\nRelogin=false\n")
     # En el sistema instalado el GRUB no debe mostrar menú: arranca DylanOS
     # directamente. El menú del LIVE lo genera scripts/iso.sh (timeout=10).

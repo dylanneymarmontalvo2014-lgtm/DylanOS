@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=DylanOS Store
+Comment=Descubre e instala aplicaciones
+Exec=dylanos-store
+Icon=dylanos-store
+Terminal=false
+Categories=System;

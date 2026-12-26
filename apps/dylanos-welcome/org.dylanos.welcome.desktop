@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=DylanOS Welcome
+GenericName=Bienvenida
+Comment=Conoce DylanOS y deja el sistema a tu medida
+Exec=dylanos-welcome
+TryExec=dylanos-welcome
+Icon=org.dylanos.welcome
+Terminal=false
+Categories=System;Utility;
+Keywords=bienvenida;welcome;inicio;tutorial;
+StartupNotify=true
+StartupWMClass=org.dylanos.welcome

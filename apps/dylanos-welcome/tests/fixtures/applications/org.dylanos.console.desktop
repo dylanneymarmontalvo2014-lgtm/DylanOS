@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=DylanOS Console
+GenericName=Terminal
+Comment=Terminal oficial de DylanOS
+Exec=dylanos-console
+Icon=dylanos-console
+Terminal=false
+Categories=System;
