@@ -109,10 +109,10 @@ class CatalogContractTest(unittest.TestCase):
                     self.assertTrue(entry.get("limit"),
                                     "el límite no está documentado en el catálogo")
 
-    def test_default_layout_is_clock_calendar_weather(self):
+    def test_default_layout_is_info_resources_media(self):
         defaults = [e for e in self.data["entries"] if e["inDefaultLayout"]]
-        self.assertEqual([e["id"] for e in defaults],
-                         ["clock", "calendar", "weather"])
+        self.assertEqual({e["id"] for e in defaults},
+                         {"info", "resources", "media"})
         # Los tres del layout inicial deben ser implementables ya.
         for entry in defaults:
             self.assertIn(entry["status"], ("ready", "limited"))
@@ -136,34 +136,16 @@ class GridContractTest(unittest.TestCase):
         self.assertEqual(layout.cell_size(100), layout.MIN_CELL)
         self.assertEqual(layout.cell_size(100000), layout.MAX_CELL)
 
-    def test_weather_is_exactly_twice_as_wide_and_same_height(self):
-        """Requisito literal: el Clima ocupa 2 columnas, no 2 filas."""
+    def test_cards_align_and_do_not_overlap(self):
         for height in (600, 768, 800, 1080, 1440, 2160):
-            with self.subTest(screen=height):
-                rects = {t: (x, y, w, h)
-                         for t, x, y, w, h in layout.layout_geometry(height)}
-                clock = rects["com.dylanos.widgets.clock"]
-                calendar = rects["com.dylanos.widgets.calendar"]
-                weather = rects["com.dylanos.widgets.weather"]
-                self.assertEqual(clock[2], clock[3], "el Reloj no es cuadrado")
-                self.assertEqual(calendar[2], calendar[3], "el Calendario no es cuadrado")
-                self.assertEqual(weather[2], clock[2] * 2,
-                                 "el Clima no mide el doble de ancho")
-                self.assertEqual(weather[3], clock[3],
-                                 "el Clima no conserva la altura de un widget normal")
-
-    def test_weather_sits_below_the_pair_and_aligns_left(self):
-        rects = {t: (x, y, w, h)
-                 for t, x, y, w, h in layout.layout_geometry(800)}
-        clock = rects["com.dylanos.widgets.clock"]
-        calendar = rects["com.dylanos.widgets.calendar"]
-        weather = rects["com.dylanos.widgets.weather"]
-        self.assertEqual(weather[0], clock[0], "el Clima no arranca en la misma x")
-        self.assertGreater(weather[1], clock[1], "el Clima no está debajo")
-        self.assertGreaterEqual(weather[1], clock[1] + clock[3],
-                                "el Clima se solapa con la fila superior")
-        # La pareja superior no se solapa entre sí.
-        self.assertGreaterEqual(calendar[0], clock[0] + clock[2])
+            with self.subTest(height=height):
+                rects = layout.layout_geometry(height)
+                self.assertEqual([r[0] for r in rects], [r[0] for r in layout.DEFAULT_LAYOUT])
+                self.assertEqual(len({r[1] for r in rects}), 1)
+                self.assertEqual(len({r[3] for r in rects}), 1)
+                self.assertGreaterEqual(rects[1][2], rects[0][2]+rects[0][4])
+                self.assertGreaterEqual(rects[2][2], rects[1][2]+rects[1][4])
+                self.assertLessEqual(rects[-1][2]+rects[-1][4], height-100)
 
     def test_widgets_stay_inside_the_screen(self):
         for height in (600, 900, 1440):
@@ -343,7 +325,7 @@ class DefaultLayoutApplicationTest(unittest.TestCase):
         self.assertFalse(layout.has_marker(),
                          "no debe marcarse el layout si la aplicación falló")
 
-    def test_generated_script_replaces_default_widgets_with_shortcuts(self):
+    def test_generated_script_adds_crimson_cards_and_preserves_shortcuts(self):
         script = layout.build_script(800)
         for widget_type, _ in layout.DEFAULT_LAYOUT:
             self.assertIn(widget_type, script)

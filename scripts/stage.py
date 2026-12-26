@@ -287,6 +287,7 @@ def stage(destination, installer_dist=None, version=None):
         ("apps/dylanos-widgets-info", "/usr/share/plasma/plasmoids/com.dylanos.widgets.info"),
         ("apps/dylanos-widgets-nextevent", "/usr/share/plasma/plasmoids/com.dylanos.widgets.nextevent"),
         ("scripts/dylanos-widget-layout", "/usr/lib/dylanos/dylanos-widget-layout"),
+        ("scripts/dylanos-widget-snapshot", "/usr/lib/dylanos/dylanos-widget-snapshot"),
         ("scripts/dylanos-sync-welcome-wallpaper", "/usr/lib/dylanos/dylanos-sync-welcome-wallpaper"),
         ("packages/gaming/catalog.json", "/usr/share/dylanos/gaming/catalog.json"),
         ("packages/gaming/profiles", "/usr/share/dylanos/gaming/profiles"),

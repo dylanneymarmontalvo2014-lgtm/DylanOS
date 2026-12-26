@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Actualiza una vez por usuario el escritorio a los accesos Crimson.
+"""Actualiza una vez por usuario el escritorio a la columna Crimson.
 
-Retira únicamente los cuatro widgets predeterminados del diseño anterior,
-conserva los plasmoides que haya añadido el usuario y crea los accesos de la
-izquierda si todavía no existen. La sesión live usa el layout de Plasma.
+Conserva los widgets personales y añade las tres tarjetas a la derecha.
+La sesión live no recibe este layout.
 """
 import argparse
 import json
@@ -22,9 +21,9 @@ LIVE_MEDIUM_MOUNTPOINTS = (
 
 # Tipos de applet que forman el layout por defecto, en orden de creación.
 DEFAULT_LAYOUT = (
-    ("com.dylanos.widgets.clock", "small"),
-    ("com.dylanos.widgets.calendar", "small"),
-    ("com.dylanos.widgets.weather", "medium-wide"),
+    ("com.dylanos.widgets.info", "large"),
+    ("com.dylanos.widgets.resources", "medium-wide"),
+    ("com.dylanos.widgets.media", "medium-wide"),
 )
 
 # Dimensiones en celdas por clase de tamaño. Espejo de WidgetMetrics.cells de
@@ -63,43 +62,70 @@ def cell_size(screen_height):
     return max(MIN_CELL, min(MAX_CELL, raw))
 
 
-def layout_geometry(screen_height):
-    """Geometría del layout por defecto: (tipo, x, y, w, h) por widget.
-
-    Fila superior: Reloj y Calendario, dos cuadrados contiguos.
-    Fila inferior: Clima, con ancho exactamente 2x celda y alto 1x celda,
-    alineado con el borde izquierdo del Reloj.
-    """
-    cell = cell_size(screen_height)
-    margin = round(cell / 3)
-    gap = margin
+def layout_geometry(screen_height, screen_width=1366):
+    """Columna derecha: reserva espacio para barra superior y dock."""
+    width, height = max(320, int(screen_width)), max(420, int(screen_height))
+    margin = 20
+    top = 58
+    gap = 12
+    bottom = 100
+    card_width = min(380, max(240, round(width * 0.27)), width - 2 * margin)
+    usable = max(160, height - top - bottom - 2 * gap)
+    heights = [round(usable * 0.44), round(usable * 0.31)]
+    heights.append(usable - sum(heights))
+    y = top
     positions = []
-    x = margin
-    for widget_type, size_class in DEFAULT_LAYOUT[:2]:
-        cols, rows = SIZE_CELLS[size_class]
-        positions.append((widget_type, x, margin, cols * cell, rows * cell))
-        x += cols * cell + gap
-    widget_type, size_class = DEFAULT_LAYOUT[2]
-    cols, rows = SIZE_CELLS[size_class]
-    positions.append((widget_type, margin, margin * 2 + cell,
-                      cols * cell, rows * cell))
+    for (widget_type, _), h in zip(DEFAULT_LAYOUT, heights):
+        positions.append((widget_type, width-margin-card_width, y, card_width, h))
+        y += h + gap
     return positions
 
 
-def build_script(screen_height):
-    """Retira los widgets anteriores y deja solo los accesos del escritorio."""
+def build_script(screen_height, migrate_old=True):
+    """Usa la resolución real de Plasma y evita duplicar widgets existentes."""
+    defaults = json.dumps([widget for widget, _ in DEFAULT_LAYOUT])
+    fallback_height = str(int(screen_height))
+    remove_old = "true" if migrate_old else "false"
     return """var d=desktops();
-for (var i=0; i<d.length; i++) {
-  var desk=d[i];
+var ids=DEFAULTS;
+var migrar=REMOVE_OLD;
+var desk=null;
+for(var i=0; i<d.length; i++) {
+  if(d[i].screen===0) { desk=d[i]; break; }
+}
+if(!desk && d.length) desk=d[0];
+if(!desk) throw new Error('Escritorio no disponible');
+if(typeof knownWidgetTypes !== 'undefined') {
+  for(var z=0; z<ids.length; z++)
+    if(knownWidgetTypes.indexOf(ids[z])<0) throw new Error('Falta '+ids[z]);
+}
+if(migrar) {
   var antiguos=['com.dylanos.orbita','com.dylanos.widgets.clock',
     'com.dylanos.widgets.calendar','com.dylanos.widgets.weather'];
-  for (var j=0; j<antiguos.length; j++) {
+  for(var j=0;j<antiguos.length;j++) {
     var encontrados=desk.widgets(antiguos[j]);
-    for (var k=0; k<encontrados.length; k++) encontrados[k].remove();
+    for(var k=0;k<encontrados.length;k++) encontrados[k].remove();
   }
-  if (i===0 && desk.widgets('com.dylanos.desktop-shortcuts').length===0)
-    desk.addWidget('com.dylanos.desktop-shortcuts', 40, 212, 112, 420);
-}"""
+}
+if(desk.widgets('com.dylanos.desktop-shortcuts').length===0)
+  desk.addWidget('com.dylanos.desktop-shortcuts',40,212,112,420);
+var geometry=screenGeometry(desk.screen<0?0:desk.screen);
+var sw=Math.max(320,geometry.width||1366);
+var sh=Math.max(420,geometry.height||FALLBACK_HEIGHT);
+var margin=20, top=58, gap=12, bottom=100;
+var w=Math.min(380,Math.max(240,Math.round(sw*0.27)),sw-2*margin);
+var usable=Math.max(160,sh-top-bottom-2*gap);
+var heights=[Math.round(usable*0.44),Math.round(usable*0.31)];
+heights.push(usable-heights[0]-heights[1]);
+var y=top;
+for(var k=0;k<ids.length;k++){
+  if(desk.widgets(ids[k]).length===0) {
+    var widget=desk.addWidget(ids[k],sw-margin-w,y,w,heights[k]);
+    if(!widget) throw new Error('No se pudo añadir '+ids[k]);
+  }
+  y+=heights[k]+gap;
+}
+""".replace("DEFAULTS",defaults).replace("FALLBACK_HEIGHT",fallback_height).replace("REMOVE_OLD",remove_old)
 
 
 def state_dir():
@@ -113,20 +139,24 @@ def marker_path():
     return state_dir() / "layout-applied.json"
 
 
-def has_marker():
+def marker_version():
     try:
-        return json.loads(marker_path().read_text(encoding="utf-8")).get("version") == 2
+        return json.loads(marker_path().read_text(encoding="utf-8")).get("version", 0)
     except (OSError, ValueError):
-        return False
+        return 0
+
+
+def has_marker():
+    return marker_version() == 3
 
 
 def write_marker(screen_height):
     target = marker_path()
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps({
-        "version": 2,
+        "version": 3,
         "screenHeight": int(screen_height),
-        "widgets": ["com.dylanos.desktop-shortcuts"],
+        "widgets": ["com.dylanos.desktop-shortcuts"] + [kind for kind, _ in DEFAULT_LAYOUT],
     }, indent=2) + "\n", encoding="utf-8")
 
 
@@ -183,7 +213,7 @@ def main(argv=None):
               file=sys.stderr)
         return 0
 
-    ok, output = evaluate_in_plasma(build_script(height))
+    ok, output = evaluate_in_plasma(build_script(height, migrate_old=marker_version() < 2))
     if not ok:
         print("No se pudo aplicar el layout: %s" % output, file=sys.stderr)
         return 2

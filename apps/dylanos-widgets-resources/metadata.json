@@ -7,12 +7,12 @@
             }
         ],
         "Category": "System",
-        "Description": "DylanOS Widgets: Recursos",
-        "Description[es]": "DylanOS Widgets: Recursos",
+        "Description": "DylanOS Widgets: Rendimiento",
+        "Description[es]": "DylanOS Widgets: Rendimiento",
         "Icon": "utilities-system-monitor",
         "Id": "com.dylanos.widgets.resources",
-        "Name": "DylanOS Recursos",
-        "Name[es]": "Recursos DylanOS",
+        "Name": "DylanOS Rendimiento",
+        "Name[es]": "Rendimiento DylanOS",
         "ServiceTypes": [
             "Plasma/Applet"
         ],

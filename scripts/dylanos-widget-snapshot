@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""Datos reales de las tres tarjetas Crimson. Sin red, sudo ni datos de ejemplo."""
+import argparse
+import json
+import os
+import platform
+import re
+import subprocess
+import time
+from pathlib import Path
+from urllib.parse import urlparse, unquote
+
+
+def read(path):
+    try:
+        return Path(path).read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return ""
+
+
+def live():
+    return any(Path(p).is_dir() for p in ("/run/live/medium", "/lib/live/mount/medium")) or "boot=live" in read("/proc/cmdline").split()
+
+
+def command(*args):
+    try:
+        result = subprocess.run(args, capture_output=True, text=True, timeout=2)
+        return result.stdout.strip() if result.returncode == 0 else None
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def os_release(text):
+    values = {}
+    for line in text.splitlines():
+        key, sep, value = line.partition("=")
+        if sep and re.fullmatch(r"[A-Z0-9_]+", key):
+            values[key] = value.strip().strip('"').strip("'")
+    return values
+
+
+def format_uptime(seconds):
+    minutes = max(0, int(seconds)) // 60
+    days, minutes = divmod(minutes, 1440)
+    hours, minutes = divmod(minutes, 60)
+    return " ".join(([f"{days} d"] if days else []) + ([f"{hours} h"] if hours else []) + [f"{minutes} min"])
+
+
+def info():
+    release = os_release(read("/etc/os-release") or read("/usr/lib/os-release"))
+    is_dylanos = release.get("ID") == "dylanos"
+    version = release.get("VERSION_ID", "")
+    debian = read("/etc/debian_version")
+    try:
+        uptime = format_uptime(float(read("/proc/uptime").split()[0]))
+    except (IndexError, ValueError):
+        uptime = "No disponible"
+    desktop = os.environ.get("XDG_CURRENT_DESKTOP") or os.environ.get("DESKTOP_SESSION") or "No identificado"
+    return {"version": version if is_dylanos else "",
+            "installed": is_dylanos,
+            "hostLabel": (("Debian" if release.get("ID") == "debian" else release.get("NAME", "Sistema")) + " " + version).strip(),
+            "distribution": release.get("PRETTY_NAME", "No identificada"),
+            "base": f"Debian {debian}" if debian else release.get("ID_LIKE", "No identificada"),
+            "kernel": platform.release(), "desktop": desktop,
+            "uptime": uptime}
+
+
+def cpu_counters(text):
+    line = next((s for s in text.splitlines() if s.startswith("cpu ")), "")
+    try:
+        values = [int(x) for x in line.split()[1:9]]
+        if len(values) < 8 or min(values) < 0:
+            return None
+        return sum(values), values[3] + values[4]
+    except ValueError:
+        return None
+
+
+def cpu_percent(before, after):
+    if before is None or after is None:
+        return None
+    total = after[0] - before[0]
+    idle = after[1] - before[1]
+    if total <= 0 or not 0 <= idle <= total:
+        return None
+    return round(100 * (total - idle) / total, 1)
+
+
+def memory(text):
+    values = {}
+    for key in ("MemTotal", "MemAvailable"):
+        match = re.search(r"^" + key + r":\s+(\d+)\s+kB", text, re.M)
+        if match:
+            values[key] = int(match.group(1))
+    total, available = values.get("MemTotal"), values.get("MemAvailable")
+    if not total or available is None or not 0 <= available <= total:
+        return None, None
+    used = total - available
+    return round(used / 1024), round(100 * used / total, 1)
+
+
+def gpu_percent():
+    # Usar solamente contadores de ocupación publicados por el driver;
+    # la frecuencia de reloj no representa utilización de la GPU.
+    for device in sorted(Path("/sys/class/drm").glob("card[0-9]*")):
+        if not re.fullmatch(r"card\d+", device.name):
+            continue
+        for path in (device / "device/gpu_busy_percent", device / "gt_busy_percent",
+                     device / "device/gt_busy_percent"):
+            try:
+                value = float(read(path))
+                if 0 <= value <= 100:
+                    return value
+            except ValueError:
+                pass
+    # nvidia-smi consulta el contador oficial cuando está disponible sin sudo.
+    output = command("nvidia-smi", "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits")
+    try:
+        value = float((output or "").splitlines()[0])
+        return value if 0 <= value <= 100 else None
+    except (IndexError, ValueError):
+        return None
+
+
+def resources():
+    first = cpu_counters(read("/proc/stat"))
+    time.sleep(0.20)
+    second = cpu_counters(read("/proc/stat"))
+    used, ratio = memory(read("/proc/meminfo"))
+    return {"cpu": cpu_percent(first, second), "gpu": gpu_percent(),
+            "ramMb": used, "ramPercent": ratio}
+
+
+def media():
+    status = command("playerctl", "status")
+    available = status in ("Playing", "Paused", "Stopped")
+    title = command("playerctl", "metadata", "title") if available else ""
+    artist = command("playerctl", "metadata", "artist") if available else ""
+    art = command("playerctl", "metadata", "mpris:artUrl") if available else ""
+    # Nunca hacer peticiones a una URL de portada; usar archivos locales o logo.
+    parsed = urlparse(art or "")
+    art_path = Path(unquote(parsed.path)) if parsed.scheme == "file" and not parsed.netloc else None
+    return {"available": available, "playing": status == "Playing",
+            "title": title or "", "artist": artist or "",
+            "art": art if art_path and art_path.is_file() else ""}
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("kind", choices=("info", "resources", "media", "previous", "play-pause", "next"))
+    args = parser.parse_args()
+    if live():
+        print(json.dumps({"live": True}))
+        return
+    if args.kind in ("previous", "play-pause", "next"):
+        command("playerctl", args.kind)
+        payload = media()
+    else:
+        payload = {"info": info, "resources": resources, "media": media}[args.kind]()
+    payload["live"] = False
+    print(json.dumps(payload, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

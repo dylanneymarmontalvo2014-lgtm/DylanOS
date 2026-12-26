@@ -38,7 +38,7 @@ var entries = [
         "dataSource": "Reloj del sistema",
         "requiresNetwork": false,
         "status": "ready",
-        "inDefaultLayout": true
+        "inDefaultLayout": false
     },
     {
         "id": "calendar",
@@ -51,7 +51,7 @@ var entries = [
         "dataSource": "Fecha del sistema",
         "requiresNetwork": false,
         "status": "ready",
-        "inDefaultLayout": true
+        "inDefaultLayout": false
     },
     {
         "id": "weather",
@@ -65,7 +65,7 @@ var entries = [
         "requiresNetwork": true,
         "status": "limited",
         "limit": "Sin proveedor configurado muestra «Configura tu ubicación».",
-        "inDefaultLayout": true
+        "inDefaultLayout": false
     },
     {
         "id": "battery",
@@ -83,15 +83,16 @@ var entries = [
     {
         "id": "resources",
         "applet": "com.dylanos.widgets.resources",
-        "name": "CPU y RAM",
-        "description": "Uso de CPU y memoria en vivo.",
+        "name": "Rendimiento",
+        "description": "Uso real de CPU, GPU y RAM.",
         "category": "Sistema",
-        "sizes": ["small", "medium-wide"],
-        "defaultSize": "small",
-        "dataSource": "/proc/stat y /proc/meminfo",
+        "sizes": ["medium-wide", "large"],
+        "defaultSize": "medium-wide",
+        "dataSource": "/proc/stat, /proc/meminfo y contadores DRM",
         "requiresNetwork": false,
-        "status": "ready",
-        "inDefaultLayout": false
+        "status": "limited",
+        "limit": "GPU sin contador compatible: N/D, nunca un valor simulado.",
+        "inDefaultLayout": true
     },
     {
         "id": "network",
@@ -125,12 +126,12 @@ var entries = [
         "name": "Reproductor",
         "description": "Control de reproducción de la app activa.",
         "category": "Medios",
-        "sizes": ["medium-wide"],
+        "sizes": ["medium-wide", "large"],
         "defaultSize": "medium-wide",
         "dataSource": "MPRIS (playerctl)",
         "requiresNetwork": false,
         "status": "ready",
-        "inDefaultLayout": false
+        "inDefaultLayout": true
     },
     {
         "id": "calculator",
@@ -267,14 +268,14 @@ var entries = [
         "id": "info",
         "applet": "com.dylanos.widgets.info",
         "name": "DylanOS Info",
-        "description": "Resumen del sistema y versión instalada.",
+        "description": "Versión, kernel, entorno y tiempo activo reales.",
         "category": "Sistema",
-        "sizes": ["small", "large"],
+        "sizes": ["large"],
         "defaultSize": "large",
         "dataSource": "os-release, /proc y kernel",
         "requiresNetwork": false,
         "status": "ready",
-        "inDefaultLayout": false
+        "inDefaultLayout": true
     },
     {
         "id": "next-event",

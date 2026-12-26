@@ -625,9 +625,9 @@ class StagingTest(unittest.TestCase):
             root = Path(folder)
             module.stage(root)
 
-            for applet in ("com.dylanos.widgets.clock",
-                           "com.dylanos.widgets.calendar",
-                           "com.dylanos.widgets.weather"):
+            for applet in ("com.dylanos.widgets.info",
+                           "com.dylanos.widgets.resources",
+                           "com.dylanos.widgets.media"):
                 base = root / "usr/share/plasma/plasmoids" / applet
                 self.assertTrue((base / "metadata.json").is_file(), applet)
                 self.assertTrue((base / "contents/ui/main.qml").is_file(), applet)
@@ -637,6 +637,12 @@ class StagingTest(unittest.TestCase):
             script = root / "usr/lib/dylanos/dylanos-widget-layout"
             self.assertTrue(script.is_file())
             self.assertTrue(script.stat().st_mode & 0o111, "el script no es ejecutable")
+            snapshot = root / "usr/lib/dylanos/dylanos-widget-snapshot"
+            self.assertTrue(snapshot.is_file())
+            self.assertTrue(snapshot.stat().st_mode & 0o111)
+            self.assertTrue((root / "usr/share/dylanos/branding/logo.png").is_file())
+            for kind, face in (("info", "InfoFace"), ("resources", "ResourcesFace"), ("media", "MediaFace")):
+                self.assertTrue((root / "usr/share/plasma/plasmoids" / ("com.dylanos.widgets." + kind) / "contents/ui" / (face + ".qml")).is_file())
 
             autostart = root / "etc/xdg/autostart/org.dylanos.widgets.desktop"
             self.assertTrue(autostart.is_file())
@@ -653,9 +659,9 @@ class StagingTest(unittest.TestCase):
             layout = (root / "usr/share/plasma/look-and-feel/org.dylanos.crimson"
                              "/contents/layouts/org.kde.plasma.desktop-layout.js").read_text(
                                  encoding="utf-8")
-            for applet in ("com.dylanos.widgets.clock",
-                           "com.dylanos.widgets.calendar",
-                           "com.dylanos.widgets.weather"):
+            for applet in ("com.dylanos.widgets.info",
+                           "com.dylanos.widgets.resources",
+                           "com.dylanos.widgets.media"):
                 self.assertNotIn(applet, layout,
                                  "el layout de la imagen no debe crear widgets")
 
