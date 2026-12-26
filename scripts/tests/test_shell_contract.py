@@ -4,6 +4,7 @@ import os
 import subprocess
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -33,13 +34,12 @@ class ShellContractTest(unittest.TestCase):
 
     def test_official_code_launcher_is_used_consistently(self):
         layout = (ROOT / "themes/lookandfeel/org.dylanos.crimson/contents/layouts/org.kde.plasma.desktop-layout.js").read_text(encoding="utf-8")
-        dock = (ROOT / "apps/com.dylanos.dock/contents/ui/main.qml").read_text(encoding="utf-8")
+        dock = (ROOT / "apps/com.dylanos.dock/contents/config/main.xml").read_text(encoding="utf-8")
         packages = (ROOT / "packages/development/packages.list").read_text(encoding="utf-8").splitlines()
         setup = (ROOT / "packages/development/setup-repos.sh").read_text(encoding="utf-8")
         # El paquete `code` de Microsoft instala com.microsoft.VSCode.desktop
         # (Icon=vscode); NO existe ningún code.desktop y fijarlo deja el icono
         # del dock roto (pin sin resolver).
-        self.assertIn("applications:com.microsoft.VSCode.desktop", dock)
         self.assertIn("applications:com.microsoft.VSCode.desktop", dock)
         self.assertNotIn("applications:code.desktop", layout + dock)
         self.assertIn("code", [line.strip() for line in packages if line.strip() and not line.lstrip().startswith("#")])
@@ -50,42 +50,40 @@ class ShellContractTest(unittest.TestCase):
         dock = (ROOT / "apps/com.dylanos.dock/contents/ui/main.qml").read_text(encoding="utf-8")
         delegate = (ROOT / "apps/com.dylanos.dock/contents/ui/DockItemDelegate.qml").read_text(encoding="utf-8")
         config = (ROOT / "apps/com.dylanos.dock/contents/config/main.xml").read_text(encoding="utf-8")
+        trash = (ROOT / "apps/com.dylanos.dock/contents/ui/DockTrashItem.qml").read_text(encoding="utf-8")
         self.assertIn('dock.addWidget("com.dylanos.dock")', layout)
-        self.assertIn('dock.addWidget("org.kde.plasma.trash")', layout)
+        self.assertNotIn('dock.addWidget("org.kde.plasma.trash")', layout)
         self.assertNotIn('dock.addWidget("org.kde.plasma.icontasks")', layout)
-        self.assertIn("property int hoverIndex: -1", dock)
-        self.assertIn("readonly property int dockRowWidth", dock)
-        self.assertIn("Math.max(effectiveIconSize,", dock)
-        self.assertIn("Math.max(1, tasksModel.count) * (effectiveIconExtent + 8)", dock)
-        self.assertIn("Layout.minimumHeight: effectiveIconExtent + 18 + reflectHeight", dock)
-        self.assertIn("Math.max(baseSize, Plasmoid.configuration.hoverSize)", delegate)
-        self.assertIn("width: Math.max(baseSize, hoverSize) + 8", delegate)
-        self.assertNotIn("Layout.minimumWidth: dockRow.implicitWidth", dock)
-        self.assertIn("dockRoot: dockRow", dock)
-        self.assertIn("hoverDistance === 1 ? baseSize + (hoverSize - baseSize) * 0.48", delegate)
-        self.assertIn("hoverDistance === 2 ? baseSize + (hoverSize - baseSize) * 0.18", delegate)
-        self.assertIn("NumberAnimation { duration: 170; easing.type: Easing.OutCubic }", delegate)
-        self.assertIn("mouseArea.pressed ? 0.92 : 1", delegate)
-        self.assertNotIn("Behavior on width", delegate.split("id: indicator", 1)[0])
-        self.assertIn('color: "#ff5274"', dock)
-        self.assertIn("Plasmoid.configuration.backgroundOpacity + 0.18", dock)
-        self.assertIn('color: "#0a080b"', dock)
-        self.assertIn('color: "#66f4dce5"', dock)
-        self.assertIn("Reflejo de cristal", dock)
-        self.assertIn("id: iconGlass", delegate)
-        self.assertIn("delegateRoot.hoverDistance === 0 ? 0.18", delegate)
-        self.assertIn("delegateRoot.hoverDistance <= 2 ? 0.075 : 0", delegate)
-        self.assertIn("delegateRoot.hoverDistance <= 2 ? 0.20 : 0", delegate)
-        self.assertIn("<default>0.50</default>", config)
-        self.assertIn("<default>26</default>", config)
-        self.assertIn("onEntered: {", delegate)
-        self.assertIn("dockRoot.hoverIndex = delegateRoot.delegateIndex", delegate)
-        self.assertIn("dockRoot.hoverIndex = -1", delegate)
-        self.assertIn("<default>84</default>", config)
-        for app in ("org.dylanos.explorer.desktop", "org.dylanos.browser.desktop", "com.microsoft.VSCode.desktop", "dylanos-app-center.desktop", "org.dylanos.store.desktop", "org.dylanos.configuration.desktop", "org.dylanos.calculator.desktop"):
-            self.assertIn("applications:" + app, dock)
-        self.assertNotIn("applications:firefox-esr.desktop", dock)
+        track = (ROOT / "apps/com.dylanos.dock/contents/ui/DockTrack.qml").read_text()
+        self.assertIn("DockTrack {", dock)
+        self.assertIn("DockSurface {", dock)
+        self.assertIn("HoverHandler {", track)
+        self.assertIn("PointerDevice.Mouse | PointerDevice.TouchPad", track)
+        self.assertIn("Kirigami.Units.longDuration > 0", dock)
+        self.assertIn("Behavior on magnification", track)
+        self.assertIn('dock.opacity = "translucent"', layout)
+        self.assertIn('explorerLauncher.connectSource("dylanos-explorer --path trash:/")', dock)
+        icon = (ROOT / "apps/com.dylanos.dock/contents/ui/DockIcon.qml").read_text(encoding="utf-8")
+        motion = (ROOT / "apps/com.dylanos.dock/contents/ui/DockMotion.js").read_text()
+        self.assertIn("Motion.influence", icon)
+        self.assertIn("Math.cos(Math.PI * proximity)", motion)
+        self.assertIn("transformOrigin: Item.Bottom", icon)
+        self.assertIn("DockIcon {", delegate)
+        self.assertIn("DockIcon {", trash)
 
+        entries = ET.fromstring(config).findall(".//{*}entry")
+        defaults = {entry.attrib["name"]: entry.findtext("{*}default") for entry in entries}
+        self.assertEqual(defaults["launchers"].split(","), [
+            "applications:org.dylanos.explorer.desktop",
+            "applications:firefox-esr.desktop",
+            "applications:com.microsoft.VSCode.desktop",
+            "applications:org.dylanos.console.desktop",
+            "applications:dylanos-app-center.desktop",
+            "applications:org.dylanos.store.desktop",
+            "applications:org.dylanos.configuration.desktop",
+            "applications:org.dylanos.calculator.desktop",
+        ])
+        self.assertEqual(defaults["profile"], "crimson")
 
     def test_dashboard_and_control_center_use_real_local_and_global_state(self):
         dashboard = (ROOT / "apps/com.dylanos.dashboard/contents/ui/main.qml").read_text(encoding="utf-8")

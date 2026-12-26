@@ -7,7 +7,7 @@ import org.kde.kirigami as Kirigami
 Kirigami.FormLayout {
     id: page
 
-    property string cfg_profile: "bigSur"
+    property string cfg_profile: "crimson"
     property alias cfg_iconSize: iconSizeField.value
     property alias cfg_zoomPercent: zoomField.value
     property alias cfg_hoverSize: hoverSizeField.value

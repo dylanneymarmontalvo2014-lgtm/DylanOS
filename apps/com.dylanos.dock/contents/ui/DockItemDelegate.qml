@@ -3,7 +3,6 @@ import org.kde.plasma.core as PlasmaCore
 import QtQuick.Controls as QQC2
 import QtQuick.Controls.Basic as DockControls
 import org.kde.plasma.plasmoid
-import org.kde.kirigami as Kirigami
 import org.kde.plasma.components as PlasmaComponents3
 import org.kde.taskmanager as TaskManager
 
@@ -11,9 +10,8 @@ Item {
     id: delegateRoot
 
     property var appIcon
-    property Item dockRoot
+    required property Item dockRow
     property var dockRootItem
-    property var groupPopup
     // Referencia al TasksModel del applet (una sola instancia para todo el
     // dock); los delegados nunca crean modelos propios.
     property var taskModelRef
@@ -29,95 +27,25 @@ Item {
     signal togglePin()
     signal newWindowRequested()
 
-    readonly property bool bigSur: dockRootItem ? dockRootItem.bigSurProfile : false
-    readonly property real baseSize: dockRootItem ? dockRootItem.effectiveIconSize
-        : Plasmoid.configuration.iconSize
-    readonly property real hoverSize: Math.max(baseSize, Plasmoid.configuration.hoverSize)
-    readonly property int hoverDistance: dockRoot && dockRoot.hoverIndex >= 0
-        ? Math.abs(delegateIndex - dockRoot.hoverIndex) : 999
-    readonly property real magnifiedSize: hoverDistance === 0 ? hoverSize
-        : hoverDistance === 1 ? baseSize + (hoverSize - baseSize) * 0.48
-        : hoverDistance === 2 ? baseSize + (hoverSize - baseSize) * 0.18
-        : baseSize
+    width: dockRow.slotWidth
+    height: dockRow.height
+    activeFocusOnTab: true
+    Accessible.role: Accessible.Button
+    Accessible.name: appName
+    Accessible.onPressAction: appClicked()
+    Keys.onReturnPressed: appClicked()
+    Keys.onSpacePressed: appClicked()
+    Keys.onMenuPressed: contextMenu.popup()
 
-    // Reservar la caja del icono base y del zoom para evitar recortes cuando
-    // una configuración guardada deja iconSize mayor que hoverSize.
-    width: Math.max(baseSize, hoverSize) + 8
-    height: Math.max(baseSize, hoverSize) + 16
-
-    // Placa de vidrio carmesí bajo el icono (perfil Crimson Glass). En el
-    // perfil Big Sur dark no hay placa: el icono solo se eleva y brilla.
-    Rectangle {
-        id: iconGlass
-        width: delegateRoot.magnifiedSize + 10
-        height: delegateRoot.magnifiedSize + 8
-        radius: 16
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: indicator.top
-        anchors.bottomMargin: 2
-        color: Qt.rgba(220 / 255, 20 / 255, 60 / 255,
-            delegateRoot.hoverDistance === 0 ? 0.18
-            : delegateRoot.hoverDistance <= 2 ? 0.075 : 0)
-        border.color: Qt.rgba(255 / 255, 226 / 255, 234 / 255,
-            delegateRoot.hoverDistance <= 2 ? 0.20 : 0)
-        border.width: 1
-        antialiasing: true
-        scale: mouseArea.pressed ? 0.94 : 1
-        visible: !delegateRoot.bigSur
-
-        Behavior on color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
-        Behavior on border.color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
-        Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-    }
-
-    // Anillo de brillo Big Sur: contorno fino alrededor del icono bajo el
-    // puntero, sin relleno; acompaña el zoom con la misma geometría.
-    Rectangle {
-        id: hoverRing
-        width: delegateRoot.magnifiedSize + 10
-        height: delegateRoot.magnifiedSize + 10
-        radius: width / 2
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: indicator.top
-        anchors.bottomMargin: 4
-        color: "transparent"
-        border.color: delegateRoot.hoverDistance === 0
-            ? Qt.rgba(1, 1, 1, mouseArea.pressed ? 0.42 : 0.26) : "transparent"
-        border.width: 1
-        antialiasing: true
-        visible: delegateRoot.bigSur && delegateRoot.hoverDistance === 0
-
-        Behavior on border.color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
-    }
-
-    Kirigami.Icon {
-        id: icon
+    DockIcon {
         source: delegateRoot.appIcon
-        width: delegateRoot.baseSize
-        height: delegateRoot.baseSize
-        smooth: true
+        dockRow: delegateRoot.dockRow
+        crimson: delegateRoot.dockRootItem.crimson
+        pressed: mouseArea.pressed
+        focused: delegateRoot.activeFocus
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: indicator.top
-        anchors.bottomMargin: 5
-        transformOrigin: Item.Bottom
-        scale: (delegateRoot.baseSize > 0 ? delegateRoot.magnifiedSize / delegateRoot.baseSize : 1)
-            * (mouseArea.pressed ? 0.92 : 1)
-
-        // Port del aviso de urgencia: la app que pide atención pulsa su
-        // escala hasta que el usuario la atiende.
-        SequentialAnimation on scale {
-            id: urgencyPulse
-            running: delegateRoot.demandingAttention && delegateRoot.isRunning
-            loops: Animation.Infinite
-            alwaysRunToEnd: true
-
-            NumberAnimation { to: 1.12; duration: 320; easing.type: Easing.OutCubic }
-            NumberAnimation { to: 1.0; duration: 320; easing.type: Easing.InCubic }
-        }
-
-        Behavior on scale {
-            NumberAnimation { duration: 170; easing.type: Easing.OutCubic }
-        }
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 16
     }
 
     // Conteo de ventanas opcional: número junto al icono cuando la app
@@ -152,16 +80,17 @@ Item {
     // falso no se dibuja nada.
     Rectangle {
         id: indicator
-        width: (delegateRoot.isRunning && Plasmoid.configuration.showIndicator)
+        width: (delegateRoot.isRunning && Plasmoid.configuration.showIndicator
+                && Plasmoid.configuration.indicatorMode !== "null")
             ? (Plasmoid.configuration.indicatorMode === "running"
                 ? Math.min(34, 4 + Math.max(1, delegateRoot.windowCount) * 5)
                 : Plasmoid.configuration.indicatorMode === "squircle" ? 7 : 12)
             : 0
         height: Plasmoid.configuration.indicatorMode === "squircle" ? 7 : 4
         radius: Plasmoid.configuration.indicatorMode === "squircle" ? 3.5 : 2
-        gradient: Plasmoid.configuration.indicatorMode === "squircle" ? null : plainGradient
-        color: Plasmoid.configuration.indicatorMode === "squircle"
-            ? Plasmoid.configuration.accentColor : "transparent"
+        gradient: Plasmoid.configuration.indicatorMode === "squircle" || delegateRoot.demandingAttention
+            ? null : plainGradient
+        color: delegateRoot.demandingAttention ? "#FFB2C2" : Plasmoid.configuration.accentColor
         opacity: width > 0 ? 1 : 0
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
@@ -179,6 +108,7 @@ Item {
 
     PlasmaComponents3.ToolTip {
         visible: mouseArea.containsMouse && delegateRoot.appName !== ""
+        delay: 500
         text: delegateRoot.appName
     }
 
@@ -235,8 +165,8 @@ Item {
             required property int winIndex
 
             text: {
-                const childIndex = dockWindowIndex(winIndex);
-                const title = childIndex ? childDisplayTitle(childIndex) : "";
+                const childIndex = contextMenu.windowChildIndex(winIndex);
+                const title = childIndex ? contextMenu.childDisplayTitle(childIndex) : "";
                 return title !== "" ? title : "Ventana " + (winIndex + 1);
             }
 
@@ -368,13 +298,6 @@ Item {
         cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton
 
-        onEntered: {
-            if (delegateRoot.dockRoot) delegateRoot.dockRoot.hoverIndex = delegateRoot.delegateIndex
-        }
-        onExited: {
-            if (delegateRoot.dockRoot && delegateRoot.dockRoot.hoverIndex === delegateRoot.delegateIndex)
-                delegateRoot.dockRoot.hoverIndex = -1
-        }
         onClicked: (mouse) => {
             if (mouse.button === Qt.RightButton) {
                 contextMenu.popup()

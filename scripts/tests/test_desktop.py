@@ -60,7 +60,7 @@ assert.deepEqual(top[0].widgets.map(w => w.type), [
   'org.kde.plasma.panelspacer', 'org.kde.plasma.networkmanagement',
   'org.kde.plasma.bluetooth', 'org.kde.plasma.battery',
   'com.dylanos.controlcenter', 'org.kde.plasma.volume',
-  'org.kde.plasma.notifications']);
+  'org.kde.plasma.notifications', 'org.kde.plasma.systemtray']);
 assert.equal(top[0].widgets[0].settings.icon, 'distributor-logo-dylanos');
 assert(!top[0].widgets.some(w => w.type === 'org.kde.plasma.pager' || w.type === 'com.dylanos.isla'));
 // Dock inferior: flotante, centrado, ajustado a su contenido y con autoocultado.
@@ -69,10 +69,12 @@ assert.equal(dock.alignment, 'center');
 assert.equal(dock.lengthMode, 'fit');
 assert.equal(dock.floating, true);
 assert.equal(dock.hiding, 'dodgewindows');
-assert.deepEqual(dock.widgets.map(w => w.type), ['com.dylanos.dock', 'org.kde.plasma.trash', 'org.kde.plasma.systemtray']);
+assert.equal(dock.height, 120);
+assert.deepEqual(dock.widgets.map(w => w.type), ['com.dylanos.dock']);
+assert.equal(dock.widgets[0].settings.profile, 'crimson');
 // La bandeja esconde los controles ya presentes arriba; escribe
 // hiddenItems antes que extraItems, porque solo relee al cambiar extraItems.
-const inner = dock.widgets[2].inner;
+const inner = top[0].widgets.find(w => w.type === 'org.kde.plasma.systemtray').inner;
 assert.equal(inner.settings.extraItems, 'org.kde.plasma.brightness,org.kde.plasma.clipboard');
 assert(inner.settings.hiddenItems.includes('org.kde.plasma.volume'));
 assert(inner.settings.hiddenItems.includes('org.kde.plasma.brightness'));

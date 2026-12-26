@@ -39,7 +39,7 @@ class BrowserSourceContractTest(unittest.TestCase):
         self.assertEqual(source_lock["source_archive"], "unpublished")
         self.assertEqual(source_lock["sha256"], "unpublished")
 
-    def test_release_requires_the_official_browser_and_excludes_firefox(self):
+    def test_release_requires_the_official_browser_and_retains_firefox(self):
         packages = {
             line.strip()
             for line in (ROOT / "packages" / "default" / "packages.list")
@@ -47,7 +47,7 @@ class BrowserSourceContractTest(unittest.TestCase):
             .splitlines()
             if line.strip() and not line.lstrip().startswith("#")
         }
-        self.assertNotIn("firefox-esr", packages)
+        self.assertIn("firefox-esr", packages)
         self.assertNotIn("dylanos-browser", packages)
         defaults = (ROOT / "configs" / "default-apps.conf").read_text(
             encoding="utf-8"
@@ -63,7 +63,8 @@ class BrowserSourceContractTest(unittest.TestCase):
         self.assertNotIn('if [[ -d "${BROWSER_ARTIFACT:-}" ]]', build)
         self.assertIn('[[ -d "$BROWSER_ARTIFACT" ]] || {', build)
         self.assertNotIn("BROWSER_ARGS", build)
-        self.assertIn("purge dolphin dolphin-plugins kcalc konsole firefox-esr", build)
+        self.assertNotIn("purge dolphin dolphin-plugins kcalc konsole firefox-esr", build)
+        self.assertIn("purge dolphin dolphin-plugins kcalc konsole", build)
 
     def test_resumed_build_resets_browser_packaging_workspace(self):
         build = (ROOT / "scripts" / "build.sh").read_text(encoding="utf-8")
@@ -78,7 +79,7 @@ class BrowserSourceContractTest(unittest.TestCase):
             'BROWSER_ARTIFACT="$(cd -- "$BROWSER_ARTIFACT" && pwd -P)"',
             build,
         )
-        self.assertIn("apt-get -y purge dolphin dolphin-plugins kcalc konsole firefox-esr", build)
+        self.assertNotIn("apt-get -y purge dolphin dolphin-plugins kcalc konsole firefox-esr", build)
 
 
 if __name__ == "__main__":

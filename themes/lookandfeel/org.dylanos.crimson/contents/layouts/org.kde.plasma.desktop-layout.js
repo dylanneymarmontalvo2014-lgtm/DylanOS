@@ -36,35 +36,24 @@ for (var b = 0; b < botones.length; b++) {
     superior.addWidget(botones[b]);
 }
 
-// Dock inferior flotante de DylanOS con ocultamiento inteligente
-// (dodgewindows: se esconde salvo que una ventana lo necesite; las ventanas
-// maximizadas y a pantalla completa lo muestran, como el hide de Plank).
+// Dock Crimson Glass: los lanzadores y la papelera forman un único applet.
 var dock = new Panel;
 dock.location = "bottom";
-// Altura para el perfil Big Sur dark: iconos base 70 px (escala 145 %),
-// zoom hasta 84 px, reflect bajo los iconos y márgenes del panel flotante.
-dock.height = 118;
+dock.height = 120;
 dock.alignment = "center";
 dock.lengthMode = "fit";
 dock.floating = true;
 dock.opacity = "translucent";
 dock.hiding = "dodgewindows";
 
-// DylanOS Dock: una entrada por aplicación con las ventanas agrupadas,
-// click alterna foco/minimizar, popup de ventanas por app, reflect e
-// indicadores por modo. La escala de iconos es del 145 % y el ocultamiento
-// inteligente viene activado en las preferencias del applet. La papelera
-// sigue disponible.
 var dockApplet = dock.addWidget("com.dylanos.dock");
 dockApplet.currentConfigGroup = ["General"];
-dockApplet.writeConfig("profile", "bigSur");
-dockApplet.writeConfig("zoomPercent", 145);
+dockApplet.writeConfig("profile", "crimson");
+dockApplet.writeConfig("zoomPercent", 130);
 dockApplet.writeConfig("intelligentHide", true);
-dock.addWidget("org.kde.plasma.trash");
 
-// La bandeja va al final del dock, sin los controles ya presentes arriba:
-// solo se ve su flecha y los íconos de las apps que la usan (Steam, Discord…).
-var bandeja = dock.addWidget("org.kde.plasma.systemtray");
+// La bandeja queda en la barra superior para que la papelera cierre el dock.
+var bandeja = superior.addWidget("org.kde.plasma.systemtray");
 var idBandeja = bandeja.readConfig ? bandeja.readConfig("SystrayContainmentId") : null;
 var dentro = (idBandeja && typeof desktopById === "function") ? desktopById(idBandeja) : null;
 if (dentro) {

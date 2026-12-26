@@ -327,8 +327,8 @@ apt-get -y purge libflatpak-dev libostree-dev libappstreamqt-dev libpackagekitqt
 # del Explorer (libkf6kio*) y el resto de la pila Plasma permanecen intactos.
 # DylanOS Console (Kitty) es la única terminal: konsole entra a veces como
 # recomendación de kde-plasma-desktop y se retira del sistema final.
-# DylanOS Browser es el único navegador: Firefox ESR tampoco se envía.
-apt-get -y purge dolphin dolphin-plugins kcalc konsole firefox-esr
+# Firefox ESR se conserva para el lanzador del dock Crimson.
+apt-get -y purge dolphin dolphin-plugins kcalc konsole
 # Retira únicamente dependencias automáticas que APT confirme como huérfanas.
 apt-get -y autoremove --purge
 apt-get clean

@@ -137,9 +137,9 @@ assert_eq "default ya no contiene fastfetch" "no" \
     "$(printf '%s' "$default_pkgs" | grep -qx fastfetch && echo si || echo no)"
 assert_eq "default no pide el paquete obsoleto neofetch" "no" \
     "$(printf '%s' "$default_pkgs" | grep -qx neofetch && echo si || echo no)"
-assert_eq "default no instala Firefox ESR" "no" \
+assert_eq "default instala Firefox ESR" "si" \
     "$(printf '%s' "$default_pkgs" | grep -qx firefox-esr && echo si || echo no)"
-assert_eq "el build purga Firefox ESR" "si" \
+assert_eq "el build conserva Firefox ESR" "no" \
     "$(grep -q 'purge dolphin dolphin-plugins kcalc konsole firefox-esr' "$ROOT/scripts/build.sh" && echo si || echo no)"
 assert_eq "el build purga konsole" "si" \
     "$(grep -q 'purge dolphin dolphin-plugins kcalc konsole' "$ROOT/scripts/build.sh" && echo si || echo no)"

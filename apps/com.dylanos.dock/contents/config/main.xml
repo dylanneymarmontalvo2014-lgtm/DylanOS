@@ -6,7 +6,10 @@
     <kcfgfile name=""/>
     <group name="General">
         <entry name="profile" type="String">
-            <default>bigSur</default>
+            <default>crimson</default>
+        </entry>
+        <entry name="launchers" type="StringList">
+            <default>applications:org.dylanos.explorer.desktop,applications:firefox-esr.desktop,applications:com.microsoft.VSCode.desktop,applications:org.dylanos.console.desktop,applications:dylanos-app-center.desktop,applications:org.dylanos.store.desktop,applications:org.dylanos.configuration.desktop,applications:org.dylanos.calculator.desktop</default>
         </entry>
         <entry name="iconSize" type="Int">
             <default>48</default>
@@ -14,12 +17,12 @@
             <max>96</max>
         </entry>
         <entry name="zoomPercent" type="Int">
-            <default>145</default>
+            <default>130</default>
             <min>100</min>
             <max>220</max>
         </entry>
         <entry name="hoverSize" type="Int">
-            <default>84</default>
+            <default>90</default>
             <min>24</min>
             <max>140</max>
         </entry>
@@ -34,12 +37,12 @@
             <max>64</max>
         </entry>
         <entry name="backgroundOpacity" type="Double">
-            <default>0.50</default>
+            <default>0.58</default>
             <min>0.0</min>
             <max>1.0</max>
         </entry>
         <entry name="cornerRadius" type="Int">
-            <default>26</default>
+            <default>24</default>
             <min>0</min>
             <max>48</max>
         </entry>
@@ -56,7 +59,7 @@
             <default>false</default>
         </entry>
         <entry name="showReflection" type="Bool">
-            <default>true</default>
+            <default>false</default>
         </entry>
         <entry name="intelligentHide" type="Bool">
             <default>true</default>

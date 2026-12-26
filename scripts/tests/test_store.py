@@ -130,12 +130,12 @@ class StoreStructureTest(unittest.TestCase):
 
     def test_dock_and_panel_wiring(self):
         dock = (ROOT / "apps/com.dylanos.dock/contents/ui/main.qml").read_text(encoding="utf-8")
-        self.assertIn("applications:org.dylanos.store.desktop", dock)
+        launchers = (ROOT / "apps/com.dylanos.dock/contents/config/main.xml").read_text(encoding="utf-8")
+        self.assertIn("applications:org.dylanos.store.desktop", launchers)
         layout = (ROOT / "themes/lookandfeel/org.dylanos.crimson/contents/layouts/org.kde.plasma.desktop-layout.js").read_text(encoding="utf-8")
         self.assertIn('dock.addWidget("com.dylanos.dock")', layout)
-        self.assertIn('dock.addWidget("org.kde.plasma.trash")', layout)
-        # las islas de arriba se esconden cuando una ventana las tapa
-        self.assertIn('panel.hiding = "dodgewindows"', layout)
+        self.assertIn('DockTrashItem {', dock)
+        self.assertIn('dock.hiding = "dodgewindows"', layout)
 
     def test_grub_live_visible_installed_hidden(self):
         iso = (ROOT / "scripts/iso.sh").read_text(encoding="utf-8")
