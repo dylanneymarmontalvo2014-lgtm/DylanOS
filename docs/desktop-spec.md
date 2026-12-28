@@ -113,3 +113,32 @@ kernel de la ISO, sin el rótulo «Vista previa»).
 ## 5. Fondo
 
 `DylanOS-Dark.png` (luna roja sobre montañas y lago), escalado a 1920×1080.
+
+## 6. Resultado medido (ISO final instalada en QEMU, usuario nuevo)
+
+ISO compilada desde el repo con `DYLANOS_KERNEL=debian`, instalada con el
+instalador oficial en un qcow2 nuevo y arrancada desde el disco con
+virtio-gpu + OpenGL (virgl) a 1920 × 1080. Sesión de `dylanos_user`, raíz en
+`/dev/vda3` (ext4), KWin con OpenGL sobre virgl y efecto blur cargado. Las
+mismas posiciones se conservan tras reiniciar.
+
+| Elemento | Render | DylanOS | Diferencia |
+|---|---|---|---|
+| Barra superior | alto 26, filo en fila 25 | alto 26, filo en fila 25 | 0 |
+| Logo / «DylanOS» / «Atajos» | x 16–29 / 44–96 / 114–151 | x 15–29 / 44–96 / 115–151 | ≤ 1 px |
+| Bandeja (centros) | 1748,5 · 1808,5 · 1838,5 · 1869 · 1898,5 | 1747,5 · 1807 · 1835,5 · 1867,5 · 1898,5 | ≤ 1,5 px (volumen 3 px, glifo distinto) |
+| Dock | x 508–1410, y 962–1073 | x 509–1409, y 962–1073 | ≤ 1 px |
+| Iconos del dock (centros) | 576 · 670 · 763 · 856 … | 574 · 668 · 761 · 854 … | ≤ 2 px |
+| Accesos (filas de icono y etiquetas) | 53 · 123 · 144 · 243 · 297 | 53 · 122 · 143 · 242 · 297 | ≤ 1 px |
+| Tarjetas | x 1520–1899, y 58 / 313 / 502 | x 1520–1899, y 58 / 313 / 502 | ≤ 1 px |
+
+Diferencias que quedan (ver capturas/99-comparacion.png):
+
+- Datos reales del sistema en la tarjeta de información y en los anillos
+  (kernel, KDE, versión, tiempo activo, CPU/RAM) y fecha/hora.
+- Bandeja: red cableada y Bluetooth atenuado porque la VM no tiene Wi-Fi ni
+  adaptador Bluetooth; los glifos de la bandeja se pintan a 22 px y en la
+  referencia parecen de ~16 px.
+- Música: ⏮ y ⏭ salen como glifo ausente; ninguna fuente de la ISO tiene
+  U+23EE/U+23ED (en el equipo del render las aportan `fonts-symbola` y
+  `fonts-noto-core`).
