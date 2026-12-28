@@ -111,6 +111,67 @@ class TestTema(unittest.TestCase):
         self.assertIn(".slice(0, MAXIMO_ATAJOS)", js)
 
 
+class TestRutaDelTema(unittest.TestCase):
+    """SDDM pasa la raíz del tema; el host debe servir web/index.html."""
+
+    def _funciones(self):
+        import ast
+        fuente = (ROOT / "apps/dylanos-login-manager/host/dylanos-login-greeter.py").read_text(encoding="utf-8")
+        arbol = ast.parse(fuente)
+        nodos = [n for n in arbol.body if (isinstance(n, ast.FunctionDef) and n.name in ("carpeta_web", "ruta_tema"))
+                 or (isinstance(n, ast.Assign) and any(getattr(t, "id", "") == "TEMA_POR_DEFECTO" for t in n.targets))]
+        espacio = {"Path": Path}
+        exec(compile(ast.Module(body=nodos, type_ignores=[]), "host", "exec"), espacio)
+        return espacio
+
+    def test_la_raiz_del_tema_de_sddm_resuelve_a_web(self):
+        espacio = self._funciones()
+        with tempfile.TemporaryDirectory() as temporal:
+            raiz = Path(temporal) / "DylanOS-Crimson"
+            (raiz / "web").mkdir(parents=True)
+            (raiz / "web/index.html").write_text("<html></html>", encoding="utf-8")
+            self.assertEqual(espacio["ruta_tema"](["--socket", "x", "--theme", str(raiz)]), raiz / "web")
+            self.assertEqual(espacio["ruta_tema"](["--theme=" + str(raiz / "web")]), raiz / "web")
+
+    def test_el_tema_del_repositorio_tiene_index_en_web(self):
+        espacio = self._funciones()
+        self.assertEqual(espacio["carpeta_web"](TEMA.parent), TEMA)
+
+
+class TestRedSinAdaptadores(unittest.TestCase):
+    """Sin Wi-Fi ni Bluetooth el greeter no debe esperar a nmcli/bluetoothctl."""
+
+    def test_no_consulta_bluetoothctl_ni_redes_sin_adaptador(self):
+        from unittest import mock
+        sys.path.insert(0, str(ROOT / "apps/dylanos-login-manager/host"))
+        try:
+            import datos_sistema
+        finally:
+            sys.path.pop(0)
+        llamadas = []
+
+        def falso(orden, timeout=10):
+            llamadas.append(orden)
+            return "enabled\n" if orden[-1] == "general" else ""
+
+        with tempfile.TemporaryDirectory() as temporal:
+            vacio = Path(temporal)
+            ruta_real = datos_sistema.Path
+
+            def ruta(valor, *resto):
+                return vacio if str(valor) == "/sys/class/bluetooth" else ruta_real(valor, *resto)
+
+            with mock.patch.object(datos_sistema, "_ejecutar", side_effect=falso), \
+                    mock.patch.object(datos_sistema.os, "listdir", return_value=["lo", "eth0"]), \
+                    mock.patch.object(datos_sistema, "Path", side_effect=ruta), \
+                    mock.patch.object(datos_sistema.shutil, "which", return_value="/usr/bin/x"):
+                estado = datos_sistema.estado_red()
+        self.assertFalse(estado["bluetoothDisponible"])
+        self.assertFalse(estado["wifiDisponible"])
+        self.assertFalse(any(orden[0] == "bluetoothctl" for orden in llamadas), llamadas)
+        self.assertFalse(any("wifi" in orden[3:] for orden in llamadas), llamadas)
+
+
 class TestPlantilla(unittest.TestCase):
     """La plantilla separa cada elemento del prototipo por nombre."""
 

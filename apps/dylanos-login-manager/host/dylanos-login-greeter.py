@@ -52,13 +52,20 @@ TEMA_POR_DEFECTO = Path("/usr/share/sddm/themes/DylanOS-Crimson")
 AJUSTES = Path("/etc/dylanos/login-manager.json")
 
 
+def carpeta_web(tema: Path) -> Path:
+    """SDDM pasa la raíz del tema; el HTML del prototipo vive en `web/`."""
+    if not (tema / "index.html").is_file() and (tema / "web" / "index.html").is_file():
+        return tema / "web"
+    return tema
+
+
 def ruta_tema(argumentos: list[str]) -> Path:
     for i, arg in enumerate(argumentos):
         if arg == "--theme" and i + 1 < len(argumentos):
-            return Path(argumentos[i + 1])
+            return carpeta_web(Path(argumentos[i + 1]))
         if arg.startswith("--theme="):
-            return Path(arg.split("=", 1)[1])
-    return TEMA_POR_DEFECTO
+            return carpeta_web(Path(arg.split("=", 1)[1]))
+    return carpeta_web(TEMA_POR_DEFECTO)
 
 
 def ruta_socket(argumentos: list[str]) -> str:
@@ -629,6 +636,12 @@ def main() -> int:
         vista.setFixedSize(*tamano)
         vista.show()
     else:
+        # La sesión del greeter no tiene gestor de ventanas: en X11
+        # showFullScreen() solo pide _NET_WM_STATE_FULLSCREEN y la vista se
+        # quedaba en 640x480. La geometría de la pantalla se fija a mano.
+        pantalla = aplicacion.primaryScreen()
+        if pantalla is not None:
+            vista.setGeometry(pantalla.geometry())
         vista.showFullScreen()
 
     if capturar:

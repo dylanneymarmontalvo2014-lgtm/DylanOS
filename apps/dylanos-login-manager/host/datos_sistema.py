@@ -300,13 +300,17 @@ def estado_red() -> dict:
         salida = _ejecutar(["nmcli", "-t", "-f", "WIFI", "general"])
         if salida is not None:
             estado["wifi"] = salida.strip().lower() == "enabled"
-        salida = _ejecutar(["nmcli", "-t", "-f", "IN-USE,SSID", "device", "wifi"])
+        # Sin adaptador inalámbrico no hay redes que listar; nmcli tardaría en
+        # vano y este código corre en el hilo de la interfaz del greeter.
+        salida = (_ejecutar(["nmcli", "-t", "-f", "IN-USE,SSID", "device", "wifi"])
+                  if estado["wifiDisponible"] else None)
         if salida:
             for linea in salida.splitlines():
                 if linea.startswith("*") and ":" in linea:
                     estado["ssid"] = linea.split(":", 1)[1]
                     break
-        salida = _ejecutar(["nmcli", "-t", "-f", "SSID,SIGNAL", "device", "wifi", "list"])
+        salida = (_ejecutar(["nmcli", "-t", "-f", "SSID,SIGNAL", "device", "wifi", "list"])
+                  if estado["wifiDisponible"] else None)
         if salida:
             redes = {}
             for linea in salida.splitlines():
@@ -315,11 +319,13 @@ def estado_red() -> dict:
                     redes.setdefault(partes[0], partes[1])
             estado["redes"] = [{"ssid": k, "senal": v} for k, v in list(redes.items())[:8]]
 
-    if shutil.which("bluetoothctl"):
-        salida = _ejecutar(["bluetoothctl", "show"])
+    # Sin adaptador, bluetoothctl espera a bluetoothd hasta el límite y
+    # congelaba el greeter (pantalla en blanco en equipos sin Bluetooth).
+    if estado["bluetoothDisponible"] and shutil.which("bluetoothctl"):
+        salida = _ejecutar(["bluetoothctl", "show"], timeout=3)
         if salida:
             estado["bluetooth"] = "Powered: yes" in salida
-        salida = _ejecutar(["bluetoothctl", "devices", "Connected"])
+        salida = _ejecutar(["bluetoothctl", "devices", "Connected"], timeout=3)
         if salida:
             for linea in salida.splitlines():
                 partes = linea.split(" ", 2)
