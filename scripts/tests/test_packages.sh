@@ -111,7 +111,7 @@ iot_pkgs="$(parse_package_list "$IOT_LIST" 2>/dev/null || true)"
 # Paquetes del sistema base migrados del build.sh original
 for p in linux-image-amd64 systemd-sysv kde-plasma-desktop sddm parted \
     squashfs-tools neowofetch sudo network-manager kitty imagemagick playerctl \
-    power-profiles-daemon papirus-icon-theme; do
+    power-profiles-daemon papirus-icon-theme fonts-symbola; do
     assert_contains_line "default contiene $p" "$default_pkgs" "$p"
 done
 # DylanOS Explorer no es un paquete apt: se compila desde apps/dylanos-explorer.
@@ -147,8 +147,8 @@ assert_contains_line "build contiene Debhelper para empaquetar Browser" \
     "$(parse_package_list "$ROOT/packages/build/packages.list")" "debhelper"
 assert_eq "DylanOS Browser se empaqueta e instala en el chroot" "si" \
     "$(grep -q 'dpkg-buildpackage' "$ROOT/scripts/build.sh" && grep -q 'dylanos-browser_\*_amd64.deb' "$ROOT/scripts/build.sh" && echo si || echo no)"
-assert_eq "el empaquetado del Browser es obligatorio" "si" \
-    "$(grep -q '\[\[ -d "\$BROWSER_ARTIFACT" \]\] || {' "$ROOT/scripts/build.sh" && echo si || echo no)"
+assert_eq "el empaquetado del Browser depende del candidato" "si" \
+    "$(grep -q 'if \[\[ -n "\$BROWSER_ARTIFACT" \]\]; then' "$ROOT/scripts/build.sh" && echo si || echo no)"
 assert_eq "APT instala el paquete Browser sin frontend interactivo" "si" \
     "$(grep -A2 'chroot.*apt-get.*install' "$ROOT/scripts/build.sh" | grep -q 'DEBIAN_FRONTEND=noninteractive' && echo si || echo no)"
 assert_eq "default no instala el monitor upstream duplicado" "no" \
