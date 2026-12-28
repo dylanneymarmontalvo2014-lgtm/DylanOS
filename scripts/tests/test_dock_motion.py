@@ -52,6 +52,32 @@ process.stdout.write(JSON.stringify(vm.runInContext(process.argv[2],context)));
         })()""")
         self.assertGreater(result, 0)
 
+class DockAppearanceTest(unittest.TestCase):
+    def test_native_panel_uses_a_single_glass_surface(self):
+        main = (MOTION.parent / "main.qml").read_text()
+        surface = main.split("DockSurface {", 1)[1].split("DockTrack {", 1)[0]
+        self.assertIn("visible: !root.inPanel", surface)
+        self.assertIn("iconBottomMargin: root.iconBottomMargin", main)
+        self.assertIn("root.iconBottomMargin", main.split("Layout.minimumHeight:", 1)[1].split("\n", 1)[0])
+        for name in ("DockItemDelegate.qml", "DockTrashItem.qml"):
+            self.assertIn("anchors.bottomMargin: dockRow.iconBottomMargin",
+                          (MOTION.parent / name).read_text())
+
+    def test_native_glass_radius_and_solid_mask_match_reference(self):
+        from xml.etree import ElementTree as ET
+        for style in ("DylanOS-Crimson", "DylanOS-Crimson-Glass"):
+            for rel in ("widgets/panel-background.svg",
+                        "translucent/widgets/panel-background.svg"):
+                root = ET.parse(ROOT / "themes/plasma" / style / rel).getroot()
+                ids = {e.get("id"): e for e in root.iter() if e.get("id")}
+                # El dock es un panel inferior: Plasma usa el prefijo south-.
+                self.assertTrue(any("A24,24" in (e.get("d") or "")
+                                    for e in ids["south-topleft"].iter()))
+                self.assertIn("A24,24", ids["mask-south-topleft"].get("d"))
+                self.assertEqual(ids["mask-south-center"].get("fill-opacity", "1"), "1")
+                self.assertIn("dock-crimson-tint-top", ids)
+                self.assertIn("north-crimson-glass-tint", ids)
+
 class DockStagingTest(unittest.TestCase):
     def test_dock_components_ship_in_plasma_payload(self):
         from scripts.stage import stage
@@ -64,4 +90,4 @@ class DockStagingTest(unittest.TestCase):
             self.assertTrue((dock / "contents/config/main.xml").is_file())
             layout = root / "usr/share/plasma/look-and-feel/org.dylanos.crimson/contents/layouts/org.kde.plasma.desktop-layout.js"
             self.assertIn('dock.addWidget("com.dylanos.dock")', layout.read_text())
-            self.assertIn('dock.height = 120;', layout.read_text())
+            self.assertIn('dock.height = 112;', layout.read_text())

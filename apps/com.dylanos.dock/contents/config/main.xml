@@ -32,7 +32,7 @@
             <max>32</max>
         </entry>
         <entry name="dockPadding" type="Int">
-            <default>16</default>
+            <default>9</default>
             <min>0</min>
             <max>64</max>
         </entry>
