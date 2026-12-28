@@ -14,6 +14,7 @@ el layout de Plasma) para no validar solo la sintaxis: se comprueba el
 comportamiento real de las funciones.
 """
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -164,21 +165,30 @@ class GridContractTest(unittest.TestCase):
                 self.assertEqual(len({r[3] for r in rects}), 1)
                 self.assertGreaterEqual(rects[1][2], rects[0][2]+rects[0][4])
                 self.assertGreaterEqual(rects[2][2], rects[1][2]+rects[1][4])
-                self.assertLessEqual(rects[-1][2]+rects[-1][4], height-100)
+                # La columna termina antes del dock (112 px a escala + margen).
+                s = layout.reference_scale(1366, height)
+                self.assertLessEqual(rects[-1][2]+rects[-1][4], height - 120 * s)
 
     def test_reference_proportions_and_spacing(self):
         for width, height in ((800, 600), (1366, 768), (1920, 1080),
                               (2560, 1440), (3840, 2160)):
             with self.subTest(screen=(width, height)):
                 rects = layout.layout_geometry(height, width)
+                # Mismas proporciones que el render de 1920x1080, a escala.
+                s = layout.reference_scale(width, height)
                 for rect, reference_height in zip(rects, (226, 164, 132)):
                     _, x, y, w, h = rect
                     self.assertAlmostEqual(h / w, reference_height / 356,
                                            delta=1 / w)
-                    self.assertEqual(x + w, width - 20)
+                    self.assertAlmostEqual(w, 380 * s, delta=1)
+                    self.assertAlmostEqual(width - (x + w), 20 * s, delta=1)
+                self.assertAlmostEqual(rects[0][2], 58 * s, delta=1)
                 for a, b in zip(rects, rects[1:]):
-                    self.assertEqual(b[2] - (a[2] + a[4]), 14)
-                self.assertLessEqual(rects[-1][2] + rects[-1][4], height - 100)
+                    self.assertAlmostEqual(b[2] - (a[2] + a[4]), 14 * s, delta=1)
+                self.assertLessEqual(rects[-1][2] + rects[-1][4], height - 120 * s)
+                if (width, height) == (1920, 1080):
+                    self.assertEqual([r[1:] for r in rects],
+                                     [(1520, 58, 380, 241), (1520, 313, 380, 175), (1520, 502, 380, 140)])
 
     def test_plasma_script_uses_same_compact_geometry(self):
         # Ejecutar el script real de Plasma en Node, registrando addWidget.
@@ -281,8 +291,10 @@ console.log(JSON.stringify(added[0]));
                 dx, dy, w, h = map(int, design.split(",")[:4])
                 x, y = ax + dx, ay + 26 + dy
                 self.assertEqual(kind, "com.dylanos.desktop-shortcuts")
-                self.assertEqual((x, y, w), (40, 42, 128))
-                self.assertEqual(h, min(472, height - y - 120))
+                s = layout.reference_scale(1366, height)
+                r = lambda v: math.floor(v * s + 0.5)
+                self.assertEqual((x, y, w), (r(40), r(42), r(128)))
+                self.assertEqual(h, min(r(472), height - y - r(120)))
 
     def test_shortcuts_use_larger_icons_with_scaled_geometry(self):
         qml = (ROOT / "apps/com.dylanos.desktop-shortcuts/contents/ui/main.qml").read_text()

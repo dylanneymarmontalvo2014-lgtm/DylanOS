@@ -2,10 +2,10 @@
 """Genera el fondo de los paneles de los estilos de Plasma Crimson y Crimson Glass.
 
 El dock es una placa de radio 24 (prefijo south-, el que Plasma usa para un
-panel inferior). El marco base sin prefijo tiene radio 12: Plasma lo usa al
+panel inferior). El marco base sin prefijo tiene radio 10: Plasma lo usa al
 cargar cada panel, antes de conocer su borde, y fija el grosor mínimo con la
 suma de sus bordes superior e inferior; con 24+24 la barra superior de 26 px
-quedaba guardada a 48 en cada inicio de sesión. El SVG
+quedaba guardada a 48 en cada inicio de sesión (la barra mínima es de 20 px). El SVG
 tiene las piezas que Plasma usa para estirar el marco (esquinas, bordes y
 centro), la máscara para el desenfoque, la sombra y los márgenes del contenido.
 
@@ -19,7 +19,7 @@ Uso: scripts/gen-panel-background.py  (reescribe los SVG de los dos estilos)
 from pathlib import Path
 
 R = 24          # radio de la placa del dock (prefijo south-)
-R_BASE = 12     # marco base: 2*R_BASE no debe superar el alto de la barra (26)
+R_BASE = 10     # marco base: 2*R_BASE no debe superar la barra mínima (20 px)
 C = 8           # lado de las piezas que se estiran
 S = 12          # cuánto sale la sombra del panel (más suave que antes)
 BORDE = 0.18    # una sola línea de vidrio translúcido
@@ -27,13 +27,14 @@ SOMBRA = 0.22   # sombra más suave y difusa
 ESPECULAR = "#DC143C"  # línea especular superior en crimson
 MARGEN = 6      # margen del contenido; con 0 KWin pinta rayas de sombra arriba de las islas
 MARGEN_GRUESO = 2  # Plasma le suma smallSpacing (4): 6 px en total
-HUECO_FLOTANTE = 6  # separación del dock flotante con el borde de la pantalla
+HUECO_FLOTANTE = 2  # separación del dock flotante con el borde de la pantalla
 
 ROOT = Path(__file__).resolve().parents[1]
 DESTINOS = {}
 for estilo in ('DylanOS-Crimson', 'DylanOS-Crimson-Glass'):
-    DESTINOS[ROOT / f'themes/plasma/{estilo}/widgets/panel-background.svg'] = (0.51, 0.48)
-    DESTINOS[ROOT / f'themes/plasma/{estilo}/translucent/widgets/panel-background.svg'] = (0.42, 0.40)
+    # (dock, barra superior): vidrio más transparente que el de la referencia.
+    DESTINOS[ROOT / f'themes/plasma/{estilo}/widgets/panel-background.svg'] = (0.42, 0.36)
+    DESTINOS[ROOT / f'themes/plasma/{estilo}/translucent/widgets/panel-background.svg'] = (0.34, 0.29)
 
 ESQUINAS = {
     # nombre: (signo x, signo y) desde el centro del arco hacia afuera
@@ -217,7 +218,7 @@ def barra_superior(opacidad):
 def flotante(x0, y0):
     """Prefijo floating-: Plasma separa el dock flotante del borde con estos márgenes.
 
-    Sin él usa 8 px fijos; la referencia deja 6 px entre el dock y la pantalla.
+    Sin él usa 8 px fijos; el dock queda a 2 px del borde inferior.
     Las piezas no se pintan (Plasma solo mide el prefijo), por eso van vacías.
     """
     partes = []

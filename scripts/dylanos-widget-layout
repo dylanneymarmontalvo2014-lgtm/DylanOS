@@ -6,6 +6,7 @@ La sesión live no recibe este layout.
 """
 import argparse
 import json
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -63,19 +64,33 @@ def cell_size(screen_height):
     return max(MIN_CELL, min(MAX_CELL, raw))
 
 
-def layout_geometry(screen_height, screen_width=1366):
-    """Columna derecha: reserva espacio para barra superior y dock."""
+# Resolución de la referencia (docs/desktop-spec.md): todo se escala por la
+# pantalla detectada para conservar las proporciones del render.
+REFERENCE_SIZE = (1920, 1080)
+
+
+def reference_scale(screen_width, screen_height):
+    """Factor respecto a 1920x1080, igual que escalaReferencia() del script."""
     width, height = max(320, int(screen_width)), max(420, int(screen_height))
-    margin = 20
-    top = 58
-    gap = 14
-    bottom = 100
-    usable = height - top - bottom - 2 * gap
-    # Tamaño intrínseco de InfoFace, ResourcesFace y MediaFace (ancho 356).
-    # La altura depende del ancho, no de toda la altura libre del escritorio.
-    # En pantallas pequeñas se reduce toda la columna proporcionalmente.
-    card_width = min(380, max(240, (width * 27 + 50) // 100),
-                     width - 2 * margin, usable * 356 // 522)
+    raw = min(width / REFERENCE_SIZE[0], height / REFERENCE_SIZE[1])
+    return max(0.4, min(2.0, raw))
+
+
+def layout_geometry(screen_height, screen_width=1366):
+    """Columna derecha a escala de la referencia (márgenes, tarjetas y huecos)."""
+    width, height = max(320, int(screen_width)), max(420, int(screen_height))
+    s = reference_scale(width, height)
+
+    def r(value):
+        # Mismo redondeo que Math.round() del script de Plasma.
+        return math.floor(value * s + 0.5)
+
+    margin = r(20)
+    top = r(58)
+    gap = r(14)
+    # Ancho de la referencia (380) a escala; las alturas siguen la proporción
+    # intrínseca de InfoFace, ResourcesFace y MediaFace (ancho 356).
+    card_width = min(r(380), width - 2 * margin)
     heights = [card_width * h // 356 for h in (226, 164, 132)]
     y = top
     positions = []
@@ -155,13 +170,14 @@ function guardarCajas(){
     desk.writeConfig(claves[c],previas.concat(cajas).join(';')+';');
   }
 }
-// 16 px bajo la barra superior de 26 px; reserva el dock en pantallas bajas.
+// Todo a escala de la referencia (1920x1080) según la pantalla detectada.
+var escala=Math.max(0.4,Math.min(2,Math.min(sw/1920,sh/1080)));
+function r(v){return Math.round(v*escala);}
+// 16 px bajo la barra superior; reserva el dock en pantallas bajas.
 if(desk.widgets('com.dylanos.desktop-shortcuts').length===0)
-  colocar('com.dylanos.desktop-shortcuts',40,42,128,Math.min(472,sh-42-120));
-var margin=20, top=58, gap=14, bottom=100;
-var usable=sh-top-bottom-2*gap;
-var w=Math.min(380,Math.max(240,Math.floor((sw*27+50)/100)),
-               sw-2*margin,Math.floor(usable*356/522));
+  colocar('com.dylanos.desktop-shortcuts',r(40),r(42),r(128),Math.min(r(472),sh-r(42)-r(120)));
+var margin=r(20), top=r(58), gap=r(14);
+var w=Math.min(r(380),sw-2*margin);
 var heights=[226,164,132].map(function(h){return Math.floor(w*h/356);});
 var y=top;
 for(var k=0;k<ids.length;k++){

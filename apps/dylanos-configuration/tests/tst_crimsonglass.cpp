@@ -70,8 +70,8 @@ void CrimsonGlassServiceTest::defaultsAreComplete()
     QCOMPARE(values.value("cornerRadius").toInt(), 18);
     QCOMPARE(values.value("accent").toString(), QStringLiteral("#DC143C"));
     QCOMPARE(values.value("mode").toString(), QStringLiteral("automatic"));
-    QCOMPARE(values.value("panelTransparency").toInt(), 72);
-    QCOMPARE(values.value("dockTransparency").toInt(), 78);
+    QCOMPARE(values.value("panelTransparency").toInt(), 90);
+    QCOMPARE(values.value("dockTransparency").toInt(), 100);
     QCOMPARE(values.value("menuTransparency").toInt(), 70);
     QCOMPARE(values.value("windowEffects").toBool(), true);
     QCOMPARE(values.value("backgroundBlur").toBool(), true);
@@ -299,12 +299,15 @@ void CrimsonGlassServiceTest::applyCopiesPillPanelFromSystemStyle()
     QFile pill(style + QStringLiteral("/panel-background.svg"));
     QVERIFY(pill.open(QIODevice::WriteOnly | QIODevice::Text));
     pill.write("<svg><g id=\"center\"><rect fill-opacity=\"0.82\" data-dylanos=\"relleno\"/>"
-               "<rect fill-opacity=\"0.1\"/></g><rect id=\"hint-top-margin\"/></svg>");
+               "<rect fill-opacity=\"0.1\"/></g>"
+               "<rect id=\"north-center\" fill-opacity=\"0.72\" data-dylanos=\"relleno-superior\"/>"
+               "<rect id=\"hint-top-margin\"/></svg>");
     pill.close();
 
     CrimsonGlassService service;
     QVERIFY(service.setOption(QStringLiteral("glassIntensity"), 100));
     QVERIFY(service.setOption(QStringLiteral("panelTransparency"), 80));
+    QVERIFY(service.setOption(QStringLiteral("dockTransparency"), 60));
     QVERIFY(service.apply());
 
     const QString theme = m_root->path()
@@ -313,14 +316,24 @@ void CrimsonGlassServiceTest::applyCopiesPillPanelFromSystemStyle()
     QVERIFY(panel.open(QIODevice::ReadOnly | QIODevice::Text));
     const QString panelSvg = QString::fromUtf8(panel.readAll());
     // Solo cambia la opacidad del relleno; el borde y las pistas se quedan.
-    QVERIFY(panelSvg.contains(QStringLiteral("fill-opacity=\"0.64\" data-dylanos=\"relleno\"")));
+    QVERIFY(panelSvg.contains(QStringLiteral("fill-opacity=\"0.36\" data-dylanos=\"relleno\"")));
+    QVERIFY(panelSvg.contains(QStringLiteral("fill-opacity=\"0.32\" data-dylanos=\"relleno-superior\"")));
     QVERIFY(panelSvg.contains(QStringLiteral("<rect fill-opacity=\"0.1\"/>")));
     QVERIFY(panelSvg.contains(QStringLiteral("hint-top-margin")));
 
     QFile solid(theme + QStringLiteral("/widgets/panel-background.svg"));
     QVERIFY(solid.open(QIODevice::ReadOnly | QIODevice::Text));
-    QVERIFY(QString::fromUtf8(solid.readAll()).contains(
-        QStringLiteral("fill-opacity=\"0.96\" data-dylanos=\"relleno\"")));
+    const QString solidSvg = QString::fromUtf8(solid.readAll());
+    QVERIFY(solidSvg.contains(QStringLiteral("fill-opacity=\"0.36\" data-dylanos=\"relleno\"")));
+    QVERIFY(solidSvg.contains(QStringLiteral("fill-opacity=\"0.32\" data-dylanos=\"relleno-superior\"")));
+
+    solid.close();
+    QVERIFY(service.setOption(QStringLiteral("panelTransparency"), 20));
+    QVERIFY(service.apply());
+    QVERIFY(solid.open(QIODevice::ReadOnly | QIODevice::Text));
+    const QString opaqueSvg = QString::fromUtf8(solid.readAll());
+    QVERIFY(opaqueSvg.contains(QStringLiteral("fill-opacity=\"0.96\" data-dylanos=\"relleno-superior\"")));
+    QVERIFY(opaqueSvg.contains(QStringLiteral("fill-opacity=\"0.36\" data-dylanos=\"relleno\"")));
 }
 
 void CrimsonGlassServiceTest::applyIsIdempotent()

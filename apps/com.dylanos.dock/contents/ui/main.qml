@@ -25,23 +25,29 @@ PlasmoidItem {
         || Plasmoid.location === PlasmaCore.Types.TopEdge
     readonly property bool motionEnabled: Kirigami.Units.longDuration > 0
 
-    readonly property int configuredIconSize: Plasmoid.configuration.iconSize !== 48
-        ? Plasmoid.configuration.iconSize : Math.round(48 * Plasmoid.configuration.zoomPercent / 100)
-    readonly property int configuredHoverSize: Math.max(configuredIconSize, Plasmoid.configuration.hoverSize)
+    // Tamaños de la referencia (1920x1080) a escala de la pantalla, como la
+    // altura del panel que fija el layout de DylanOS.
+    readonly property real escala: Screen.width > 0 && Screen.height > 0
+        ? Math.max(0.4, Math.min(2, Math.min(Screen.width / 1920, Screen.height / 1080))) : 1
+    readonly property int configuredIconSize: Math.round((Plasmoid.configuration.iconSize !== 48
+        ? Plasmoid.configuration.iconSize : 48 * Plasmoid.configuration.zoomPercent / 100) * escala)
+    readonly property int configuredHoverSize: Math.max(configuredIconSize,
+        Math.round(Plasmoid.configuration.hoverSize * escala))
     readonly property int itemCount: tasksModel.count + 1
-    readonly property int spacing: Plasmoid.configuration.iconSpacing
-    readonly property int padding: Plasmoid.configuration.dockPadding
-    readonly property int separatorWidth: 20
+    readonly property int spacing: Math.round(Plasmoid.configuration.iconSpacing * escala)
+    readonly property int padding: Math.round(Plasmoid.configuration.dockPadding * escala)
+    readonly property int separatorWidth: Math.round(20 * escala)
     readonly property real cellWidth: Motion.slotWidth(configuredIconSize, configuredHoverSize)
     readonly property real naturalWidth: itemCount * cellWidth + (itemCount + 1) * spacing
         + separatorWidth + 2 * padding
     readonly property real fit: Screen.width > 0 ? Math.min(1, Math.max(1, Screen.width - 32) / naturalWidth) : 1
+    readonly property int iconBottomMargin: Math.round((root.inPanel ? 10 : 16) * escala)
     readonly property int reflectHeight: Plasmoid.configuration.showReflection ? 10 : 0
 
     Layout.minimumWidth: Math.ceil(naturalWidth * fit)
     Layout.preferredWidth: Layout.minimumWidth
     Layout.maximumWidth: Layout.minimumWidth
-    Layout.minimumHeight: Math.ceil(configuredHoverSize * fit) + 16 + reflectHeight
+    Layout.minimumHeight: Math.ceil(configuredHoverSize * fit) + root.iconBottomMargin + reflectHeight
     Layout.preferredHeight: Layout.minimumHeight
 
     TaskManager.VirtualDesktopInfo { id: desktops }
@@ -130,6 +136,9 @@ PlasmoidItem {
             implicitWidth: root.Layout.minimumWidth
             implicitHeight: root.Layout.minimumHeight
             DockSurface {
+                // El panel de Plasma ya tiene vidrio nativo y máscara KWin.
+                // Dibujar la placa QML encima crearía un segundo contorno.
+                visible: !root.inPanel
                 anchors.fill: parent
                 radius: Plasmoid.configuration.cornerRadius
                 dark: root.dark
@@ -150,6 +159,7 @@ PlasmoidItem {
                 hoverSize: root.configuredHoverSize * root.fit
                 slotWidth: root.cellWidth * root.fit
                 motionEnabled: root.motionEnabled
+                iconBottomMargin: root.iconBottomMargin
 
                 Repeater {
                     model: tasksModel
@@ -217,7 +227,7 @@ PlasmoidItem {
                     Rectangle {
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottom: parent.bottom
-                        anchors.bottomMargin: 20
+                        anchors.bottomMargin: iconRow.iconBottomMargin + 4
                         width: 1
                         height: iconRow.iconSize * 0.86
                         radius: 0.5

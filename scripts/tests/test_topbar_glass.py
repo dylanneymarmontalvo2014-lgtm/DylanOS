@@ -12,8 +12,8 @@ class TopbarGlassTest(unittest.TestCase):
     def test_north_frame_uses_translucency_and_opaque_blur_masks(self):
         for style in ("DylanOS-Crimson", "DylanOS-Crimson-Glass"):
             for rel, opacity, dock_opacity in (
-                ("widgets/panel-background.svg", 0.48, 0.51),
-                ("translucent/widgets/panel-background.svg", 0.4, 0.42),
+                ("widgets/panel-background.svg", 0.36, 0.42),
+                ("translucent/widgets/panel-background.svg", 0.29, 0.34),
             ):
                 with self.subTest(style=style, file=rel):
                     root = ET.parse(ROOT / "themes/plasma" / style / rel).getroot()
@@ -38,7 +38,8 @@ class TopbarGlassTest(unittest.TestCase):
         # más gruesa en cada inicio de sesión.
         import re
         layout = (ROOT / "themes/lookandfeel/org.dylanos.crimson/contents/layouts/org.kde.plasma.desktop-layout.js").read_text()
-        alto = int(re.search(r"var altoBarra = (\d+);", layout).group(1))
+        # La barra se escala con la pantalla y nunca baja de este mínimo.
+        alto = int(re.search(r"var altoBarra = Math\.max\((\d+),", layout).group(1))
         for style in ("DylanOS-Crimson", "DylanOS-Crimson-Glass"):
             for rel in ("widgets/panel-background.svg", "translucent/widgets/panel-background.svg"):
                 with self.subTest(style=style, file=rel):

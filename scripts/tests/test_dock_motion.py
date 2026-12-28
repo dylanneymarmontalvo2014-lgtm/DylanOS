@@ -90,4 +90,4 @@ class DockStagingTest(unittest.TestCase):
             self.assertTrue((dock / "contents/config/main.xml").is_file())
             layout = root / "usr/share/plasma/look-and-feel/org.dylanos.crimson/contents/layouts/org.kde.plasma.desktop-layout.js"
             self.assertIn('dock.addWidget("com.dylanos.dock")', layout.read_text())
-            self.assertIn('dock.height = 112;', layout.read_text())
+            self.assertIn('dock.height = Math.round(112 * escala);', layout.read_text())

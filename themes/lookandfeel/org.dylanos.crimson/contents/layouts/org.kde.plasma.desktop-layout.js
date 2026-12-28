@@ -1,6 +1,6 @@
 // Initial layout for new profiles. Never remove an existing user's panels.
 //
-// Barra superior continua inspirada en la referencia: aplicación y atajos,
+// Barra superior continua inspirada en la referencia: aplicación activa,
 // fecha centrada y controles reales del sistema a la derecha.
 var allDesktops = desktops();
 for (var i = 0; i < allDesktops.length; i++) {
@@ -10,7 +10,14 @@ for (var i = 0; i < allDesktops.length; i++) {
     desktop.writeConfig("Image", "file:///usr/share/wallpapers/DylanOS/DylanOS-Dark.png");
 }
 
-var altoBarra = 26;
+// Tamaños de la referencia (1920x1080) a escala de la pantalla detectada.
+var pantallaInicial = (typeof screenGeometry === "function") ? screenGeometry(0) : null;
+var escala = 1;
+if (pantallaInicial && pantallaInicial.width > 0 && pantallaInicial.height > 0) {
+    escala = Math.max(0.4, Math.min(2, Math.min(pantallaInicial.width / 1920, pantallaInicial.height / 1080)));
+}
+// La barra no baja de 20 px: por debajo el menú y la bandeja no caben.
+var altoBarra = Math.max(20, Math.round(26 * escala));
 var superior = new Panel;
 superior.location = "top";
 superior.height = altoBarra;
@@ -46,7 +53,7 @@ var botones = ["org.kde.plasma.battery", "org.kde.plasma.bluetooth",
 
 var dock = new Panel;
 dock.location = "bottom";
-dock.height = 112;
+dock.height = Math.round(112 * escala);
 dock.alignment = "center";
 dock.lengthMode = "fit";
 dock.floating = true;

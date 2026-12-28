@@ -88,8 +88,8 @@ QVariantMap CrimsonGlassService::defaultSettings()
         {QStringLiteral("cornerRadius"), 18},
         {QStringLiteral("accent"), QStringLiteral("#DC143C")},
         {QStringLiteral("mode"), QStringLiteral("automatic")},
-        {QStringLiteral("panelTransparency"), 72},
-        {QStringLiteral("dockTransparency"), 78},
+        {QStringLiteral("panelTransparency"), 90},
+        {QStringLiteral("dockTransparency"), 100},
         {QStringLiteral("menuTransparency"), 70},
         {QStringLiteral("windowEffects"), true},
         {QStringLiteral("backgroundBlur"), true},
@@ -428,8 +428,25 @@ bool CrimsonGlassService::writeUserPlasmaTheme() const
         const double requested = 1.0 - transparency / 100.0 * 0.45 * intensity;
         return constrained ? std::max(0.88, requested) : std::max(0.55, requested);
     };
-    const double panelOpacity = materialOpacity(
-        m_settings.value(QStringLiteral("panelTransparency")).toInt());
+    const int panelTransparency = m_settings.value(QStringLiteral("panelTransparency")).toInt();
+    const double panelOpacity = materialOpacity(panelTransparency);
+    const int dockTransparency = m_settings.value(QStringLiteral("dockTransparency")).toInt();
+    // El dock nativo es una única superficie; su propio control gobierna
+    // el relleno y no el ajuste de la barra norte.
+    const double dockGlassOpacity = materialOpacity(dockTransparency) * 0.50;
+    const double dockNormalOpacity = dockTransparency >= 55 ? dockGlassOpacity : 0.96;
+    // El panel norte es una superficie delgada, no una ventana de aplicaciones.
+    // Un valor de transparencia del 72 % debe permitir ver el fondo (~42 %
+    // de relleno), incluso si la GPU no soporta blur. Solo los efectos
+    // costosos se degradan; no convertir la barra esbelta en un bloque opaco.
+    const double requestedNorth = std::clamp(
+        0.94 - panelTransparency / 100.0 * 0.78 * (0.75 + 0.25 * intensity),
+        0.18, 0.94);
+    const double northGlassOpacity = constrained ? std::max(0.42, requestedNorth) : requestedNorth;
+    // Plasma puede resolver el marco normal aun con modo translúcido.
+    // Conservar el vidrio en ambos recursos mientras esté elegido, pero
+    // respetar la elección opaca/adaptativa del usuario.
+    const double northNormalOpacity = panelTransparency >= 55 ? northGlassOpacity : 0.96;
     const double menuOpacity = materialOpacity(
         m_settings.value(QStringLiteral("menuTransparency")).toInt());
     const double reflectionOpacity = m_settings.value(QStringLiteral("reflections")).toInt()
@@ -477,7 +494,7 @@ bool CrimsonGlassService::writeUserPlasmaTheme() const
     // (scripts/gen-panel-background.py). Se copia el SVG del estilo del
     // sistema y solo cambia la opacidad del relleno; si no está instalado, se
     // usa el marco redondeado de siempre.
-    const auto panel = [&](double opacity) {
+    const auto panel = [&](double opacity, double northOpacity, double nativeDockOpacity) {
         const QString path = QStandardPaths::locate(QStandardPaths::GenericDataLocation,
             QStringLiteral("plasma/desktoptheme/DylanOS-Crimson/translucent/widgets/panel-background.svg"));
         QFile source(path);
@@ -488,14 +505,18 @@ bool CrimsonGlassService::writeUserPlasmaTheme() const
             QStringLiteral("fill-opacity=\"[0-9.]+\"(?= data-dylanos=\"relleno\")"));
         if (!svg.contains(fill))
             return frame(opacity);
-        svg.replace(fill, QStringLiteral("fill-opacity=\"%1\"").arg(decimal(opacity)));
+        static const QRegularExpression topFill(
+            QStringLiteral("fill-opacity=\"[0-9.]+\"(?= data-dylanos=\"relleno-superior\")"));
+        const double dockOpacity = svg.contains(topFill) ? nativeDockOpacity : opacity;
+        svg.replace(fill, QStringLiteral("fill-opacity=\"%1\"").arg(decimal(dockOpacity)));
+        svg.replace(topFill, QStringLiteral("fill-opacity=\"%1\"").arg(decimal(northOpacity)));
         return svg;
     };
     bool ok = writeText(root + QStringLiteral("/metadata.json"), metadata);
     ok = writeText(root + QStringLiteral("/widgets/panel-background.svg"),
-                   panel(std::max(0.96, panelOpacity))) && ok;
+                   panel(std::max(0.96, panelOpacity), northNormalOpacity, dockNormalOpacity)) && ok;
     ok = writeText(root + QStringLiteral("/translucent/widgets/panel-background.svg"),
-                   panel(panelOpacity)) && ok;
+                   panel(panelOpacity, northGlassOpacity, dockGlassOpacity)) && ok;
     ok = writeText(root + QStringLiteral("/dialogs/background.svg"),
                    frame(std::max(0.96, menuOpacity))) && ok;
     ok = writeText(root + QStringLiteral("/translucent/dialogs/background.svg"),

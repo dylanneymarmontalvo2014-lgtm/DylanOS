@@ -53,7 +53,8 @@ assert.equal(bottom.length, 1);
 assert.equal(top[0].floating, false);
 assert.equal(top[0].lengthMode, 'fill');
 assert.equal(top[0].hiding, 'letwindowscover');
-assert.equal(top[0].height, 26);
+// 1280x800: escala 2/3 de la referencia; la barra no baja de 20 px.
+assert.equal(top[0].height, 20);
 assert.deepEqual(top[0].widgets.map(w => w.type), [
   'org.kde.plasma.panelspacer',
   'org.kde.plasma.kicker', 'com.dylanos.activeapp',
@@ -77,7 +78,7 @@ assert.equal(dock.alignment, 'center');
 assert.equal(dock.lengthMode, 'fit');
 assert.equal(dock.floating, true);
 assert.equal(dock.hiding, 'dodgewindows');
-assert.equal(dock.height, 112);
+assert.equal(dock.height, Math.round(112 * 1280 / 1920));
 assert.deepEqual(dock.widgets.map(w => w.type), ['com.dylanos.dock']);
 assert.equal(dock.widgets[0].settings.profile, 'crimson');
 // La bandeja esconde los controles ya presentes arriba; escribe
@@ -91,6 +92,11 @@ assert(inner.order.indexOf('hiddenItems') < inner.order.lastIndexOf('extraItems'
 // El layout no pone accesos en el escritorio: el script de usuario decide
 // entre sesión live y sistema instalado al iniciar Plasma.
 assert.equal(screens[1].widgets.length, 0);
+// A la resolución de la referencia los paneles miden exactamente lo del render.
+const ref = run({gridUnit: 18}, {0: {x: 0, y: 0, width: 1920, height: 1080},
+                                 1: {x: 0, y: 0, width: 1920, height: 1080}});
+assert.equal(ref.panels.find(p => p.location === 'top').height, 26);
+assert.equal(ref.panels.find(p => p.location === 'bottom').height, 112);
 assert.equal(screens[0].widgets.length, 0);
 assert(!screens[0].settings['ItemGeometries-1280x800']);
 // Sin geometría de pantalla no se añaden los accesos y el script no falla.

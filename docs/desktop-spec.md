@@ -142,3 +142,20 @@ Diferencias que quedan (ver capturas/99-comparacion.png):
 - Música: ⏮ y ⏭ salen como glifo ausente; ninguna fuente de la ISO tiene
   U+23EE/U+23ED (en el equipo del render las aportan `fonts-symbola` y
   `fonts-noto-core`).
+
+## 7. Ajustes pedidos después de la validación
+
+Cambios solicitados sobre la referencia (se apartan del render a propósito):
+
+- Barra superior sin el botón «Atajos»: solo el nombre de la app activa.
+- `fonts-symbola` en la ISO: el widget de música muestra ⏮ y ⏭.
+- Escala por resolución: con `s = min(ancho/1920, alto/1080)` (entre 0,4 y 2)
+  la barra superior mide `max(20, 26·s)`, el dock `112·s` (iconos, espaciado y
+  relleno a escala) y los accesos y tarjetas usan las geometrías del render
+  multiplicadas por `s`. A 1920 × 1080 todo coincide con la tabla anterior.
+  Captura a 1366 × 768: `capturas/06-escala-1366x768.png`.
+- Vidrio más transparente: relleno del dock 0,43 → 0,34 y de la barra
+  superior 0,42 → 0,29 (Crimson Glass: transparencia 90/100 y vidrio del dock
+  ×0,50).
+- Dock 4 px más abajo: queda a 2 px del borde inferior (y 966–1077 a
+  1920 × 1080). Captura: `capturas/05-ajustes-1920x1080.png`.
