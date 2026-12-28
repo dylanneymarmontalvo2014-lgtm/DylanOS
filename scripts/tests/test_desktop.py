@@ -53,15 +53,23 @@ assert.equal(bottom.length, 1);
 assert.equal(top[0].floating, false);
 assert.equal(top[0].lengthMode, 'fill');
 assert.equal(top[0].hiding, 'letwindowscover');
-assert.equal(top[0].height, 42);
+assert.equal(top[0].height, 26);
 assert.deepEqual(top[0].widgets.map(w => w.type), [
+  'org.kde.plasma.panelspacer',
   'org.kde.plasma.kicker', 'com.dylanos.activeapp',
   'org.kde.plasma.panelspacer', 'com.dylanos.topclock',
-  'org.kde.plasma.panelspacer', 'org.kde.plasma.networkmanagement',
-  'org.kde.plasma.bluetooth', 'org.kde.plasma.battery',
-  'com.dylanos.controlcenter', 'org.kde.plasma.volume',
-  'org.kde.plasma.notifications', 'org.kde.plasma.systemtray']);
-assert.equal(top[0].widgets[0].settings.icon, 'distributor-logo-dylanos');
+  'org.kde.plasma.panelspacer', 'org.kde.plasma.systemtray',
+  'org.kde.plasma.battery', 'org.kde.plasma.bluetooth',
+  'org.kde.plasma.networkmanagement', 'org.kde.plasma.volume',
+  'org.kde.plasma.notifications', 'com.dylanos.controlcenter',
+  'org.kde.plasma.panelspacer']);
+// Separadores fijos de 2 px en los extremos (+4 px de espaciado de Plasma):
+// la barra de 26 px no admite relleno lateral del tema.
+for (const i of [0, 13]) {
+  assert.equal(top[0].widgets[i].settings.expanding, false);
+  assert.equal(top[0].widgets[i].settings.length, 2);
+}
+assert.equal(top[0].widgets[1].settings.icon, 'distributor-logo-dylanos');
 assert(!top[0].widgets.some(w => w.type === 'org.kde.plasma.pager' || w.type === 'com.dylanos.isla'));
 // Dock inferior: flotante, centrado, ajustado a su contenido y con autoocultado.
 const dock = bottom[0];
@@ -69,26 +77,22 @@ assert.equal(dock.alignment, 'center');
 assert.equal(dock.lengthMode, 'fit');
 assert.equal(dock.floating, true);
 assert.equal(dock.hiding, 'dodgewindows');
-assert.equal(dock.height, 120);
+assert.equal(dock.height, 112);
 assert.deepEqual(dock.widgets.map(w => w.type), ['com.dylanos.dock']);
 assert.equal(dock.widgets[0].settings.profile, 'crimson');
 // La bandeja esconde los controles ya presentes arriba; escribe
 // hiddenItems antes que extraItems, porque solo relee al cambiar extraItems.
-const inner = top[0].widgets.find(w => w.type === 'org.kde.plasma.systemtray').inner;
-assert.equal(inner.settings.extraItems, 'org.kde.plasma.brightness,org.kde.plasma.clipboard');
+const inner = top[0].widgets[6].inner;
+// Sin applets extra: la referencia no tiene flecha de elementos ocultos.
+assert.equal(inner.settings.extraItems, '');
 assert(inner.settings.hiddenItems.includes('org.kde.plasma.volume'));
-assert(inner.settings.hiddenItems.includes('org.kde.plasma.brightness'));
+assert(!inner.settings.hiddenItems.includes('org.kde.plasma.brightness'));
 assert(inner.order.indexOf('hiddenItems') < inner.order.lastIndexOf('extraItems'));
-// El reloj Órbita va a la derecha del primer escritorio, dentro de la pantalla.
+// El layout no pone accesos en el escritorio: el script de usuario decide
+// entre sesión live y sistema instalado al iniciar Plasma.
 assert.equal(screens[1].widgets.length, 0);
-assert.equal(screens[0].widgets.length, 1);
-const orbita = screens[0].widgets[0];
-assert.equal(orbita.type, 'com.dylanos.desktop-shortcuts');
-const [x, y, w, h] = orbita.geometry;
-assert(x >= 0 && x + w < 640, 'los accesos deben ir a la izquierda: ' + orbita.geometry);
-// Los accesos comienzan bajo la barra superior.
-assert(y >= 42 && y + h <= 800 - 124, 'los accesos chocan con la barra o el dock: ' + orbita.geometry);
-assert(screens[0].settings['ItemGeometries-1280x800'].startsWith('Applet-' + orbita.id + ':'));
+assert.equal(screens[0].widgets.length, 0);
+assert(!screens[0].settings['ItemGeometries-1280x800']);
 // Sin geometría de pantalla no se añaden los accesos y el script no falla.
 const fallback = run({gridUnit: 18});
 for (const s of fallback.screens) assert.equal(s.widgets.length, 0);

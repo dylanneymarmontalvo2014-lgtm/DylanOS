@@ -32,8 +32,9 @@ PlasmoidItem {
     Component.onCompleted: SystemStatus.setMonitoringActive(root.expanded)
 
     compactRepresentation: Item {
-        Layout.minimumWidth: 38
-        Layout.minimumHeight: 26
+        // Mismo paso que los iconos de la bandeja (referencia: 30 px).
+        Layout.minimumWidth: 27
+        Layout.minimumHeight: 22
 
         // El centro de control tiene su icono propio junto a las notificaciones.
         Rectangle {
@@ -42,11 +43,36 @@ PlasmoidItem {
             color: mouseArea.containsMouse || root.expanded ? "#4433222A" : "transparent"
             anchors.centerIn: parent
 
-            Kirigami.Icon {
+            // Deslizadores dibujados: no dependen del tema de iconos instalado.
+            Item {
                 anchors.centerIn: parent
-                width: 19; height: 19
-                source: "configure"
-                color: "#FFFFFF"
+                width: 16; height: 14
+
+                Repeater {
+                    model: [{ y: 3, knob: 10 }, { y: 10, knob: 3 }]
+                    delegate: Item {
+                        required property var modelData
+                        width: parent.width
+                        height: 6
+                        y: modelData.y - 3
+
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width
+                            height: 1.6
+                            radius: 0.8
+                            color: "#FFFFFF"
+                        }
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            x: modelData.knob - width / 2
+                            width: 6; height: 6; radius: 3
+                            color: "#0A0A0A"
+                            border.width: 1.6
+                            border.color: "#FFFFFF"
+                        }
+                    }
+                }
             }
         }
 

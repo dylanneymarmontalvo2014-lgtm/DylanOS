@@ -10,8 +10,7 @@ for (var i = 0; i < allDesktops.length; i++) {
     desktop.writeConfig("Image", "file:///usr/share/wallpapers/DylanOS/DylanOS-Dark.png");
 }
 
-var panelUnit = (typeof gridUnit === "number" && gridUnit > 0) ? gridUnit : 18;
-var altoBarra = 42;
+var altoBarra = 26;
 var superior = new Panel;
 superior.location = "top";
 superior.height = altoBarra;
@@ -19,6 +18,18 @@ superior.floating = false;
 superior.lengthMode = "fill";
 superior.hiding = "letwindowscover";
 superior.opacity = "translucent";
+
+// Una barra de 26 px no admite relleno lateral del tema (Plasma lo limita a
+// 2 px): logo y bandeja quedan 6 px más adentro con separadores fijos de 2 px
+// (Plasma suma 4 px de espaciado entre applets).
+function separador(panel, largo) {
+    var hueco = panel.addWidget("org.kde.plasma.panelspacer");
+    hueco.currentConfigGroup = ["General"];
+    hueco.writeConfig("expanding", false);
+    hueco.writeConfig("length", largo);
+    return hueco;
+}
+separador(superior, 2);
 
 // Kicker ofrece el menú de aplicaciones compacto, con el logo oficial.
 var launcher = superior.addWidget("org.kde.plasma.kicker");
@@ -29,17 +40,13 @@ superior.addWidget("org.kde.plasma.panelspacer");
 superior.addWidget("com.dylanos.topclock");
 superior.addWidget("org.kde.plasma.panelspacer");
 
-var botones = ["org.kde.plasma.networkmanagement", "org.kde.plasma.bluetooth",
-               "org.kde.plasma.battery", "com.dylanos.controlcenter",
-               "org.kde.plasma.volume", "org.kde.plasma.notifications"];
-for (var b = 0; b < botones.length; b++) {
-    superior.addWidget(botones[b]);
-}
+var botones = ["org.kde.plasma.battery", "org.kde.plasma.bluetooth",
+               "org.kde.plasma.networkmanagement", "org.kde.plasma.volume",
+               "org.kde.plasma.notifications", "com.dylanos.controlcenter"];
 
-// Dock Crimson Glass: los lanzadores y la papelera forman un único applet.
 var dock = new Panel;
 dock.location = "bottom";
-dock.height = 120;
+dock.height = 112;
 dock.alignment = "center";
 dock.lengthMode = "fit";
 dock.floating = true;
@@ -59,30 +66,20 @@ var dentro = (idBandeja && typeof desktopById === "function") ? desktopById(idBa
 if (dentro) {
     dentro.currentConfigGroup = ["General"];
     var arriba = botones.concat(["org.kde.plasma.mediacontroller"]);
-    var extra = String(dentro.readConfig("extraItems") || "").split(",").filter(function (item) {
-        return item.length > 0 && arriba.indexOf(item) < 0;
-    });
-    dentro.writeConfig("hiddenItems", arriba.concat(extra).join(","));
+    dentro.writeConfig("hiddenItems", arriba.join(","));
+    // La referencia no tiene flecha de elementos ocultos: la bandeja no carga
+    // applets extra (brillo, pantalla, discos, teclado). El brillo vive en el
+    // Centro de control y la pantalla en DylanOS Configuration.
     // extraItems va al último: la bandeja ya cargó su configuración al
     // crearse y solo la vuelve a leer (con hiddenItems) cuando cambia esta
     // lista. Al revés, en el primer inicio se colaban el brillo y el teclado.
-    dentro.writeConfig("extraItems", extra.join(","));
+    dentro.writeConfig("extraItems", "");
 }
 
-// La barra superior reserva una sola franja del escritorio.
-var reservaArriba = altoBarra;
+// El escritorio live queda sin accesos. En el sistema instalado, el autostart
+// ejecuta dylanos-widget-layout una vez por usuario para añadirlos.
 
-// Accesos de la referencia: solo en el primer escritorio, a la izquierda.
-if (allDesktops.length > 0 && typeof screenGeometry === "function") {
-    var escritorio = allDesktops[0];
-    var pantalla = screenGeometry(escritorio.screen);
-    if (pantalla && pantalla.width > 0 && pantalla.height > 0) {
-        var x = Math.round(panelUnit * 2);
-        var y = reservaArriba + Math.round(panelUnit);
-        var accesos = escritorio.addWidget("com.dylanos.desktop-shortcuts", x, y, 112, 420);
-        var geometria = "Applet-" + accesos.id + ":" + x + "," + y + ",112,420,0;";
-        escritorio.currentConfigGroup = [];
-        escritorio.writeConfig("ItemGeometries-" + pantalla.width + "x" + pantalla.height, geometria);
-        escritorio.writeConfig("ItemGeometriesHorizontal", geometria);
-    }
+for (var b = 0; b < botones.length; b++) {
+    superior.addWidget(botones[b]);
 }
+separador(superior, 2);

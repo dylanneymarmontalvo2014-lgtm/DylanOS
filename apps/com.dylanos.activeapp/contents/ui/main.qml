@@ -20,7 +20,7 @@ PlasmoidItem {
     property bool canClose: false
     property bool isMaximized: false
     property bool isKeepAbove: false
-    property real requestedWidth: 192
+    property real requestedWidth: 120
 
     P5Support.DataSource {
         id: shortcutRunner
@@ -62,162 +62,189 @@ PlasmoidItem {
 
     Layout.fillWidth: false
     Layout.fillHeight: true
-    Layout.minimumWidth: 192
+    Layout.minimumWidth: 120
     Layout.maximumWidth: 4096
-    Layout.preferredWidth: Math.min(Math.max(root.requestedWidth, 192), 4096)
+    Layout.preferredWidth: Math.min(Math.max(root.requestedWidth, 120), 4096)
 
-    preferredRepresentation: fullRepresentation
-    fullRepresentation: Item {
-        id: container
-        implicitWidth: Math.max(192, contentRow.implicitWidth + 20)
-        implicitHeight: parent ? parent.height : 42
-        onImplicitWidthChanged: root.requestedWidth = implicitWidth
-        Component.onCompleted: root.requestedWidth = implicitWidth
+    compactRepresentation: activeAppContent
+    fullRepresentation: activeAppContent
 
-        RowLayout {
-            id: contentRow
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: 8
-            anchors.rightMargin: 8
-            spacing: 12
+    Component {
+        id: activeAppContent
 
-            Text {
-                id: titleLabel
-                text: root.activeAppName
-                font.bold: true
-                font.pixelSize: 15
-                font.family: "Inter"
-                color: PlasmaCore.Theme.textColor
-                verticalAlignment: Text.AlignVCenter
-                elide: Text.ElideRight
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-            }
+        Item {
+            id: container
+            implicitWidth: Math.max(120, contentRow.implicitWidth + 16)
+            implicitHeight: parent ? parent.height : 42
+            onImplicitWidthChanged: root.requestedWidth = implicitWidth
+            Component.onCompleted: root.requestedWidth = implicitWidth
 
-            QQC2.ToolButton {
-                id: shortcutsButton
-                text: "Atajos"
-                font.pixelSize: 14
-                font.family: "Inter"
-                Accessible.name: "Atajos de la aplicación activa"
-                Layout.preferredHeight: 30
-                onClicked: shortcutsMenu.open()
+            RowLayout {
+                id: contentRow
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.leftMargin: 5
+                anchors.rightMargin: 8
+                spacing: 10
 
-                background: Rectangle {
-                    radius: 6
-                    color: shortcutsButton.down ? "#9c0b28"
-                        : shortcutsButton.hovered ? "#332f2026" : "transparent"
+                Text {
+                    id: titleLabel
+                    text: root.activeAppName
+                    font.bold: true
+                    font.pixelSize: 13
+                    font.family: "Inter"
+                    color: PlasmaCore.Theme.textColor
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                    Layout.fillWidth: false
+                    Layout.minimumWidth: implicitWidth
+                    Layout.alignment: Qt.AlignVCenter
                 }
 
-                contentItem: RowLayout {
-                    spacing: 5
-                    Text {
-                        text: "Atajos"
-                        color: PlasmaCore.Theme.textColor
-                        font.pixelSize: 14
-                        font.family: "Inter"
-                    }
-                    Text {
-                        text: "⌄"
-                        color: PlasmaCore.Theme.disabledTextColor
-                        font.pixelSize: 14
-                    }
-                }
+                QQC2.ToolButton {
+                    id: shortcutsButton
+                    text: "Atajos"
+                    font.pixelSize: 13
+                    font.family: "Inter"
+                    Accessible.name: "Atajos de la aplicación activa"
+                    Layout.preferredHeight: 22
+                    Layout.alignment: Qt.AlignVCenter
+                    topPadding: 0
+                    bottomPadding: 0
+                    leftPadding: 6
+                    rightPadding: 6
+                    onClicked: shortcutsMenu.open()
 
-                QQC2.Menu {
-                    id: shortcutsMenu
-                    y: shortcutsButton.height
+                    background: Rectangle {
+                        radius: 6
+                        color: shortcutsButton.down ? "#9c0b28"
+                            : shortcutsButton.hovered ? "#332f2026" : "transparent"
+                    }
 
-                    QQC2.MenuItem {
-                        text: "Configuración del navegador"
-                        visible: root.isGeckoBrowser
-                        onTriggered: root.openBrowserPage("about:preferences")
+                    // El estilo de Qt puede añadir padding asimétrico al ToolButton.
+                    // Centrar las etiquetas en su área de contenido de 22 px.
+                    contentItem: Item {
+                        implicitWidth: labels.implicitWidth
+                        implicitHeight: labels.implicitHeight
+
+                        Row {
+                            id: labels
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 5
+
+                            Text {
+                                id: shortcutsLabel
+                                text: "Atajos"
+                                anchors.verticalCenter: parent.verticalCenter
+                                color: PlasmaCore.Theme.textColor
+                                font.pixelSize: 13
+                                font.family: "Inter"
+                            }
+                            Text {
+                                text: "⌄"
+                                anchors.verticalCenter: parent.verticalCenter
+                                color: PlasmaCore.Theme.disabledTextColor
+                                font.pixelSize: 13
+                                font.family: "Inter"
+                            }
+                        }
                     }
-                    QQC2.MenuItem {
-                        text: "Descargas"
-                        visible: root.isGeckoBrowser
-                        onTriggered: root.openBrowserPage("about:downloads")
-                    }
-                    QQC2.MenuItem {
-                        text: "Complementos"
-                        visible: root.isGeckoBrowser
-                        onTriggered: root.openBrowserPage("about:addons")
-                    }
-                    QQC2.MenuItem {
-                        text: "Configuración avanzada"
-                        visible: root.isGeckoBrowser
-                        onTriggered: root.openBrowserPage("about:config")
-                    }
-                    QQC2.MenuItem {
-                        text: "Red e Internet"
-                        visible: root.isConfiguration
-                        onTriggered: shortcutRunner.connectSource("dylanos-configuration --page network")
-                    }
-                    QQC2.MenuItem {
-                        text: "Personalización"
-                        visible: root.isConfiguration
-                        onTriggered: shortcutRunner.connectSource("dylanos-configuration --page personalization")
-                    }
-                    QQC2.MenuItem {
-                        text: "Pantalla"
-                        visible: root.isConfiguration
-                        onTriggered: shortcutRunner.connectSource("dylanos-configuration --page display")
-                    }
-                    QQC2.MenuItem {
-                        text: "Sonido"
-                        visible: root.isConfiguration
-                        onTriggered: shortcutRunner.connectSource("dylanos-configuration --page sound")
-                    }
-                    QQC2.MenuItem {
-                        text: "Carpeta personal"
-                        visible: root.isExplorer
-                        onTriggered: shortcutRunner.connectSource("dylanos-explorer")
-                    }
-                    QQC2.MenuItem {
-                        text: "Papelera"
-                        visible: root.isExplorer
-                        onTriggered: shortcutRunner.connectSource("dylanos-explorer --path trash:/")
-                    }
-                    QQC2.MenuSeparator { visible: (root.isGeckoBrowser || root.isConfiguration || root.isExplorer) && root.hasActiveTask }
-                    QQC2.MenuItem {
-                        text: "Configuración de DylanOS"
-                        visible: !root.hasActiveTask
-                        onTriggered: shortcutRunner.connectSource("dylanos-configuration")
-                    }
-                    QQC2.MenuItem {
-                        text: "Archivos"
-                        visible: !root.hasActiveTask
-                        onTriggered: shortcutRunner.connectSource("dylanos-explorer")
-                    }
-                    QQC2.MenuItem {
-                        text: "Nueva ventana"
-                        visible: root.hasActiveTask
-                        onTriggered: root.actionNewInstance()
-                    }
-                    QQC2.MenuItem {
-                        text: "Minimizar"
-                        visible: root.hasActiveTask
-                        enabled: root.canMinimize
-                        onTriggered: root.actionMinimize()
-                    }
-                    QQC2.MenuItem {
-                        text: root.isMaximized ? "Restaurar tamaño" : "Maximizar"
-                        visible: root.hasActiveTask
-                        enabled: root.canMaximize
-                        onTriggered: root.actionMaximize()
-                    }
-                    QQC2.MenuItem {
-                        text: root.isKeepAbove ? "Desactivar siempre visible" : "Mantener siempre encima"
-                        visible: root.hasActiveTask
-                        onTriggered: root.actionKeepAbove()
-                    }
-                    QQC2.MenuItem {
-                        text: "Cerrar ventana"
-                        visible: root.hasActiveTask
-                        enabled: root.canClose
-                        onTriggered: root.actionClose()
+
+                    QQC2.Menu {
+                        id: shortcutsMenu
+                        y: shortcutsButton.height
+
+                        QQC2.MenuItem {
+                            text: "Configuración del navegador"
+                            visible: root.isGeckoBrowser
+                            onTriggered: root.openBrowserPage("about:preferences")
+                        }
+                        QQC2.MenuItem {
+                            text: "Descargas"
+                            visible: root.isGeckoBrowser
+                            onTriggered: root.openBrowserPage("about:downloads")
+                        }
+                        QQC2.MenuItem {
+                            text: "Complementos"
+                            visible: root.isGeckoBrowser
+                            onTriggered: root.openBrowserPage("about:addons")
+                        }
+                        QQC2.MenuItem {
+                            text: "Configuración avanzada"
+                            visible: root.isGeckoBrowser
+                            onTriggered: root.openBrowserPage("about:config")
+                        }
+                        QQC2.MenuItem {
+                            text: "Red e Internet"
+                            visible: root.isConfiguration
+                            onTriggered: shortcutRunner.connectSource("dylanos-configuration --page network")
+                        }
+                        QQC2.MenuItem {
+                            text: "Personalización"
+                            visible: root.isConfiguration
+                            onTriggered: shortcutRunner.connectSource("dylanos-configuration --page personalization")
+                        }
+                        QQC2.MenuItem {
+                            text: "Pantalla"
+                            visible: root.isConfiguration
+                            onTriggered: shortcutRunner.connectSource("dylanos-configuration --page display")
+                        }
+                        QQC2.MenuItem {
+                            text: "Sonido"
+                            visible: root.isConfiguration
+                            onTriggered: shortcutRunner.connectSource("dylanos-configuration --page sound")
+                        }
+                        QQC2.MenuItem {
+                            text: "Carpeta personal"
+                            visible: root.isExplorer
+                            onTriggered: shortcutRunner.connectSource("dylanos-explorer")
+                        }
+                        QQC2.MenuItem {
+                            text: "Papelera"
+                            visible: root.isExplorer
+                            onTriggered: shortcutRunner.connectSource("dylanos-explorer --path trash:/")
+                        }
+                        QQC2.MenuSeparator { visible: (root.isGeckoBrowser || root.isConfiguration || root.isExplorer) && root.hasActiveTask }
+                        QQC2.MenuItem {
+                            text: "Configuración de DylanOS"
+                            visible: !root.hasActiveTask
+                            onTriggered: shortcutRunner.connectSource("dylanos-configuration")
+                        }
+                        QQC2.MenuItem {
+                            text: "Archivos"
+                            visible: !root.hasActiveTask
+                            onTriggered: shortcutRunner.connectSource("dylanos-explorer")
+                        }
+                        QQC2.MenuItem {
+                            text: "Nueva ventana"
+                            visible: root.hasActiveTask
+                            onTriggered: root.actionNewInstance()
+                        }
+                        QQC2.MenuItem {
+                            text: "Minimizar"
+                            visible: root.hasActiveTask
+                            enabled: root.canMinimize
+                            onTriggered: root.actionMinimize()
+                        }
+                        QQC2.MenuItem {
+                            text: root.isMaximized ? "Restaurar tamaño" : "Maximizar"
+                            visible: root.hasActiveTask
+                            enabled: root.canMaximize
+                            onTriggered: root.actionMaximize()
+                        }
+                        QQC2.MenuItem {
+                            text: root.isKeepAbove ? "Desactivar siempre visible" : "Mantener siempre encima"
+                            visible: root.hasActiveTask
+                            onTriggered: root.actionKeepAbove()
+                        }
+                        QQC2.MenuItem {
+                            text: "Cerrar ventana"
+                            visible: root.hasActiveTask
+                            enabled: root.canClose
+                            onTriggered: root.actionClose()
+                        }
                     }
                 }
             }
