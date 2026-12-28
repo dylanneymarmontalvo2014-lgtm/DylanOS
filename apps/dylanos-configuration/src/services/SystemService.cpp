@@ -46,10 +46,8 @@ SystemService::SystemService(QObject *parent)
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, &SystemService::reloadTheme);
     m_iconTheme = iconThemeName();
 
-    // Precargar datos de forma asíncrona al iniciar
-    QTimer::singleShot(0, this, &SystemService::refreshAudio);
-    QTimer::singleShot(0, this, &SystemService::refreshNetwork);
-    QTimer::singleShot(0, this, &SystemService::refreshBluetooth);
+    // NO precargar audio/network/bluetooth/iconThemes/installedApps/sysInfo al inicio
+    // Se cargan bajo demanda (lazy) cuando la UI los solicita vía *Cached() + refresh*()
 }
 
 bool SystemService::has(const QString &program) const
@@ -91,23 +89,6 @@ void SystemService::launchDetached(const QString &program, const QStringList &ar
         return;
     }
     QProcess::startDetached(program, args);
-}
-
-/* --------------------- Helpers asíncronos --------------------- */
-
-void SystemService::runAsync(const QString &program, const QStringList &args, const QString &tag)
-{
-    if (!has(program)) {
-        emit actionFailed(QStringLiteral("%1 no está instalado").arg(program));
-        return;
-    }
-    QProcess *process = new QProcess(this);
-    process->setProperty("dylanos-async-tag", tag);
-    connect(process, &QProcess::finished, this, [this, process, tag](int code, QProcess::ExitStatus status) {
-        onProcessFinished(tag, code, status);
-        process->deleteLater();
-    });
-    process->start(program, args);
 }
 
 /* --------------------- Helpers asíncronos --------------------- */
@@ -1553,90 +1534,178 @@ void SystemService::onProcessFinished(const QString &tag, int code, QProcess::Ex
         m_bluetoothCache.insert("available", true);
         emit bluetoothChanged();
     }
-}
 
-/* --------------------- Getters cacheados --------------------- */
-
-QVariantMap SystemService::audio() const
-{
-    QVariantMap result = m_audioCache;
-    if (result.isEmpty()) {
-        result.insert("available", false);
+    // --- Lazy-loaded handlers ---
+    else if (tag == "iconThemes:load") {
+        QVariantList list;
+        for (const QString &line : out.split(QLatin1Char('\n'))) {
+            if (line.isEmpty()) continue;
+            const QStringList parts = line.split(QLatin1Char('|'));
+            if (parts.size() == 2) {
+                QVariantMap m;
+                m["display"] = parts[0];
+                m["name"] = parts[1];
+                m["dylanos"] = parts[1].startsWith(QLatin1String("DylanIcons"));
+                list.append(m);
+            }
+        }
+        std::stable_sort(list.begin(), list.end(), [](const QVariant &a, const QVariant &b) {
+            return a.toMap().value("dylanos").toBool() && !b.toMap().value("dylanos").toBool();
+        });
+        m_iconThemesCache = list;
+        m_iconThemesLoaded = true;
+        emit iconThemesChanged();
+    } else if (tag == "installedApps:load") {
+        QVariantList list;
+        for (const QString &line : out.split(QLatin1Char('\n'))) {
+            if (line.isEmpty()) continue;
+            const QStringList parts = line.split(QLatin1Char('|'));
+            if (parts.size() >= 3) {
+                QVariantMap m;
+                m["name"] = parts[0];
+                m["desktop"] = parts[1];
+                m["exec"] = parts[2];
+                list.append(m);
+            }
+        }
+        m_installedAppsCache = list;
+        m_installedAppsLoaded = true;
+        emit installedAppsChanged();
+    } else if (tag == "sysInfo:load") {
+        QVariantMap info;
+        const QStringList parts = out.split(QLatin1Char('|'));
+        for (int i = 0; i < parts.size(); i += 2) {
+            if (i + 1 < parts.size())
+                info[parts[i]] = parts[i + 1];
+        }
+        m_sysInfoCache = info;
+        m_sysInfoLoaded = true;
+        emit sysInfoChanged();
     }
-    return result;
 }
 
-void SystemService::refreshAudio()
+/* ------------------------ Lazy-loaded: Icon Themes ------------------- */
+
+QVariantList SystemService::iconThemesCached() const
 {
-    if (!has(QStringLiteral("pactl"))) {
-        m_audioCache.clear();
-        m_audioCache.insert("available", false);
-        emit audioChanged();
+    return m_iconThemesCache;
+}
+
+void SystemService::refreshIconThemes()
+{
+    if (m_iconThemesLoaded && !m_iconThemesCache.isEmpty()) {
+        emit iconThemesChanged();
         return;
     }
-    m_audioCache.insert("available", true);
-
-    runAsync(QStringLiteral("pactl"), {QStringLiteral("list"), QStringLiteral("sinks")}, QStringLiteral("audio:pactl:sinks"));
-    runAsync(QStringLiteral("pactl"), {QStringLiteral("list"), QStringLiteral("sources")}, QStringLiteral("audio:pactl:sources"));
-    runAsync(QStringLiteral("pactl"), {QStringLiteral("get-default-sink")}, QStringLiteral("audio:pactl:defaultSink"));
-    runAsync(QStringLiteral("pactl"), {QStringLiteral("get-default-source")}, QStringLiteral("audio:pactl:defaultSource"));
-    runAsync(QStringLiteral("pactl"), {QStringLiteral("get-sink-volume"), QStringLiteral("@DEFAULT_SINK@")}, QStringLiteral("audio:pactl:volume"));
-    runAsync(QStringLiteral("pactl"), {QStringLiteral("get-source-volume"), QStringLiteral("@DEFAULT_SOURCE@")}, QStringLiteral("audio:pactl:micVolume"));
-    runAsync(QStringLiteral("pactl"), {QStringLiteral("get-sink-mute"), QStringLiteral("@DEFAULT_SINK@")}, QStringLiteral("audio:pactl:muted"));
-    runAsync(QStringLiteral("pactl"), {QStringLiteral("get-source-mute"), QStringLiteral("@DEFAULT_SOURCE@")}, QStringLiteral("audio:pactl:micMuted"));
+    const QString script = QStringLiteral(
+        "bash -c '"
+        "dirs=\"$HOME/.icons /usr/share/icons /usr/local/share/icons\"; "
+        "for d in $(echo $XDG_DATA_DIRS | tr ':' ' '); do dirs=\"$dirs $d/icons\"; done; "
+        "for dir in $dirs; do "
+        "  [ -d \"$dir\" ] || continue; "
+        "  for entry in \"$dir\"/*/; do "
+        "    [ -e \"$entry/index.theme\" ] || continue; "
+        "    name=$(grep -m1 '^Name=' \"$entry/index.theme\" | cut -d= -f2); "
+        "    hidden=$(grep -m1 '^Hidden=' \"$entry/index.theme\" | cut -d= -f2); "
+        "    [ \"$hidden\" = \"true\" ] && continue; "
+        "    [ -n \"$name\" ] && echo \"$name|$(basename \"$entry\")\"; "
+        "  done; "
+        "done | sort -u'"
+    );
+    runAsync(QStringLiteral("bash"), {QStringLiteral("-c"), script}, QStringLiteral("iconThemes:load"));
 }
 
-QVariantMap SystemService::network() const
+void SystemService::onIconThemesLoaded(const QString &tag, const QVariantList &data)
 {
-    QVariantMap result = m_networkCache;
-    if (result.isEmpty()) {
-        result.insert("available", false);
-        result.insert("wifiEnabled", false);
-        result.insert("networks", QVariantList());
-    }
-    return result;
+    Q_UNUSED(tag);
+    m_iconThemesCache = data;
+    m_iconThemesLoaded = true;
+    emit iconThemesChanged();
 }
 
-void SystemService::refreshNetwork()
+/* ------------------------ Lazy-loaded: Installed Apps ---------------- */
+
+QVariantList SystemService::installedAppsCached() const
 {
-    if (!has(QStringLiteral("nmcli"))) {
-        m_networkCache.clear();
-        m_networkCache.insert("available", false);
-        m_networkCache.insert("wifiEnabled", false);
-        m_networkCache.insert("networks", QVariantList());
-        emit networkChanged();
+    return m_installedAppsCache;
+}
+
+void SystemService::refreshInstalledApps()
+{
+    if (m_installedAppsLoaded && !m_installedAppsCache.isEmpty()) {
+        emit installedAppsChanged();
         return;
     }
-    m_networkCache.insert("available", true);
-
-    runAsync(QStringLiteral("nmcli"), {QStringLiteral("radio"), QStringLiteral("wifi")}, QStringLiteral("network:nmcli:wifi"));
-    runAsync(QStringLiteral("nmcli"), {QStringLiteral("-g"), QStringLiteral("IN-USE,SSID,SIGNAL,SECURITY"), QStringLiteral("device"), QStringLiteral("wifi"), QStringLiteral("list")}, QStringLiteral("network:nmcli:list"));
-    runAsync(QStringLiteral("nmcli"), {QStringLiteral("-g"), QStringLiteral("TYPE,STATE"), QStringLiteral("device"), QStringLiteral("status")}, QStringLiteral("network:nmcli:devices"));
+    const QString script = QStringLiteral(
+        "bash -c '"
+        "dirs=\"$HOME/.local/share/applications /usr/share/applications\"; "
+        "for d in $(echo $XDG_DATA_DIRS | tr ':' ' '); do dirs=\"$dirs $d/applications\"; done; "
+        "for dir in $dirs; do "
+        "  [ -d \"$dir\" ] || continue; "
+        "  for f in \"$dir\"/*.desktop; do "
+        "    [ -f \"$f\" ] || continue; "
+        "    name=$(grep -m1 '^Name=' \"$f\" | cut -d= -f2); "
+        "    exec=$(grep -m1 '^Exec=' \"$f\" | cut -d= -f2); "
+        "    noDisplay=$(grep -m1 '^NoDisplay=' \"$f\" | cut -d= -f2); "
+        "    terminal=$(grep -m1 '^Terminal=' \"$f\" | cut -d= -f2); "
+        "    [ \"$noDisplay\" = \"true\" ] && continue; "
+        "    [ \"$terminal\" = \"true\" ] && continue; "
+        "    [ -n \"$name\" ] && echo \"$name|$(basename \"$f\" .desktop)|$exec\"; "
+        "  done; "
+        "done | sort -u'"
+    );
+    runAsync(QStringLiteral("bash"), {QStringLiteral("-c"), script}, QStringLiteral("installedApps:load"));
 }
 
-QVariantMap SystemService::bluetooth() const
+void SystemService::onInstalledAppsLoaded(const QString &tag, const QVariantList &data)
 {
-    QVariantMap result = m_bluetoothCache;
-    if (result.isEmpty()) {
-        result.insert("available", false);
-        result.insert("powered", false);
-        result.insert("devices", QVariantList());
-    }
-    return result;
+    Q_UNUSED(tag);
+    m_installedAppsCache = data;
+    m_installedAppsLoaded = true;
+    emit installedAppsChanged();
 }
 
-void SystemService::refreshBluetooth()
+/* ------------------------ Lazy-loaded: SysInfo ----------------------- */
+
+QVariantMap SystemService::sysInfoCached() const
 {
-    if (!has(QStringLiteral("bluetoothctl"))) {
-        m_bluetoothCache.clear();
-        m_bluetoothCache.insert("available", false);
-        m_bluetoothCache.insert("powered", false);
-        m_bluetoothCache.insert("devices", QVariantList());
-        emit bluetoothChanged();
+    return m_sysInfoCache;
+}
+
+void SystemService::refreshSysInfo()
+{
+    if (m_sysInfoLoaded && !m_sysInfoCache.isEmpty()) {
+        emit sysInfoChanged();
         return;
     }
-    m_bluetoothCache.insert("available", true);
+    const QString script = QStringLiteral(
+        "bash -c '"
+        "cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2- | xargs); "
+        "[ -z \"$cpu\" ] && cpu=$(lscpu | grep 'Model name:' | cut -d: -f2- | xargs); "
+        "[ -z \"$cpu\" ] && cpu=\"Procesador de $(nproc) núcleos\"; "
+        "mem_kb=$(awk '/MemTotal/ {print $2}' /proc/meminfo); "
+        "gib=$(echo \"scale=2; $mem_kb/1024/1024\" | bc); "
+        "shown=$(printf '%.0f' \"$gib\"); "
+        "for size in 2 4 8 16 32 64 128; do "
+        "  diff=$(echo \"$gib - $size\" | bc | sed 's/-//'); "
+        "  threshold=$(echo \"scale=2; $size * 0.1\" | bc); "
+        "  [ $(echo \"$diff <= $threshold\" | bc) -eq 1 ] && shown=$size && break; "
+        "done; "
+        "product=$(cat /sys/devices/virtual/dmi/id/product_name 2>/dev/null || echo ''); "
+        "uptime_h=$(awk '{print $1/3600}' /proc/uptime); "
+        "distro=$(grep PRETTY_NAME /usr/lib/os-release | cut -d= -f2 | tr -d '\"'); "
+        "version=$(grep VERSION= /usr/lib/os-release | cut -d= -f2 | tr -d '\"'); "
+        "base=$(grep ID_LIKE /usr/lib/os-release | cut -d= -f2 | tr -d '\"'); "
+        "kernel=$(uname -r); arch=$(uname -m); "
+        "echo \"cpu|$cpu|memoryGb|${shown} GB|device|$product|uptimeHours|$uptime_h|distro|$distro|version|$version|base|$base|kernel|$kernel|arch|$arch|hostname|$(hostname)\""
+    );
+    runAsync(QStringLiteral("bash"), {QStringLiteral("-c"), script}, QStringLiteral("sysInfo:load"));
+}
 
-    runAsync(QStringLiteral("bluetoothctl"), {QStringLiteral("show")}, QStringLiteral("bluetooth:show"));
-    runAsync(QStringLiteral("bluetoothctl"), {QStringLiteral("devices"), QStringLiteral("Paired")}, QStringLiteral("bluetooth:devices"));
+void SystemService::onSysInfoLoaded(const QString &tag, const QVariantMap &data)
+{
+    Q_UNUSED(tag);
+    m_sysInfoCache = data;
+    m_sysInfoLoaded = true;
+    emit sysInfoChanged();
 }

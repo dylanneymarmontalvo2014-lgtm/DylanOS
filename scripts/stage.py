@@ -317,14 +317,20 @@ def stage(destination, installer_dist=None, version=None):
         ("branding/icons/dylanos-console.png", "/usr/share/icons/hicolor/512x512/apps/dylanos-console.png"),
         # ThemeTokens: módulo QML compartido para tokens visuales
         ("scripts/theme-tokens/ThemeTokens", "/usr/share/dylanos/qml/ThemeTokens"),
+        # Explorer, Configuration y Process lo importan desde qrc: debe estar en
+        # la ruta QML predeterminada de Qt o sus ventanas no cargan.
+        ("scripts/theme-tokens/ThemeTokens", "/usr/lib/x86_64-linux-gnu/qt6/qml/ThemeTokens"),
     ]:
         copy(source, target)
-    # DylanOS Browser es obligatorio en la release. El paquete aporta el
-    # runtime y el staging materializa su lanzador e icono canónicos.
-    copy("apps/dylanos-browser/debian/org.dylanos.browser.desktop",
-         "/usr/share/applications/org.dylanos.browser.desktop")
-    copy("apps/dylanos-browser/debian/dylanos-browser.svg",
-         "/usr/share/icons/hicolor/scalable/apps/dylanos-browser.svg")
+    # Publicar el lanzador de Browser solo cuando su runtime está instalado.
+    if (dest / "usr/lib/dylanos-browser/dylanos-browser").is_file():
+        copy("apps/dylanos-browser/debian/org.dylanos.browser.desktop",
+             "/usr/share/applications/org.dylanos.browser.desktop")
+        copy("apps/dylanos-browser/debian/dylanos-browser.svg",
+             "/usr/share/icons/hicolor/scalable/apps/dylanos-browser.svg")
+    else:
+        remove("/usr/share/applications/org.dylanos.browser.desktop")
+        remove("/usr/share/icons/hicolor/scalable/apps/dylanos-browser.svg")
     legacy_lf = dest / "usr/share/plasma/lookandfeel/org.dylanos.crimson"
     if legacy_lf.is_dir() and not legacy_lf.is_symlink():
         shutil.rmtree(legacy_lf)
@@ -361,26 +367,10 @@ def stage(destination, installer_dist=None, version=None):
 exec /usr/bin/python3 /usr/share/dylanos/installer/native/main.py "$@"
 ''', 0o755)
     write("/usr/share/applications/dylanos-installer.desktop", "[Desktop Entry]\nType=Application\nName=Instalar DylanOS\nComment=Asistente oficial de instalación de DylanOS\nExec=/usr/bin/dylanos-installer\nTryExec=/usr/bin/dylanos-installer\nIcon=distributor-logo-dylanos\nTerminal=false\nCategories=System;\nStartupNotify=true\nStartupWMClass=dylanos-installer\n")
-    # Acceso directo en el escritorio live: Plasma muestra los archivos de
-    # XDG_DESKTOP_DIR como iconos de escritorio. Permisos 0o755 para que Plasma
-    # lo marque como lanzador de confianza y el usuario pueda hacer doble clic
-    # sin el diálogo "¿Ejecutar o mostrar?".
-    #
-    # La sesión live es un escritorio de vista previa (X11), NO un arranque
-    # directo al instalador: por eso el ejecutable queda en el escritorio y NO
-    # se añade ninguna entrada a /etc/xdg/autostart. La carpeta de escritorio
-    # depende del idioma (xdg-user-dirs: ~/Desktop o ~/Escritorio según el
-    # locale), así que el lanzador se escribe en ambas.
-    installer_shortcut = (
-        "[Desktop Entry]\nType=Application\nName=Instalar DylanOS\n"
-        "Comment=Haz doble clic para instalar DylanOS en tu equipo\n"
-        "Exec=/usr/bin/dylanos-installer\nTryExec=/usr/bin/dylanos-installer\n"
-        "Icon=distributor-logo-dylanos\nTerminal=false\nCategories=System;\n"
-        "StartupNotify=true\nStartupWMClass=dylanos-installer\n"
-        "X-KDE-SubstituteUID=false\n"
-    )
-    write("/etc/skel/Desktop/instalar-dylanos.desktop", installer_shortcut, 0o755)
-    write("/etc/skel/Escritorio/instalar-dylanos.desktop", installer_shortcut, 0o755)
+    # El instalador permanece en el menú; el escritorio live no muestra lanzadores.
+    # Retirar copias de staging anterior para mantener la operación idempotente.
+    remove("/etc/skel/Desktop/instalar-dylanos.desktop")
+    remove("/etc/skel/Escritorio/instalar-dylanos.desktop")
     # El instalador ya NO se autoejecuta en la sesión live (es un escritorio de
     # vista previa). Se elimina la entrada de autostart de builds anteriores:
     # sin este borrado, un chroot reutilizado la conservaría y el instalador
@@ -652,12 +642,12 @@ exec /usr/bin/python3 /usr/share/dylanos/installer/native/main.py "$@"
     # directamente. El menú del LIVE lo genera scripts/iso.sh (timeout=10).
     # DylanOS Explorer es el gestor de archivos predeterminado del sistema:
     # cualquier "Abrir carpeta" (navegador, GTK, Qt) lo abre él.
-    # DylanOS Browser es el navegador predeterminado del sistema.
+    # Firefox ESR es el navegador predeterminado del sistema.
     write("/usr/share/applications/mimeapps.list",
           "[Default Applications]\n"
-          "text/html=org.dylanos.browser.desktop;\n"
-          "x-scheme-handler/http=org.dylanos.browser.desktop;\n"
-          "x-scheme-handler/https=org.dylanos.browser.desktop;\n"
+          "text/html=firefox-esr.desktop;\n"
+          "x-scheme-handler/http=firefox-esr.desktop;\n"
+          "x-scheme-handler/https=firefox-esr.desktop;\n"
           "inode/directory=org.dylanos.explorer.desktop;\n"
           "x-directory/normal=org.dylanos.explorer.desktop;\n")
     write("/etc/default/grub.d/dylanos.cfg", 'GRUB_DISTRIBUTOR="DylanOS"\nGRUB_THEME="/usr/share/grub/themes/dylanos/theme.txt"\nGRUB_CMDLINE_LINUX_DEFAULT="quiet splash"\nGRUB_TIMEOUT=0\nGRUB_TIMEOUT_STYLE=hidden\n')
@@ -756,9 +746,9 @@ exec /usr/bin/python3 /usr/share/dylanos/installer/native/main.py "$@"
     # y, si KWIN_COMPOSE está definido y no puede cumplirse, KWin ejecuta
     # qApp->quit(): sale silencioso, plasmashell no encuentra pantalla válida
     # ("Did not find a valid screen to place a new panel") y el escritorio queda
-    # negro. En VM se fuerza el renderizado software de Mesa (llvmpipe),
-    # conservando el compositor OpenGL real y Crimson Glass; en hardware físico
-    # se usa el camino normal. KWIN_COMPOSE se limpia siempre para que un valor
+    # negro. En VM sin virgl se fuerza el renderizado software de Mesa
+    # (llvmpipe), conservando el compositor OpenGL real y Crimson Glass; con
+    # virgl o en hardware físico se usa el camino normal. KWIN_COMPOSE se limpia siempre para que un valor
     # heredado (builds reutilizados) no abandone la sesión. El wrapper se usa
     # también para el acceso directo de SDDM.
     #
@@ -770,7 +760,13 @@ exec /usr/bin/python3 /usr/share/dylanos/installer/native/main.py "$@"
     write(
         "/usr/bin/dylanos-startplasma-x11",
         """#!/bin/sh
-if command -v systemd-detect-virt >/dev/null 2>&1 && systemd-detect-virt -q; then
+# Con virtio-gpu + OpenGL (virgl) Xorg acelera con glamor y KWin compone con
+# la GPU virtual, así que Crimson Glass conserva el blur real. Solo sin esa
+# aceleración se fuerza el render software de Mesa.
+pantalla=${DISPLAY#*:}
+pantalla=${pantalla%%.*}
+if command -v systemd-detect-virt >/dev/null 2>&1 && systemd-detect-virt -q \
+        && ! grep -qs 'glamor X acceleration enabled on virgl' "/var/log/Xorg.${pantalla:-0}.log"; then
     export LIBGL_ALWAYS_SOFTWARE=1
 fi
 unset KWIN_COMPOSE

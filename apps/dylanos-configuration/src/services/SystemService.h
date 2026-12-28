@@ -3,6 +3,7 @@
 
 #include <QFileSystemWatcher>
 #include <QObject>
+#include <QProcess>
 #include <QVariantList>
 #include <QVariantMap>
 
@@ -56,9 +57,12 @@ public:
 
     // Tema de iconos (kdeglobals [Icons] Theme).
     Q_INVOKABLE QVariantList iconThemes();
+    Q_INVOKABLE QVariantList iconThemesCached() const;
+    Q_INVOKABLE void refreshIconThemes();
     Q_INVOKABLE bool applyIconTheme(const QString &name);
     QString iconThemeName() const;
     Q_PROPERTY(QString iconThemeName READ iconThemeName NOTIFY iconThemeChanged)
+    Q_PROPERTY(QVariantList iconThemesCached READ iconThemesCached NOTIFY iconThemesChanged)
 
     // Acabado Crimson-glass: marco translúcido + desenfoque del compositor.
     Q_INVOKABLE bool glassEnabled();
@@ -97,11 +101,14 @@ public:
     Q_INVOKABLE QVariantMap storage() const;
     Q_INVOKABLE bool emptyTrash();
 
-    // Aplicaciones instaladas y predeterminadas reales.
+    // Aplicaciones instaladas y predeterminadas reales (lazy-loaded).
     Q_INVOKABLE QVariantList installedApps() const;
+    Q_INVOKABLE QVariantList installedAppsCached() const;
+    Q_INVOKABLE void refreshInstalledApps();
     Q_INVOKABLE QString defaultApp(const QString &kind) const;
     Q_INVOKABLE QVariantList defaultAppCandidates(const QString &kind) const;
     Q_INVOKABLE bool setDefaultApp(const QString &kind, const QString &desktopFile);
+    Q_PROPERTY(QVariantList installedAppsCached READ installedAppsCached NOTIFY installedAppsChanged)
 
     // Fecha/hora e idioma.
     Q_INVOKABLE QVariantMap dateTime();
@@ -121,6 +128,11 @@ public:
     Q_INVOKABLE QVariantMap autoUpdates() const;
     Q_INVOKABLE bool setAutoUpdates(bool enabled);
 
+    // Información del sistema (página Sistema / Acerca de) — lazy loaded.
+    Q_INVOKABLE QVariantMap sysInfoCached() const;
+    Q_INVOKABLE void refreshSysInfo();
+    Q_PROPERTY(QVariantMap sysInfoCached READ sysInfoCached NOTIFY sysInfoChanged)
+
     Q_INVOKABLE bool configBool(const QString &file, const QString &group, const QString &key) const;
     Q_INVOKABLE QString configString(const QString &file, const QString &group, const QString &key) const;
     Q_INVOKABLE bool writeConfig(const QString &file, const QString &group, const QString &key, const QString &value);
@@ -129,15 +141,21 @@ signals:
     void darkChanged();
     void accentChanged();
     void iconThemeChanged();
+    void iconThemesChanged();
     void brightnessChanged();
     void actionFailed(const QString &message);
     void taskDone(const QString &tag, bool ok, const QString &output);
     void audioChanged();
     void networkChanged();
     void bluetoothChanged();
+    void installedAppsChanged();
+    void sysInfoChanged();
 
 private slots:
     void reloadTheme();
+    void onIconThemesLoaded(const QString &tag, const QVariantList &data);
+    void onInstalledAppsLoaded(const QString &tag, const QVariantList &data);
+    void onSysInfoLoaded(const QString &tag, const QVariantMap &data);
 
 private:
     QString kcmShell() const;
@@ -157,7 +175,12 @@ private:
     QVariantMap m_audioCache;
     QVariantMap m_networkCache;
     QVariantMap m_bluetoothCache;
-
+    QVariantList m_iconThemesCache;
+    QVariantList m_installedAppsCache;
+    QVariantMap m_sysInfoCache;
+    bool m_iconThemesLoaded = false;
+    bool m_installedAppsLoaded = false;
+    bool m_sysInfoLoaded = false;
 
     QFileSystemWatcher m_watcher;
     mutable QString m_lastError;

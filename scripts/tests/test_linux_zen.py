@@ -39,5 +39,31 @@ class LinuxZenTest(unittest.TestCase):
         iso = (ROOT / "scripts/iso.sh").read_text()
         self.assertIn("scripts/lib/build-linux-zen.sh", build)
         self.assertIn('dylanos_select_zen_kernel "$CHROOT"', build)
-        self.assertIn('KERNEL="$(dylanos_select_zen_kernel "$CHROOT")"', iso)
-        self.assertLess(iso.index('dylanos_select_zen_kernel "$CHROOT"'), iso.index("mksquashfs \"$CHROOT"))
+        self.assertIn('KERNEL_FLAVOR="${DYLANOS_KERNEL:-zen}"', build)
+        self.assertIn('KERNEL="$(dylanos_select_kernel "$CHROOT" "$KERNEL_FLAVOR")"', iso)
+        self.assertIn('dylanos_kernel_flavor "${DYLANOS_KERNEL:-zen}"', iso)
+        self.assertLess(iso.index('dylanos_select_kernel "$CHROOT"'), iso.index("mksquashfs \"$CHROOT"))
+
+    def run_select(self, root, flavor):
+        return subprocess.run(
+            ["bash", "-c", 'source "$1"; dylanos_select_kernel "$2" "$3"', "_", str(HELPER), str(root), flavor],
+            capture_output=True, text=True,
+        )
+
+    def test_debian_flavor_selects_newest_debian_kernel(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "boot").mkdir()
+            for release in ("6.12.9+deb13-amd64", "6.12.122+deb13-amd64"):
+                (root / "lib/modules" / release).mkdir(parents=True)
+                for name in ("vmlinuz-", "initrd.img-"):
+                    (root / "boot" / (name + release)).write_bytes(b"fixture")
+            result = self.run_select(root, "debian")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), "vmlinuz-6.12.122+deb13-amd64")
+
+    def test_unknown_flavor_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            result = self.run_select(Path(temp), "liquorix")
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("DYLANOS_KERNEL", result.stderr)

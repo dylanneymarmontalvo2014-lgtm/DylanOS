@@ -5,7 +5,7 @@ if [[ ! "$VERSION" =~ ^([0-9]+\.[0-9]+\.[0-9]+([+-][A-Za-z0-9.-]+)?|1\.0-beta)$ 
     echo "Versión DylanOS inválida: $VERSION" >&2
     exit 2
 fi
-if [[ $EUID -ne 0 ]]; then exec sudo env DYLANOS_VERSION="$VERSION" TMPDIR="${TMPDIR:-/tmp}" bash "$0" "$VERSION"; fi
+if [[ $EUID -ne 0 ]]; then exec sudo env DYLANOS_VERSION="$VERSION" DYLANOS_KERNEL="${DYLANOS_KERNEL:-zen}" DYLANOS_INSTALLER_DIST="${DYLANOS_INSTALLER_DIST:-}" TMPDIR="${TMPDIR:-/tmp}" bash "$0" "$VERSION"; fi
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=scripts/lib/lock.sh
 . "$ROOT/scripts/lib/lock.sh"
@@ -38,13 +38,18 @@ if findmnt -rn -o TARGET | grep -q "^$CHROOT/"; then
 fi
 # shellcheck source=scripts/lib/linux-zen.sh
 . "$ROOT/scripts/lib/linux-zen.sh"
+KERNEL_FLAVOR="$(dylanos_kernel_flavor "${DYLANOS_KERNEL:-zen}")"
 # Validar antes de gastar tiempo generando SquashFS.
-dylanos_select_zen_kernel "$CHROOT" >/dev/null
+dylanos_select_kernel "$CHROOT" "$KERNEL_FLAVOR" >/dev/null
 # El payload DylanOS del chroot debe reflejar el repositorio ACTUAL. Los
 # rebuilds manuales (p. ej. recompilar una sola app) dejan el staging
 # desactualizado y el ISO hereda entradas .desktop y pines del dock viejos;
 # stage.py es idempotente, así que re-ejecutarlo aquí lo garantiza.
-python3 "$ROOT/scripts/stage.py" --version "$VERSION" "$CHROOT"
+if [[ -n "${DYLANOS_INSTALLER_DIST:-}" ]]; then
+    python3 "$ROOT/scripts/stage.py" --version "$VERSION" --installer-dist "$DYLANOS_INSTALLER_DIST" "$CHROOT"
+else
+    python3 "$ROOT/scripts/stage.py" --version "$VERSION" "$CHROOT"
+fi
 mkdir -p "$IMAGE/live" "$IMAGE/boot/grub"
 # Keep /boot in the filesystem: the installed system needs its own kernel.
 # Excluir solo el CONTENIDO de los dirs virtuales: el root fusionado necesita
@@ -52,8 +57,8 @@ mkdir -p "$IMAGE/live" "$IMAGE/boot/grub"
 # (ver docs/auditoria-boot-hang-initramfs.md).
 sudo mksquashfs "$CHROOT" "$IMAGE/live/filesystem.squashfs.new" -noappend -comp zstd -Xcompression-level 15 -processors "$SQUASHFS_PROCESSORS" -wildcards -e 'dev/*' 'proc/*' 'sys/*' 'run/*' 'tmp/*'
 sudo mv "$IMAGE/live/filesystem.squashfs.new" "$IMAGE/live/filesystem.squashfs"
-# La ISO nunca debe elegir accidentalmente el kernel Debian de recuperación.
-KERNEL="$(dylanos_select_zen_kernel "$CHROOT")"
+# La ISO nunca elige el kernel Debian por accidente: solo con DYLANOS_KERNEL=debian.
+KERNEL="$(dylanos_select_kernel "$CHROOT" "$KERNEL_FLAVOR")"
 INITRD="initrd.img-${KERNEL#vmlinuz-}"
 [[ -f "$CHROOT/boot/$INITRD" ]] || { echo "Falta initrd para $KERNEL" >&2; exit 1; }
 install -m 0644 "$CHROOT/boot/$KERNEL" "$IMAGE/live/vmlinuz"
@@ -71,8 +76,7 @@ set default=0
 set timeout=3
 
 # Sesión live DylanOS: arranque directo al escritorio Plasma en X11 (vista
-# previa del sistema). El instalador oficial queda como ejecutable en el
-# escritorio (~/Desktop y ~/Escritorio) y en el menú, pero NO se abre solo:
+# previa del sistema). El instalador oficial queda en el menú, pero NO se abre solo:
 # el usuario decide cuándo instalar. live-config inicia la sesión gráfica con
 # SDDM → plasmax11.desktop.
 menuentry "DylanOS @VERSION@ — Sesión live (probar o instalar)" {

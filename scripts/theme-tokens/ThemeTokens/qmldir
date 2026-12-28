@@ -1,2 +1,2 @@
 module ThemeTokens
-singleton ThemeTokens.qml ThemeTokens
+singleton ThemeTokens 1.0 ThemeTokens.qml

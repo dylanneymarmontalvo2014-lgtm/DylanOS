@@ -76,6 +76,27 @@ class SessionStartupTest(unittest.TestCase):
         self.assertIn("unset KWIN_COMPOSE", wrapper)
         self.assertIn("export LIBGL_ALWAYS_SOFTWARE=1", wrapper)
 
+    def test_session_wrapper_keeps_virgl_acceleration(self):
+        """Con virgl el blur de Crimson Glass es real: no se fuerza llvmpipe."""
+        import subprocess
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            module.stage(root)
+            wrapper = (root / "usr/bin/dylanos-startplasma-x11").read_text(encoding="utf-8")
+            body = wrapper.replace("exec /usr/bin/startplasma-x11", 'echo "${LIBGL_ALWAYS_SOFTWARE:-hw}"; exit 0')
+            body = body.replace("/var/log/Xorg.", str(root) + "/Xorg.")
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+            (bin_dir / "systemd-detect-virt").write_text("#!/bin/sh\nexit 0\n")
+            (bin_dir / "systemd-detect-virt").chmod(0o755)
+            env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "DISPLAY": ":0"}
+            (root / "Xorg.0.log").write_text("(II) modeset(0): Refusing to try glamor on llvmpipe\n")
+            out = subprocess.run(["sh", "-c", body], env=env, capture_output=True, text=True).stdout.strip()
+            self.assertEqual(out, "1")
+            (root / "Xorg.0.log").write_text("(II) modeset(0): glamor X acceleration enabled on virgl (Mesa)\n")
+            out = subprocess.run(["sh", "-c", body], env=env, capture_output=True, text=True).stdout.strip()
+            self.assertEqual(out, "hw")
+
 
 if __name__ == "__main__":
     unittest.main()

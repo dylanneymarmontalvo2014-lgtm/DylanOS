@@ -79,5 +79,5 @@ QtObject {
     }
 
     // Exponer ThemeTokens directamente para acceso conveniente
-    readonly property var Tokens: ThemeTokens
+    readonly property var tokens: ThemeTokens
 }
