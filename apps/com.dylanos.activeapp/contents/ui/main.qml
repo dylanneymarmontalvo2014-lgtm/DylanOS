@@ -1,11 +1,10 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Window
 import org.kde.plasma.core as PlasmaCore
 import QtQuick.Layouts
-import QtQuick.Controls as QQC2
 import org.kde.plasma.plasmoid
 import org.kde.taskmanager as TaskManager
-import org.kde.plasma.plasma5support as P5Support
 import "ActiveAppLogic.js" as ActiveAppLogic
 
 PlasmoidItem {
@@ -21,25 +20,9 @@ PlasmoidItem {
     property bool isMaximized: false
     property bool isKeepAbove: false
     property real requestedWidth: 120
-
-    P5Support.DataSource {
-        id: shortcutRunner
-        engine: "executable"
-        connectedSources: []
-        onNewData: (sourceName, data) => disconnectSource(sourceName)
-    }
-
-    function openBrowserPage(page) {
-        var browser = root.activeAppId === "org.dylanos.browser" ? "dylanos-browser"
-                    : root.activeAppId === "firefox-esr" ? "firefox-esr" : "firefox"
-        if (["about:preferences", "about:downloads", "about:addons", "about:config"].indexOf(page) >= 0)
-            shortcutRunner.connectSource(browser + " --new-tab " + page)
-    }
-
-    readonly property bool isGeckoBrowser: activeAppId === "org.dylanos.browser"
-        || activeAppId.toLowerCase().indexOf("firefox") >= 0
-    readonly property bool isConfiguration: activeAppId === "org.dylanos.configuration"
-    readonly property bool isExplorer: activeAppId === "org.dylanos.explorer"
+    // Tamaño de la referencia (1920x1080) a escala de la pantalla detectada.
+    readonly property real escala: Screen.width > 0 && Screen.height > 0
+        ? Math.max(0.4, Math.min(2, Math.min(Screen.width / 1920, Screen.height / 1080))) : 1
 
     TaskManager.TasksModel {
         id: tasksModel
@@ -92,7 +75,7 @@ PlasmoidItem {
                     id: titleLabel
                     text: root.activeAppName
                     font.bold: true
-                    font.pixelSize: 13
+                    font.pixelSize: Math.max(10, Math.round(13 * root.escala))
                     font.family: "Inter"
                     color: PlasmaCore.Theme.textColor
                     verticalAlignment: Text.AlignVCenter
@@ -100,152 +83,6 @@ PlasmoidItem {
                     Layout.fillWidth: false
                     Layout.minimumWidth: implicitWidth
                     Layout.alignment: Qt.AlignVCenter
-                }
-
-                QQC2.ToolButton {
-                    id: shortcutsButton
-                    text: "Atajos"
-                    font.pixelSize: 13
-                    font.family: "Inter"
-                    Accessible.name: "Atajos de la aplicación activa"
-                    Layout.preferredHeight: 22
-                    Layout.alignment: Qt.AlignVCenter
-                    topPadding: 0
-                    bottomPadding: 0
-                    leftPadding: 6
-                    rightPadding: 6
-                    onClicked: shortcutsMenu.open()
-
-                    background: Rectangle {
-                        radius: 6
-                        color: shortcutsButton.down ? "#9c0b28"
-                            : shortcutsButton.hovered ? "#332f2026" : "transparent"
-                    }
-
-                    // El estilo de Qt puede añadir padding asimétrico al ToolButton.
-                    // Centrar las etiquetas en su área de contenido de 22 px.
-                    contentItem: Item {
-                        implicitWidth: labels.implicitWidth
-                        implicitHeight: labels.implicitHeight
-
-                        Row {
-                            id: labels
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: 5
-
-                            Text {
-                                id: shortcutsLabel
-                                text: "Atajos"
-                                anchors.verticalCenter: parent.verticalCenter
-                                color: PlasmaCore.Theme.textColor
-                                font.pixelSize: 13
-                                font.family: "Inter"
-                            }
-                            Text {
-                                text: "⌄"
-                                anchors.verticalCenter: parent.verticalCenter
-                                color: PlasmaCore.Theme.disabledTextColor
-                                font.pixelSize: 13
-                                font.family: "Inter"
-                            }
-                        }
-                    }
-
-                    QQC2.Menu {
-                        id: shortcutsMenu
-                        y: shortcutsButton.height
-
-                        QQC2.MenuItem {
-                            text: "Configuración del navegador"
-                            visible: root.isGeckoBrowser
-                            onTriggered: root.openBrowserPage("about:preferences")
-                        }
-                        QQC2.MenuItem {
-                            text: "Descargas"
-                            visible: root.isGeckoBrowser
-                            onTriggered: root.openBrowserPage("about:downloads")
-                        }
-                        QQC2.MenuItem {
-                            text: "Complementos"
-                            visible: root.isGeckoBrowser
-                            onTriggered: root.openBrowserPage("about:addons")
-                        }
-                        QQC2.MenuItem {
-                            text: "Configuración avanzada"
-                            visible: root.isGeckoBrowser
-                            onTriggered: root.openBrowserPage("about:config")
-                        }
-                        QQC2.MenuItem {
-                            text: "Red e Internet"
-                            visible: root.isConfiguration
-                            onTriggered: shortcutRunner.connectSource("dylanos-configuration --page network")
-                        }
-                        QQC2.MenuItem {
-                            text: "Personalización"
-                            visible: root.isConfiguration
-                            onTriggered: shortcutRunner.connectSource("dylanos-configuration --page personalization")
-                        }
-                        QQC2.MenuItem {
-                            text: "Pantalla"
-                            visible: root.isConfiguration
-                            onTriggered: shortcutRunner.connectSource("dylanos-configuration --page display")
-                        }
-                        QQC2.MenuItem {
-                            text: "Sonido"
-                            visible: root.isConfiguration
-                            onTriggered: shortcutRunner.connectSource("dylanos-configuration --page sound")
-                        }
-                        QQC2.MenuItem {
-                            text: "Carpeta personal"
-                            visible: root.isExplorer
-                            onTriggered: shortcutRunner.connectSource("dylanos-explorer")
-                        }
-                        QQC2.MenuItem {
-                            text: "Papelera"
-                            visible: root.isExplorer
-                            onTriggered: shortcutRunner.connectSource("dylanos-explorer --path trash:/")
-                        }
-                        QQC2.MenuSeparator { visible: (root.isGeckoBrowser || root.isConfiguration || root.isExplorer) && root.hasActiveTask }
-                        QQC2.MenuItem {
-                            text: "Configuración de DylanOS"
-                            visible: !root.hasActiveTask
-                            onTriggered: shortcutRunner.connectSource("dylanos-configuration")
-                        }
-                        QQC2.MenuItem {
-                            text: "Archivos"
-                            visible: !root.hasActiveTask
-                            onTriggered: shortcutRunner.connectSource("dylanos-explorer")
-                        }
-                        QQC2.MenuItem {
-                            text: "Nueva ventana"
-                            visible: root.hasActiveTask
-                            onTriggered: root.actionNewInstance()
-                        }
-                        QQC2.MenuItem {
-                            text: "Minimizar"
-                            visible: root.hasActiveTask
-                            enabled: root.canMinimize
-                            onTriggered: root.actionMinimize()
-                        }
-                        QQC2.MenuItem {
-                            text: root.isMaximized ? "Restaurar tamaño" : "Maximizar"
-                            visible: root.hasActiveTask
-                            enabled: root.canMaximize
-                            onTriggered: root.actionMaximize()
-                        }
-                        QQC2.MenuItem {
-                            text: root.isKeepAbove ? "Desactivar siempre visible" : "Mantener siempre encima"
-                            visible: root.hasActiveTask
-                            onTriggered: root.actionKeepAbove()
-                        }
-                        QQC2.MenuItem {
-                            text: "Cerrar ventana"
-                            visible: root.hasActiveTask
-                            enabled: root.canClose
-                            onTriggered: root.actionClose()
-                        }
-                    }
                 }
             }
         }

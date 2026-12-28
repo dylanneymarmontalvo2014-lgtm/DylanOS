@@ -12,11 +12,18 @@ ROOT = Path(__file__).resolve().parents[2]
 class ShellContractTest(unittest.TestCase):
     def test_active_application_title_has_readable_minimum_width(self):
         qml = (ROOT / "apps/com.dylanos.activeapp/contents/ui/main.qml").read_text(encoding="utf-8")
-        self.assertIn("Layout.minimumWidth: 192", qml)
+        self.assertIn("Layout.minimumWidth: 120", qml)
         self.assertIn("anchors.right: parent.right", qml)
-        title = qml.split("id: titleLabel", 1)[1].split("QQC2.ToolButton", 1)[0]
-        self.assertIn("Layout.fillWidth: true", title)
-        self.assertIn("Layout.minimumWidth: 0", title)
+        title = qml.split("id: titleLabel", 1)[1].split("}", 1)[0]
+        self.assertIn("Layout.fillWidth: false", title)
+        self.assertIn("Layout.minimumWidth: implicitWidth", title)
+        self.assertIn("Layout.alignment: Qt.AlignVCenter", title)
+
+    def test_top_bar_has_no_shortcuts_button(self):
+        # La barra superior solo muestra el nombre de la app activa.
+        qml = (ROOT / "apps/com.dylanos.activeapp/contents/ui/main.qml").read_text()
+        self.assertNotIn("Atajos", qml)
+        self.assertNotIn("QQC2.ToolButton", qml)
 
     def test_active_application_actions_target_individual_windows(self):
         qml = (ROOT / "apps/com.dylanos.activeapp/contents/ui/main.qml").read_text(encoding="utf-8")
@@ -26,11 +33,6 @@ class ShellContractTest(unittest.TestCase):
         for action in ("requestNewInstance", "requestToggleMinimized", "requestToggleMaximized", "requestToggleKeepAbove", "requestClose"):
             self.assertIn(f"tasksModel.{action}", qml)
         self.assertIn('return "Aplicación"', qml)
-        self.assertIn('Accessible.name: "Atajos de la aplicación activa"', qml)
-        self.assertIn('text: "Configuración del navegador"', qml)
-        self.assertIn('root.openBrowserPage("about:preferences")', qml)
-        self.assertIn('text: "Descargas"', qml)
-        self.assertIn('text: "Complementos"', qml)
 
     def test_official_code_launcher_is_used_consistently(self):
         layout = (ROOT / "themes/lookandfeel/org.dylanos.crimson/contents/layouts/org.kde.plasma.desktop-layout.js").read_text(encoding="utf-8")
