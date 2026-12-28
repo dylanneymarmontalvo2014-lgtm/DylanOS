@@ -47,7 +47,8 @@ def is_live_session(probe=None):
     `probe` permite inyectar un comprobador en los tests sin tocar el sistema
     de archivos real.
     """
-    check = probe if probe is not None else Path.is_dir
+    # Path.is_dir(str) falla en Python 3.13 (pathlib ya no acepta str como self).
+    check = probe if probe is not None else (lambda ruta: Path(ruta).is_dir())
     return any(check(str(mount)) for mount in LIVE_MEDIUM_MOUNTPOINTS)
 
 
@@ -67,12 +68,15 @@ def layout_geometry(screen_height, screen_width=1366):
     width, height = max(320, int(screen_width)), max(420, int(screen_height))
     margin = 20
     top = 58
-    gap = 12
+    gap = 14
     bottom = 100
-    card_width = min(380, max(240, round(width * 0.27)), width - 2 * margin)
-    usable = max(160, height - top - bottom - 2 * gap)
-    heights = [round(usable * 0.44), round(usable * 0.31)]
-    heights.append(usable - sum(heights))
+    usable = height - top - bottom - 2 * gap
+    # Tamaño intrínseco de InfoFace, ResourcesFace y MediaFace (ancho 356).
+    # La altura depende del ancho, no de toda la altura libre del escritorio.
+    # En pantallas pequeñas se reduce toda la columna proporcionalmente.
+    card_width = min(380, max(240, (width * 27 + 50) // 100),
+                     width - 2 * margin, usable * 356 // 522)
+    heights = [card_width * h // 356 for h in (226, 164, 132)]
     y = top
     positions = []
     for (widget_type, _), h in zip(DEFAULT_LAYOUT, heights):
@@ -107,22 +111,45 @@ if(migrar) {
     for(var k=0;k<encontrados.length;k++) encontrados[k].remove();
   }
 }
-if(desk.widgets('com.dylanos.desktop-shortcuts').length===0)
-  desk.addWidget('com.dylanos.desktop-shortcuts',40,212,112,420);
 var geometry=screenGeometry(desk.screen<0?0:desk.screen);
 var sw=Math.max(320,geometry.width||1366);
 var sh=Math.max(420,geometry.height||FALLBACK_HEIGHT);
-var margin=20, top=58, gap=12, bottom=100;
-var w=Math.min(380,Math.max(240,Math.round(sw*0.27)),sw-2*margin);
-var usable=Math.max(160,sh-top-bottom-2*gap);
-var heights=[Math.round(usable*0.44),Math.round(usable*0.31)];
-heights.push(usable-heights[0]-heights[1]);
+// Plasma coloca los applets relativos al área libre (bajo la barra superior)
+// y los ajusta a una cuadrícula de 16 px. Cada applet ocupa la caja de la
+// cuadrícula que contiene la geometría exacta, y designRect le dice dónde
+// dibujar la tarjeta dentro. No se lee widget.geometry: justo después de
+// addWidget aún devuelve la posición relativa al área libre.
+var celda=16, origenY=0;
+var ps=(typeof panels==='function')?panels():[];
+for(var q=0;q<ps.length;q++)
+  if(ps[q].location==='top') origenY=Math.max(origenY,ps[q].height);
+function colocar(tipo,x,y,w,h){
+  var ry=y-origenY;
+  // Redondeo a la línea más cercana: las tarjetas se separan 14 px (< 16) y
+  // cajas envolventes se solaparían; Plasma empujaría el applet hacia abajo.
+  // La tarjeta puede sobresalir hasta 8 px (los applets no recortan).
+  var ax=Math.round(x/celda)*celda, ay=Math.round(ry/celda)*celda;
+  var aw=Math.max(celda,Math.round((x+w)/celda)*celda-ax);
+  var ah=Math.max(celda,Math.round((ry+h)/celda)*celda-ay);
+  var widget=desk.addWidget(tipo,ax,ay,aw,ah);
+  if(!widget) throw new Error('No se pudo añadir '+tipo);
+  widget.currentConfigGroup=['General'];
+  if(typeof widget.writeConfig==='function')
+    widget.writeConfig('designRect',[x-ax,y-(ay+origenY),w,h,aw,ah].map(Math.round).join(','));
+  return widget;
+}
+// 16 px bajo la barra superior de 26 px; reserva el dock en pantallas bajas.
+if(desk.widgets('com.dylanos.desktop-shortcuts').length===0)
+  colocar('com.dylanos.desktop-shortcuts',40,42,128,Math.min(472,sh-42-120));
+var margin=20, top=58, gap=14, bottom=100;
+var usable=sh-top-bottom-2*gap;
+var w=Math.min(380,Math.max(240,Math.floor((sw*27+50)/100)),
+               sw-2*margin,Math.floor(usable*356/522));
+var heights=[226,164,132].map(function(h){return Math.floor(w*h/356);});
 var y=top;
 for(var k=0;k<ids.length;k++){
-  if(desk.widgets(ids[k]).length===0) {
-    var widget=desk.addWidget(ids[k],sw-margin-w,y,w,heights[k]);
-    if(!widget) throw new Error('No se pudo añadir '+ids[k]);
-  }
+  if(desk.widgets(ids[k]).length===0)
+    colocar(ids[k],sw-margin-w,y,w,heights[k]);
   y+=heights[k]+gap;
 }
 """.replace("DEFAULTS",defaults).replace("FALLBACK_HEIGHT",fallback_height).replace("REMOVE_OLD",remove_old)
@@ -184,6 +211,28 @@ def evaluate_in_plasma(script, timeout=10):
     return True, result.stdout.strip()
 
 
+def apply_when_ready(script, deadline=90, pause=3, evaluate=None, sleep=None):
+    """Reintenta mientras plasmashell arranca.
+
+    En Plasma 6 el autostart XDG lo lanza systemd y puede llegar antes de que
+    plasmashell publique DBus o cree el escritorio; un único intento dejaba
+    el escritorio instalado sin accesos ni tarjetas.
+    """
+    import time
+
+    evaluate = evaluate or evaluate_in_plasma
+    sleep = sleep or time.sleep
+    attempts = max(1, int(deadline // pause))
+    ok, output = False, ""
+    for attempt in range(attempts):
+        ok, output = evaluate(script)
+        if ok:
+            return ok, output
+        if attempt + 1 < attempts:
+            sleep(pause)
+    return ok, output
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Aplica el layout inicial de DylanOS Widgets.")
@@ -193,13 +242,15 @@ def main(argv=None):
                         help="Imprimir la geometría calculada como JSON y salir.")
     parser.add_argument("--screen-height", type=int, default=None,
                         help="Alto de pantalla para el cálculo (QA).")
+    parser.add_argument("--screen-width", type=int, default=1366,
+                        help="Ancho de pantalla para --print-layout (QA).")
     args = parser.parse_args(argv)
 
     height = args.screen_height if args.screen_height else 800
 
     if args.print_layout:
         print(json.dumps([{"type": t, "x": x, "y": y, "w": w, "h": h}
-                          for t, x, y, w, h in layout_geometry(height)]))
+                          for t, x, y, w, h in layout_geometry(height, args.screen_width)]))
         return 0
 
     if not args.apply:
@@ -213,7 +264,7 @@ def main(argv=None):
               file=sys.stderr)
         return 0
 
-    ok, output = evaluate_in_plasma(build_script(height, migrate_old=marker_version() < 2))
+    ok, output = apply_when_ready(build_script(height, migrate_old=marker_version() < 2))
     if not ok:
         print("No se pudo aplicar el layout: %s" % output, file=sys.stderr)
         return 2

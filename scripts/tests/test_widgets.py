@@ -129,6 +129,25 @@ class CatalogContractTest(unittest.TestCase):
 
 
 class GridContractTest(unittest.TestCase):
+    def test_layout_waits_for_plasmashell_before_giving_up(self):
+        answers = [(False, "plasmashell no respondió"),
+                   (False, "Escritorio no disponible"), (True, "")]
+        pauses = []
+        ok, _ = layout.apply_when_ready(
+            "script", deadline=30, pause=3,
+            evaluate=lambda script: answers.pop(0), sleep=pauses.append)
+        self.assertTrue(ok)
+        self.assertEqual(pauses, [3, 3])
+
+        calls = []
+        ok, output = layout.apply_when_ready(
+            "script", deadline=9, pause=3,
+            evaluate=lambda script: calls.append(script) or (False, "DBus falló"),
+            sleep=lambda _: None)
+        self.assertFalse(ok)
+        self.assertEqual(output, "DBus falló")
+        self.assertEqual(len(calls), 3)
+
     def test_cell_size_is_clamped_for_extreme_screens(self):
         self.assertEqual(layout.cell_size(None), layout.DEFAULT_CELL)
         self.assertEqual(layout.cell_size(0), layout.DEFAULT_CELL)
@@ -146,6 +165,103 @@ class GridContractTest(unittest.TestCase):
                 self.assertGreaterEqual(rects[1][2], rects[0][2]+rects[0][4])
                 self.assertGreaterEqual(rects[2][2], rects[1][2]+rects[1][4])
                 self.assertLessEqual(rects[-1][2]+rects[-1][4], height-100)
+
+    def test_reference_proportions_and_spacing(self):
+        for width, height in ((800, 600), (1366, 768), (1920, 1080),
+                              (2560, 1440), (3840, 2160)):
+            with self.subTest(screen=(width, height)):
+                rects = layout.layout_geometry(height, width)
+                for rect, reference_height in zip(rects, (226, 164, 132)):
+                    _, x, y, w, h = rect
+                    self.assertAlmostEqual(h / w, reference_height / 356,
+                                           delta=1 / w)
+                    self.assertEqual(x + w, width - 20)
+                for a, b in zip(rects, rects[1:]):
+                    self.assertEqual(b[2] - (a[2] + a[4]), 14)
+                self.assertLessEqual(rects[-1][2] + rects[-1][4], height - 100)
+
+    def test_plasma_script_uses_same_compact_geometry(self):
+        # Ejecutar el script real de Plasma en Node, registrando addWidget.
+        harness = """
+const [script, screenWidth, screenHeight] = process.argv.slice(1);
+const added = [];
+global.desktops = () => [{
+  screen: 0,
+  widgets: id => id === 'com.dylanos.desktop-shortcuts' ? [{}] : [],
+  addWidget: (...args) => {
+    const entry = args.slice();
+    added.push(entry);
+    return {writeConfig: (key, value) => { if (key === 'designRect') entry.push(value); }};
+  }
+}];
+global.panels = () => [{location: 'top', height: 26}, {location: 'bottom', height: 112}];
+global.screenGeometry = () => ({width: Number(screenWidth), height: Number(screenHeight)});
+eval(script);
+console.log(JSON.stringify(added));
+"""
+        for width, height in ((800, 600), (1366, 768), (1920, 1080),
+                              (3840, 2160), (320, 420)):
+            with self.subTest(screen=(width, height)):
+                result = subprocess.run(
+                    ["node", "-e", harness, layout.build_script(height),
+                     str(width), str(height)], capture_output=True, text=True, check=True)
+                # Plasma ajusta los applets a una cuadrícula de 16 px relativa al
+                # área bajo la barra (26 px): la caja pedida es de cuadrícula y
+                # designRect devuelve la geometría exacta de la referencia.
+                exactas = []
+                cajas = []
+                for kind, x, y, w, h, design in json.loads(result.stdout):
+                    for valor in (x, y, w, h):
+                        self.assertEqual(valor % 16, 0, (kind, x, y, w, h))
+                    dx, dy, dw, dh, aw, ah = map(int, design.split(","))
+                    self.assertEqual((aw, ah), (w, h))
+                    # La tarjeta sobresale como mucho media celda del applet.
+                    for borde in (dx, dy, w - dx - dw, h - dy - dh):
+                        self.assertGreaterEqual(borde, -8, (kind, design))
+                    exactas.append([kind, x + dx, y + 26 + dy, dw, dh])
+                    cajas.append((x, y, x + w, y + h))
+                # Plasma no admite applets solapados: los movería.
+                for i, a in enumerate(cajas):
+                    for b in cajas[i + 1:]:
+                        self.assertFalse(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3], (a, b))
+                self.assertEqual(exactas, [list(r) for r in layout.layout_geometry(height, width)])
+
+    def test_shortcuts_fit_near_top_without_overlapping_dock(self):
+        harness = """
+const [script, screenHeight] = process.argv.slice(1);
+const added = [];
+global.desktops = () => [{
+  screen: 0, widgets: () => [],
+  addWidget: (...args) => {
+    const entry = args.slice();
+    added.push(entry);
+    return {writeConfig: (key, value) => { if (key === 'designRect') entry.push(value); }};
+  }
+}];
+global.panels = () => [{location: 'top', height: 26}];
+global.screenGeometry = () => ({width: 1366, height: Number(screenHeight)});
+eval(script);
+console.log(JSON.stringify(added[0]));
+"""
+        for height in (600, 768, 1080, 2160):
+            with self.subTest(height=height):
+                result = subprocess.run(
+                    ["node", "-e", harness, layout.build_script(height),
+                     str(height)], capture_output=True, text=True, check=True)
+                kind, ax, ay, aw, ah, design = json.loads(result.stdout)
+                dx, dy, w, h = map(int, design.split(",")[:4])
+                x, y = ax + dx, ay + 26 + dy
+                self.assertEqual(kind, "com.dylanos.desktop-shortcuts")
+                self.assertEqual((x, y, w), (40, 42, 128))
+                self.assertEqual(h, min(472, height - y - 120))
+
+    def test_shortcuts_use_larger_icons_with_scaled_geometry(self):
+        qml = (ROOT / "apps/com.dylanos.desktop-shortcuts/contents/ui/main.qml").read_text()
+        self.assertIn("implicitWidth: 128", qml)
+        self.assertIn("implicitHeight: 472", qml)
+        self.assertIn("width: 72 * face.u", qml)
+        self.assertIn("height: 112 * face.u", qml)
+        self.assertIn("font.pixelSize: 15 * face.u", qml)
 
     def test_widgets_stay_inside_the_screen(self):
         for height in (600, 900, 1440):
@@ -226,6 +342,11 @@ class LiveDetectionTest(unittest.TestCase):
 
     def test_installed_system_is_not_live(self):
         self.assertFalse(layout.is_live_session(lambda path: False))
+
+    def test_default_probe_runs_without_injection(self):
+        # El autostart real llama sin probe: con Python 3.13 Path.is_dir(str)
+        # lanzaba AttributeError y el escritorio instalado quedaba vacío.
+        self.assertIsInstance(layout.is_live_session(), bool)
 
     def test_only_the_live_mountpoint_decision_matters(self):
         seen = []
@@ -331,7 +452,7 @@ class DefaultLayoutApplicationTest(unittest.TestCase):
             self.assertIn(widget_type, script)
         self.assertIn("com.dylanos.orbita", script)
         self.assertIn("encontrados[k].remove()", script)
-        self.assertIn("desk.addWidget('com.dylanos.desktop-shortcuts'", script)
+        self.assertIn("colocar('com.dylanos.desktop-shortcuts'", script)
         self.assertIn("desk.widgets('com.dylanos.desktop-shortcuts').length===0", script)
 
 

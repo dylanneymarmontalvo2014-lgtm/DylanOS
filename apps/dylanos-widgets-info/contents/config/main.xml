@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+    <kcfgfile name=""/>
+    <group name="General">
+        <!-- "dx,dy,ancho,alto,anchoApplet,altoApplet": caja exacta de la tarjeta
+             dentro del applet, escrita por dylanos-widget-layout. Plasma ajusta
+             los applets del escritorio a una cuadrícula de 16 px; la tarjeta
+             conserva la geometría de la referencia mientras el applet mantenga
+             el tamaño con el que se creó. Vacío: la tarjeta llena el applet. -->
+        <entry name="designRect" type="String">
+            <default></default>
+        </entry>
+    </group>
+</kcfg>

@@ -35,8 +35,22 @@ PlasmoidItem {
             }
         }
     }
-    fullRepresentation: InfoFace {
-        snapshot: root.snapshot
-        visible: !root.snapshot.live
+    fullRepresentation: Item {
+        id: caja
+        // Geometría exacta de la referencia (ver contents/config/main.xml).
+        readonly property var diseno: String(Plasmoid.configuration.designRect || "").split(",").map(Number)
+        readonly property bool fija: diseno.length === 6 && diseno[2] > 0 && diseno[3] > 0
+            && Math.abs(width - diseno[4]) <= 1 && Math.abs(height - diseno[5]) <= 1
+        implicitWidth: cara.implicitWidth
+        implicitHeight: cara.implicitHeight
+        InfoFace {
+            id: cara
+            x: caja.fija ? caja.diseno[0] : 0
+            y: caja.fija ? caja.diseno[1] : 0
+            width: caja.fija ? caja.diseno[2] : caja.width
+            height: caja.fija ? caja.diseno[3] : caja.height
+            snapshot: root.snapshot
+            visible: !root.snapshot.live
+        }
     }
 }
