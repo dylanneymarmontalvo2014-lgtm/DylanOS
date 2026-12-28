@@ -136,7 +136,24 @@ function colocar(tipo,x,y,w,h){
   widget.currentConfigGroup=['General'];
   if(typeof widget.writeConfig==='function')
     widget.writeConfig('designRect',[x-ax,y-(ay+origenY),w,h,aw,ah].map(Math.round).join(','));
+  if(widget.id!==undefined) cajas.push('Applet-'+widget.id+':'+[ax,ay,aw,ah,0].join(','));
   return widget;
+}
+// El autostart corre mientras el escritorio aún se asienta: Plasma no guarda
+// esas posiciones y al reiniciar dejaba los applets mínimos en una esquina.
+// Se escriben las geometrías como las guarda el propio escritorio.
+var cajas=[];
+function guardarCajas(){
+  if(!cajas.length || typeof desk.writeConfig!=='function') return;
+  desk.currentConfigGroup=[];
+  var claves=['ItemGeometries-'+sw+'x'+sh,'ItemGeometriesHorizontal'];
+  for(var c=0;c<claves.length;c++){
+    var nuevas=cajas.map(function(e){return e.split(':')[0];});
+    var previas=String(desk.readConfig(claves[c])||'').split(';').filter(function(e){
+      return e.length>0 && nuevas.indexOf(e.split(':')[0])<0;
+    });
+    desk.writeConfig(claves[c],previas.concat(cajas).join(';')+';');
+  }
 }
 // 16 px bajo la barra superior de 26 px; reserva el dock en pantallas bajas.
 if(desk.widgets('com.dylanos.desktop-shortcuts').length===0)
@@ -152,6 +169,7 @@ for(var k=0;k<ids.length;k++){
     colocar(ids[k],sw-margin-w,y,w,heights[k]);
   y+=heights[k]+gap;
 }
+guardarCajas();
 """.replace("DEFAULTS",defaults).replace("FALLBACK_HEIGHT",fallback_height).replace("REMOVE_OLD",remove_old)
 
 

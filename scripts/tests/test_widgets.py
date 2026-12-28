@@ -226,6 +226,35 @@ console.log(JSON.stringify(added));
                         self.assertFalse(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3], (a, b))
                 self.assertEqual(exactas, [list(r) for r in layout.layout_geometry(height, width)])
 
+    def test_plasma_script_persists_grid_geometries(self):
+        # Plasma no guarda las posiciones de applets añadidos mientras el
+        # escritorio se asienta: el script las escribe en ItemGeometries.
+        harness = """
+const [script] = process.argv.slice(1);
+let next = 40;
+const config = {'ItemGeometriesHorizontal': 'Applet-7:0,0,64,64,0;'};
+global.desktops = () => [{
+  screen: 0, widgets: () => [],
+  readConfig: k => config[k], writeConfig: (k, v) => { config[k] = v; },
+  addWidget: (...args) => ({id: next++, writeConfig: () => {}})
+}];
+global.panels = () => [{location: 'top', height: 26}];
+global.screenGeometry = () => ({width: 1920, height: 1080});
+eval(script);
+console.log(JSON.stringify(config));
+"""
+        result = subprocess.run(["node", "-e", harness, layout.build_script(1080)],
+                                capture_output=True, text=True, check=True)
+        config = json.loads(result.stdout)
+        for clave in ("ItemGeometries-1920x1080", "ItemGeometriesHorizontal"):
+            entradas = [e for e in config[clave].split(";") if e]
+            self.assertEqual(len([e for e in entradas if e.startswith("Applet-4")]), 4, entradas)
+            for entrada in entradas:
+                x, y, w, h, _ = map(int, entrada.split(":")[1].split(","))
+                for valor in (x, y, w, h):
+                    self.assertEqual(valor % 16, 0, entrada)
+        self.assertIn("Applet-7:0,0,64,64,0", config["ItemGeometriesHorizontal"])
+
     def test_shortcuts_fit_near_top_without_overlapping_dock(self):
         harness = """
 const [script, screenHeight] = process.argv.slice(1);
