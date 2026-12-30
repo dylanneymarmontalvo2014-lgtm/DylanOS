@@ -8,6 +8,14 @@ Rectangle {
     property var options: []
     signal picked(string value)
 
+    property string _pending: ""
+    readonly property string shown: _pending !== "" ? _pending : value
+    onValueChanged: _pending = ""
+    Connections {
+        target: System
+        function onActionFailed() { root._pending = "" }
+    }
+
     width: row.implicitWidth + 8
     height: 38
     radius: Theme.radiusTile
@@ -23,7 +31,7 @@ Rectangle {
             model: root.options
             delegate: Rectangle {
                 required property var modelData
-                property bool active: modelData === root.value
+                property bool active: modelData === root.shown
                 width: label.implicitWidth + 28
                 height: 30
                 radius: 8
@@ -38,7 +46,12 @@ Rectangle {
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: root.picked(modelData)
+                    onClicked: {
+                        if (modelData === root.shown)
+                            return
+                        root._pending = modelData
+                        root.picked(modelData)
+                    }
                 }
             }
         }

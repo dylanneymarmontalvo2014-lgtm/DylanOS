@@ -8,6 +8,7 @@
 #include <QTimer>
 #include <cstdio>
 
+#include "services/AvatarProvider.h"
 #include "services/LucideProvider.h"
 #include "services/CrimsonGlassService.h"
 #include "services/LoginManagerService.h"
@@ -97,6 +98,7 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("IoT"), iotService);
     engine.rootContext()->setContextProperty(QStringLiteral("LoginManager"), loginService);
     engine.addImageProvider(QStringLiteral("lucide"), new LucideProvider());
+    engine.addImageProvider(QStringLiteral("avatar"), new AvatarProvider());
 
     engine.rootContext()->setContextProperty(QStringLiteral("startPage"),
                                              parser.isSet(pageOption) ? parser.value(pageOption)

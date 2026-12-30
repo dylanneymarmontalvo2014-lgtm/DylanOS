@@ -1,5 +1,6 @@
 #include "SystemService.h"
 
+#include <QDateTime>
 #include <QDBusConnection>
 #include <QDBusInterface>
 #include <QDBusReply>
@@ -82,6 +83,27 @@ QString SystemService::exec(const QString &program, const QStringList &args, int
     return out;
 }
 
+bool SystemService::fileExists(const QString &path) const
+{
+    return QFileInfo::exists(expandPath(path));
+}
+
+double SystemService::fileModified(const QString &path) const
+{
+    const QFileInfo info(expandPath(path));
+    return info.exists() ? static_cast<double>(info.lastModified().toMSecsSinceEpoch()) : 0.0;
+}
+
+QString SystemService::homePath() const
+{
+    return QDir::homePath();
+}
+
+QString SystemService::env(const QString &name) const
+{
+    return qEnvironmentVariable(name.toUtf8().constData());
+}
+
 void SystemService::launchDetached(const QString &program, const QStringList &args)
 {
     if (!has(program)) {
@@ -102,10 +124,25 @@ void SystemService::runAsync(const QString &program, const QStringList &args, co
     QProcess *process = new QProcess(this);
     process->setProperty("dylanos-async-tag", tag);
     connect(process, &QProcess::finished, this, [this, process, tag](int code, QProcess::ExitStatus status) {
-        onProcessFinished(tag, code, status);
+        onProcessFinished(process, tag, code, status);
+        process->deleteLater();
+    });
+    connect(process, &QProcess::errorOccurred, this, [this, process, tag](QProcess::ProcessError error) {
+        if (error != QProcess::FailedToStart)
+            return;
+        emit taskDone(tag, false, QStringLiteral("No se pudo ejecutar el proceso"));
         process->deleteLater();
     });
     process->start(program, args);
+}
+
+void SystemService::execAsync(const QString &tag, const QString &program, const QStringList &args)
+{
+    if (!has(program)) {
+        emit taskDone(tag, false, QStringLiteral("%1 no está instalado").arg(program));
+        return;
+    }
+    runAsync(program, args, tag);
 }
 
 void SystemService::openKcm(const QVariantList &candidates)
@@ -358,7 +395,8 @@ QString SystemService::readKey(const QString &file, const QString &group, const 
     return QString();
 }
 
-bool SystemService::writeKey(const QString &file, const QString &group, const QString &key, const QString &value)
+bool SystemService::writeKey(const QString &file, const QString &group, const QString &key, const QString &value,
+                             bool remove)
 {
     const QString tool = has(QStringLiteral("kwriteconfig6")) ? QStringLiteral("kwriteconfig6")
                                                               : QStringLiteral("kwriteconfig5");
@@ -366,9 +404,24 @@ bool SystemService::writeKey(const QString &file, const QString &group, const QS
         m_lastError = QStringLiteral("kwriteconfig no está disponible");
         return false;
     }
-    exec(tool, {QStringLiteral("--file"), file, QStringLiteral("--group"), group,
-                QStringLiteral("--key"), key, value});
+    // Grupos anidados ("AC][Display") van como --group repetido; --notify avisa
+    // por DBus a los KConfigWatcher (plasmashell, KWin, powerdevil) para que
+    // apliquen el cambio al momento, sin reiniciar la sesión.
+    QStringList args{QStringLiteral("--file"), file};
+    for (const QString &part : group.split(QStringLiteral("][")))
+        args << QStringLiteral("--group") << part;
+    args << QStringLiteral("--key") << key << QStringLiteral("--notify");
+    if (remove)
+        args << QStringLiteral("--delete");
+    else
+        args << value;
+    exec(tool, args);
     return m_lastError.isEmpty();
+}
+
+bool SystemService::deleteConfig(const QString &file, const QString &group, const QString &key)
+{
+    return writeKey(configPath(file), group, key, QString(), true);
 }
 
 bool SystemService::configBool(const QString &file, const QString &group, const QString &key) const
@@ -920,6 +973,27 @@ bool SystemService::setDefaultSource(const QString &name)
     return m_lastError.isEmpty();
 }
 
+void SystemService::playTestSound()
+{
+    const QStringList candidates{
+        QStringLiteral("/usr/share/sounds/freedesktop/stereo/audio-test-signal.oga"),
+        QStringLiteral("/usr/share/sounds/freedesktop/stereo/bell.oga"),
+        QStringLiteral("/usr/share/sounds/ocean/stereo/desktop-login.oga")};
+    QString file;
+    for (const QString &c : candidates) {
+        if (QFile::exists(c)) {
+            file = c;
+            break;
+        }
+    }
+    if (file.isEmpty()) {
+        emit actionFailed(QStringLiteral("No hay sonidos de prueba instalados"));
+        return;
+    }
+    const QString player = has(QStringLiteral("pw-play")) ? QStringLiteral("pw-play") : QStringLiteral("paplay");
+    runAsync(player, {file}, QStringLiteral("audio-test"));
+}
+
 /* --------------------------- Red ---------------------------------- */
 
 // Los getters síncronos devuelven el valor cacheado; la recarga es asíncrona vía refreshNetwork().
@@ -948,7 +1022,7 @@ void SystemService::refreshNetwork()
 
     runAsync(QStringLiteral("nmcli"), {QStringLiteral("radio"), QStringLiteral("wifi")}, QStringLiteral("network:nmcli:wifi"));
     runAsync(QStringLiteral("nmcli"), {QStringLiteral("-g"), QStringLiteral("IN-USE,SSID,SIGNAL,SECURITY"), QStringLiteral("device"), QStringLiteral("wifi"), QStringLiteral("list")}, QStringLiteral("network:nmcli:list"));
-    runAsync(QStringLiteral("nmcli"), {QStringLiteral("-g"), QStringLiteral("TYPE,STATE"), QStringLiteral("device"), QStringLiteral("status")}, QStringLiteral("network:nmcli:devices"));
+    runAsync(QStringLiteral("nmcli"), {QStringLiteral("-g"), QStringLiteral("DEVICE,TYPE,STATE,CONNECTION"), QStringLiteral("device"), QStringLiteral("status")}, QStringLiteral("network:nmcli:devices"));
 }
 
 bool SystemService::setWifi(bool enabled)
@@ -978,12 +1052,18 @@ void SystemService::connectWifi(const QString &ssid, const QString &password)
     });
 }
 
-QString SystemService::activeConnectionInfo()
+void SystemService::wifiRescan()
 {
-    const QString show = exec(QStringLiteral("nmcli"),
-                              {QStringLiteral("-g"), QStringLiteral("IP4.GATEWAY,IP4.ADDRESS"),
-                               QStringLiteral("device"), QStringLiteral("show")});
-    return show.trimmed();
+    runAsync(QStringLiteral("nmcli"), {QStringLiteral("device"), QStringLiteral("wifi"), QStringLiteral("rescan")},
+             QStringLiteral("net:rescan"));
+}
+
+void SystemService::forgetWifi(const QString &ssid)
+{
+    // Solo se borra el perfil guardado de esa red (nombre exacto, sin shell).
+    runAsync(QStringLiteral("nmcli"), {QStringLiteral("connection"), QStringLiteral("delete"),
+                                       QStringLiteral("id"), ssid},
+             QStringLiteral("net:forget:%1").arg(ssid));
 }
 
 /* ------------------------- Bluetooth ------------------------------ */
@@ -1043,6 +1123,27 @@ bool SystemService::btRemove(const QString &mac)
     return m_lastError.isEmpty();
 }
 
+void SystemService::btScan()
+{
+    runAsync(QStringLiteral("bluetoothctl"), {QStringLiteral("--timeout"), QStringLiteral("8"),
+                                              QStringLiteral("scan"), QStringLiteral("on")},
+             QStringLiteral("bt:scan"));
+}
+
+void SystemService::btPair(const QString &mac)
+{
+    static const QRegularExpression macPattern(QStringLiteral("^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$"));
+    if (!macPattern.match(mac).hasMatch()) {
+        emit taskDone(QStringLiteral("bt:pair:%1").arg(mac), false, QStringLiteral("Dirección no válida"));
+        return;
+    }
+    // Emparejar, confiar y conectar en una sola tarea; el agente de Plasma
+    // (bluedevil) atiende los PIN si el dispositivo los pide.
+    const QString script = QStringLiteral("bluetoothctl --timeout 20 pair %1 && bluetoothctl trust %1 "
+                                          "&& bluetoothctl --timeout 10 connect %1").arg(mac);
+    runAsync(QStringLiteral("sh"), {QStringLiteral("-c"), script}, QStringLiteral("bt:pair:%1").arg(mac));
+}
+
 /* -------------------------- Energía ------------------------------- */
 
 QVariantMap SystemService::power()
@@ -1067,12 +1168,33 @@ QVariantMap SystemService::power()
             continue;
         battery.insert(QStringLiteral("present"), true);
         battery.insert(QStringLiteral("percent"), QString::fromUtf8(capacity.readAll()).trimmed().toInt());
-        battery.insert(QStringLiteral("charging"),
-                       status.open(QIODevice::ReadOnly)
-                           && QString::fromUtf8(status.readAll()).trimmed() == QLatin1String("Charging"));
+        const QString statusText = status.open(QIODevice::ReadOnly) ? QString::fromUtf8(status.readAll()).trimmed()
+                                                                     : QString();
+        battery.insert(QStringLiteral("charging"), statusText == QLatin1String("Charging"));
+        battery.insert(QStringLiteral("full"), statusText == QLatin1String("Full"));
+        battery.insert(QStringLiteral("status"), statusText);
+        // Salud: capacidad actual frente a la de diseño (energy_* o charge_*).
+        const auto readNumber = [&](const QString &name) -> double {
+            QFile f(batteryDir.filePath(entry + QLatin1Char('/') + name));
+            return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()).trimmed().toDouble() : 0.0;
+        };
+        double full = readNumber(QStringLiteral("energy_full"));
+        double design = readNumber(QStringLiteral("energy_full_design"));
+        if (full <= 0 || design <= 0) {
+            full = readNumber(QStringLiteral("charge_full"));
+            design = readNumber(QStringLiteral("charge_full_design"));
+        }
+        if (full > 0 && design > 0)
+            battery.insert(QStringLiteral("health"), std::min(100, static_cast<int>(std::round(full / design * 100.0))));
+        const int cycles = static_cast<int>(readNumber(QStringLiteral("cycle_count")));
+        if (cycles > 0)
+            battery.insert(QStringLiteral("cycles"), cycles);
         break;
     }
     power.insert(QStringLiteral("battery"), battery);
+    // Tapa: solo los portátiles exponen el botón ACPI de la tapa.
+    power.insert(QStringLiteral("lid"), !QDir(QStringLiteral("/proc/acpi/button/lid")).entryList(QDir::Dirs | QDir::NoDotAndDotDot).isEmpty()
+                                        || QFile::exists(QStringLiteral("/sys/class/input/lid")));
     return power;
 }
 
@@ -1090,6 +1212,55 @@ bool SystemService::setPowerProfile(const QString &profile)
     return true;
 }
 
+void SystemService::reloadPowerManagement()
+{
+    QDBusInterface powerdevil(QStringLiteral("org.kde.Solid.PowerManagement"),
+                              QStringLiteral("/org/kde/Solid/PowerManagement"),
+                              QStringLiteral("org.kde.Solid.PowerManagement"),
+                              QDBusConnection::sessionBus());
+    if (powerdevil.isValid())
+        powerdevil.asyncCall(QStringLiteral("refreshStatus"));
+}
+
+/* ----------------------------- KWin ------------------------------- */
+
+void SystemService::reconfigureKWin()
+{
+    QDBusInterface kwin(QStringLiteral("org.kde.KWin"), QStringLiteral("/KWin"),
+                        QStringLiteral("org.kde.KWin"), QDBusConnection::sessionBus());
+    if (kwin.isValid())
+        kwin.asyncCall(QStringLiteral("reconfigure"));
+}
+
+bool SystemService::setKWinEffect(const QString &effect, bool enabled)
+{
+    if (!writeKey(QStringLiteral("kwinrc"), QStringLiteral("Plugins"), effect + QStringLiteral("Enabled"),
+                  enabled ? QStringLiteral("true") : QStringLiteral("false"))) {
+        emit actionFailed(m_lastError);
+        return false;
+    }
+    // reconfigure solo carga efectos: para apagar hay que descargarlo explícitamente.
+    QDBusInterface effects(QStringLiteral("org.kde.KWin"), QStringLiteral("/Effects"),
+                           QStringLiteral("org.kde.kwin.Effects"), QDBusConnection::sessionBus());
+    if (effects.isValid())
+        effects.asyncCall(enabled ? QStringLiteral("loadEffect") : QStringLiteral("unloadEffect"), effect);
+    reconfigureKWin();
+    return true;
+}
+
+void SystemService::reloadAccessibility()
+{
+    // kaccess es de instancia única: relanzarlo hace que la instancia viva
+    // relea kaccessrc (es lo mismo que hace el módulo de accesibilidad de KDE).
+    for (const QString &path : {QStringLiteral("/usr/bin/kaccess"), QStringLiteral("/usr/libexec/kaccess"),
+                                QStringLiteral("/usr/lib/x86_64-linux-gnu/libexec/kaccess")}) {
+        if (QFile::exists(path)) {
+            QProcess::startDetached(path, {});
+            return;
+        }
+    }
+}
+
 /* ----------------------- Almacenamiento --------------------------- */
 
 QVariantMap SystemService::storage() const
@@ -1097,11 +1268,120 @@ QVariantMap SystemService::storage() const
     QStorageInfo root(QStringLiteral("/"));
     QVariantMap storage;
     storage.insert(QStringLiteral("totalGb"), static_cast<int>(root.bytesTotal() / (1024 * 1024 * 1024)));
-    storage.insert(QStringLiteral("freeGb"), static_cast<int>(root.bytesFree() / (1024 * 1024 * 1024)));
-    storage.insert(QStringLiteral("usedGb"), static_cast<int>((root.bytesTotal() - root.bytesFree()) / (1024 * 1024 * 1024)));
+    // bytesAvailable: lo que el usuario puede usar de verdad (sin el 5 % que
+    // ext4 reserva a root); es el mismo dato que muestra la lista de discos.
+    storage.insert(QStringLiteral("freeGb"), static_cast<int>(root.bytesAvailable() / (1024 * 1024 * 1024)));
+    storage.insert(QStringLiteral("usedGb"), static_cast<int>((root.bytesTotal() - root.bytesAvailable()) / (1024 * 1024 * 1024)));
     storage.insert(QStringLiteral("device"), root.device());
     storage.insert(QStringLiteral("filesystem"), root.fileSystemType());
     return storage;
+}
+
+QVariantList SystemService::volumes() const
+{
+    static const QSet<QString> virtualFs{
+        QStringLiteral("tmpfs"), QStringLiteral("devtmpfs"), QStringLiteral("squashfs"),
+        QStringLiteral("overlay"), QStringLiteral("efivarfs"), QStringLiteral("ramfs"),
+        QStringLiteral("fuse.portal"), QStringLiteral("fuse.gvfsd-fuse")};
+    QVariantList result;
+    QSet<QString> devices;
+    const auto mounted = QStorageInfo::mountedVolumes();
+    for (const QStorageInfo &v : mounted) {
+        const QString fs = QString::fromUtf8(v.fileSystemType());
+        const QString device = QString::fromUtf8(v.device());
+        if (!v.isValid() || !v.isReady() || virtualFs.contains(fs) || v.bytesTotal() < 512LL * 1024 * 1024)
+            continue;
+        // Un mismo dispositivo montado varias veces (subvolúmenes, bind) se cuenta una vez.
+        if (devices.contains(device))
+            continue;
+        devices.insert(device);
+        const double gib = 1024.0 * 1024.0 * 1024.0;
+        result.append(QVariantMap{
+            {QStringLiteral("name"), v.isRoot() ? QStringLiteral("Disco del sistema")
+                                                : (v.displayName().isEmpty() ? v.rootPath() : v.displayName())},
+            {QStringLiteral("path"), v.rootPath()},
+            {QStringLiteral("device"), device},
+            {QStringLiteral("filesystem"), fs},
+            {QStringLiteral("totalGb"), std::round(v.bytesTotal() / gib * 10.0) / 10.0},
+            {QStringLiteral("freeGb"), std::round(v.bytesAvailable() / gib * 10.0) / 10.0},
+            {QStringLiteral("readOnly"), v.isReadOnly()},
+            {QStringLiteral("root"), v.isRoot()}});
+    }
+    return result;
+}
+
+QVariantMap SystemService::cameraInfo() const
+{
+    QStringList devices;
+    QDir dev(QStringLiteral("/dev"));
+    for (const QString &entry : dev.entryList({QStringLiteral("video*")}, QDir::System | QDir::Files))
+        devices << dev.filePath(entry);
+
+    // Procesos del usuario con un /dev/video* abierto (solo se leen los
+    // descriptores propios: no hace falta ningún privilegio).
+    QStringList users;
+    if (!devices.isEmpty()) {
+        QDir proc(QStringLiteral("/proc"));
+        for (const QString &pid : proc.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+            bool numeric = false;
+            pid.toInt(&numeric);
+            if (!numeric)
+                continue;
+            QDir fds(QStringLiteral("/proc/%1/fd").arg(pid));
+            const QStringList entries = fds.entryList(QDir::System | QDir::Files | QDir::NoDotAndDotDot);
+            for (const QString &fd : entries) {
+                if (!QFileInfo(fds.filePath(fd)).symLinkTarget().startsWith(QLatin1String("/dev/video")))
+                    continue;
+                QFile comm(QStringLiteral("/proc/%1/comm").arg(pid));
+                if (comm.open(QIODevice::ReadOnly)) {
+                    const QString name = QString::fromUtf8(comm.readAll()).trimmed();
+                    if (!users.contains(name))
+                        users << name;
+                }
+                break;
+            }
+        }
+    }
+    return {{QStringLiteral("devices"), devices}, {QStringLiteral("users"), users}};
+}
+
+bool SystemService::clearRecentHistory()
+{
+    // Documentos recientes de KDE, de GTK y estadísticas de uso de kactivitymanagerd.
+    QDir recent(QDir::homePath() + QStringLiteral("/.local/share/RecentDocuments"));
+    for (const QString &f : recent.entryList(QDir::Files | QDir::Hidden))
+        recent.remove(f);
+    QFile::remove(QDir::homePath() + QStringLiteral("/.local/share/recently-used.xbel"));
+    QDBusInterface scoring(QStringLiteral("org.kde.ActivityManager"),
+                           QStringLiteral("/ActivityManager/Resources/Scoring"),
+                           QStringLiteral("org.kde.ActivityManager.ResourcesScoring"),
+                           QDBusConnection::sessionBus());
+    if (scoring.isValid())
+        scoring.asyncCall(QStringLiteral("DeleteRecentStats"), QString(), 0, QStringLiteral("everything"));
+    return true;
+}
+
+void SystemService::reloadScreenLocker()
+{
+    QDBusInterface locker(QStringLiteral("org.freedesktop.ScreenSaver"), QStringLiteral("/ScreenSaver"),
+                          QStringLiteral("org.kde.screensaver"), QDBusConnection::sessionBus());
+    if (locker.isValid())
+        locker.asyncCall(QStringLiteral("configure"));
+}
+
+void SystemService::lockScreen()
+{
+    QDBusInterface locker(QStringLiteral("org.freedesktop.ScreenSaver"), QStringLiteral("/ScreenSaver"),
+                          QStringLiteral("org.freedesktop.ScreenSaver"), QDBusConnection::sessionBus());
+    if (locker.isValid()) {
+        locker.asyncCall(QStringLiteral("Lock"));
+        return;
+    }
+    if (has(QStringLiteral("loginctl"))) {
+        QProcess::startDetached(QStringLiteral("loginctl"), {QStringLiteral("lock-session")});
+        return;
+    }
+    emit actionFailed(QStringLiteral("No hay un servicio de bloqueo de pantalla activo"));
 }
 
 bool SystemService::emptyTrash()
@@ -1255,25 +1535,30 @@ QVariantMap SystemService::dateTime()
     return dt;
 }
 
-bool SystemService::setNtp(bool enabled)
+// timedatectl habla con systemd-timedated, que pide autorización a polkit
+// por sí mismo: sin pkexec y sin bloquear la ventana mientras se autoriza.
+void SystemService::setNtp(bool enabled)
 {
-    exec(QStringLiteral("pkexec"), {QStringLiteral("timedatectl"), QStringLiteral("set-ntp"),
-                                    enabled ? QStringLiteral("true") : QStringLiteral("false")}, 60000);
-    if (!m_lastError.isEmpty()) {
-        emit actionFailed(QStringLiteral("No se pudo cambiar la hora automática: ") + m_lastError);
-        return false;
-    }
-    return true;
+    runAsync(QStringLiteral("timedatectl"), {QStringLiteral("set-ntp"),
+                                             enabled ? QStringLiteral("true") : QStringLiteral("false")},
+             QStringLiteral("datetime:ntp"));
 }
 
-bool SystemService::setTimezone(const QString &tz)
+void SystemService::setTimezone(const QString &tz)
 {
-    exec(QStringLiteral("pkexec"), {QStringLiteral("timedatectl"), QStringLiteral("set-timezone"), tz}, 60000);
-    if (!m_lastError.isEmpty()) {
-        emit actionFailed(QStringLiteral("No se pudo cambiar la zona horaria: ") + m_lastError);
-        return false;
+    if (!m_timezones.isEmpty() && !m_timezones.contains(tz)) {
+        emit taskDone(QStringLiteral("datetime:tz"), false, QStringLiteral("Zona horaria desconocida"));
+        return;
     }
-    return true;
+    runAsync(QStringLiteral("timedatectl"), {QStringLiteral("set-timezone"), tz}, QStringLiteral("datetime:tz"));
+}
+
+QStringList SystemService::timezones()
+{
+    if (m_timezones.isEmpty() && has(QStringLiteral("timedatectl")))
+        m_timezones = exec(QStringLiteral("timedatectl"), {QStringLiteral("list-timezones")})
+                          .split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    return m_timezones;
 }
 
 /* -------------------------- Usuario ------------------------------- */
@@ -1299,6 +1584,33 @@ QVariantMap SystemService::userInfo() const
     }
     user.insert(QStringLiteral("fullName"), fullName.isEmpty() ? name : fullName);
     user.insert(QStringLiteral("home"), QDir::homePath());
+
+    // Foto real: ~/.face(.icon) o la de AccountsService (la que usa el login).
+    const QStringList faces{QDir::homePath() + QStringLiteral("/.face.icon"),
+                            QDir::homePath() + QStringLiteral("/.face"),
+                            QStringLiteral("/var/lib/AccountsService/icons/") + name};
+    for (const QString &face : faces) {
+        if (QFileInfo(face).isReadable() && QFileInfo(face).size() > 0) {
+            user.insert(QStringLiteral("avatar"), QStringLiteral("image://avatar/")
+                                                  + QString::fromUtf8(QUrl::toPercentEncoding(face)));
+            break;
+        }
+    }
+
+    // Administrador = miembro de sudo/wheel (los grupos que autoriza polkit).
+    bool admin = false;
+    QFile groups(QStringLiteral("/etc/group"));
+    if (groups.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        while (!groups.atEnd()) {
+            const QStringList f = QString::fromUtf8(groups.readLine()).trimmed().split(QLatin1Char(':'));
+            if ((f.value(0) == QLatin1String("sudo") || f.value(0) == QLatin1String("wheel"))
+                && f.value(3).split(QLatin1Char(',')).contains(name)) {
+                admin = true;
+                break;
+            }
+        }
+    }
+    user.insert(QStringLiteral("admin"), admin);
     return user;
 }
 
@@ -1367,11 +1679,10 @@ bool SystemService::setAutoUpdates(bool enabled)
         "printf 'APT::Periodic::Update-Package-Lists \"1\";\\n"
         "APT::Periodic::Unattended-Upgrade \"%1\";\\n' > /etc/apt/apt.conf.d/20auto-upgrades")
         .arg(enabled ? QLatin1String("1") : QLatin1String("0"));
-    exec(QStringLiteral("pkexec"), {QStringLiteral("/bin/sh"), QStringLiteral("-c"), script}, 120000);
-    if (!m_lastError.isEmpty()) {
-        emit actionFailed(m_lastError);
-        return false;
-    }
+    // Asíncrono: el diálogo de polkit no congela la ventana; el resultado
+    // llega por taskDone("updates:auto", …).
+    runAsync(QStringLiteral("pkexec"), {QStringLiteral("/bin/sh"), QStringLiteral("-c"), script},
+             QStringLiteral("updates:auto"));
     return true;
 }
 
@@ -1381,15 +1692,11 @@ bool SystemService::setAutoUpdates(bool enabled)
 
 
 
-void SystemService::onProcessFinished(const QString &tag, int code, QProcess::ExitStatus status)
+void SystemService::onProcessFinished(QProcess *process, const QString &tag, int code, QProcess::ExitStatus status)
 {
-    Q_UNUSED(status);
-    QProcess *process = qobject_cast<QProcess *>(sender());
-    if (!process) return;
-
     const QString out = QString::fromUtf8(process->readAllStandardOutput()).trimmed();
     const QString err = QString::fromUtf8(process->readAllStandardError()).trimmed();
-    const bool ok = (code == 0);
+    const bool ok = status == QProcess::NormalExit && code == 0;
 
     // Actualizar cache según el tag - AUDIO
     if (tag == "audio:pactl:sinks") {
@@ -1469,61 +1776,157 @@ void SystemService::onProcessFinished(const QString &tag, int code, QProcess::Ex
     } else if (tag == "network:nmcli:list") {
         QVariantList wifiList;
         QString connectedSsid;
+        QSet<QString> seen;
         for (const QString &line : out.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
-            const QStringList f = line.split(QLatin1Char(':'));
+            const QStringList f = splitNmcliFields(line);
             if (f.size() < 4) continue;
+            const bool active = f.value(0).trimmed() == QLatin1String("*");
+            const QString ssid = f.value(1);
+            // nmcli lista una fila por punto de acceso: se muestra una por red.
+            if (!ssid.isEmpty() && seen.contains(ssid) && !active) continue;
+            seen.insert(ssid);
             QVariantMap ap;
-            ap.insert("active", !f.value(0).isEmpty());
-            ap.insert("ssid", f.value(1));
+            ap.insert("active", active);
+            ap.insert("ssid", ssid);
             ap.insert("signal", f.value(2).toInt());
-            ap.insert("secure", !f.value(3).isEmpty());
+            ap.insert("secure", !f.value(3).isEmpty() && f.value(3) != QLatin1String("--"));
             wifiList.append(ap);
-            if (!f.value(0).isEmpty()) connectedSsid = f.value(1);
+            if (active) connectedSsid = ssid;
         }
         m_networkCache.insert("networks", wifiList);
         m_networkCache.insert("connectedSsid", connectedSsid);
     } else if (tag == "network:nmcli:devices") {
         bool ethernetUp = false;
+        QString activeDevice;
+        QString activeType;
+        QString activeConnection;
         for (const QString &line : out.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
-            const QStringList f = line.split(QLatin1Char(':'));
-            if (f.value(0) == QLatin1String("ethernet") && f.value(1) == QLatin1String("connected"))
+            const QStringList f = splitNmcliFields(line);
+            const QString type = f.value(1);
+            const bool connected = f.value(2) == QLatin1String("connected");
+            if (type == QLatin1String("ethernet") && connected)
                 ethernetUp = true;
+            // Prioridad: cable sobre Wi-Fi, que es la ruta que usa NetworkManager.
+            if (connected && (type == QLatin1String("ethernet") || type == QLatin1String("wifi"))
+                && (activeDevice.isEmpty() || type == QLatin1String("ethernet"))) {
+                activeDevice = f.value(0);
+                activeType = type;
+                activeConnection = f.value(3);
+            }
         }
         m_networkCache.insert("ethernet", ethernetUp);
+        // La lista de redes (escaneo) tarda más: mientras, el nombre de la
+        // conexión Wi-Fi activa basta para mostrar a qué red se está conectado.
+        if (activeType == QLatin1String("wifi") && m_networkCache.value("connectedSsid").toString().isEmpty())
+            m_networkCache.insert("connectedSsid", activeConnection);
+        if (activeDevice.isEmpty()) {
+            m_networkCache.remove("details");
+        } else {
+            m_networkCache.insert("details", QVariantMap{{"device", activeDevice},
+                                                         {"type", activeType},
+                                                         {"connection", activeConnection}});
+            runAsync(QStringLiteral("nmcli"),
+                     {QStringLiteral("-t"), QStringLiteral("-f"),
+                      QStringLiteral("GENERAL.HWADDR,IP4.ADDRESS,IP4.GATEWAY,IP4.DNS,IP6.ADDRESS"),
+                      QStringLiteral("device"), QStringLiteral("show"), activeDevice},
+                     QStringLiteral("network:nmcli:details"));
+        }
+    } else if (tag == "network:nmcli:details") {
+        QVariantMap details = m_networkCache.value("details").toMap();
+        QStringList dns;
+        for (const QString &line : out.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+            const QString key = line.section(QLatin1Char(':'), 0, 0);
+            const QString value = line.section(QLatin1Char(':'), 1).replace(QStringLiteral("\\:"), QStringLiteral(":"));
+            if (key == QLatin1String("GENERAL.HWADDR"))
+                details.insert("mac", value);
+            else if (key.startsWith(QLatin1String("IP4.ADDRESS")) && !details.contains("ip"))
+                details.insert("ip", value);
+            else if (key == QLatin1String("IP4.GATEWAY"))
+                details.insert("gateway", value);
+            else if (key.startsWith(QLatin1String("IP4.DNS")))
+                dns << value;
+            else if (key.startsWith(QLatin1String("IP6.ADDRESS")) && !details.contains("ip6"))
+                details.insert("ip6", value);
+        }
+        details.insert("dns", dns.join(QStringLiteral(", ")));
+        if (!details.value("device").toString().isEmpty())
+            m_networkCache.insert("details", details);
     } else if (tag == "bluetooth:show") {
         m_bluetoothCache.insert("powered", out.contains(QLatin1String("Powered: yes")));
-        m_bluetoothCache.insert("name", QSysInfo::machineHostName());
-    } else if (tag == "bluetooth:devices") {
+        static const QRegularExpression aliasPattern(QLatin1String("^\\s*Alias: (.+)$"),
+                                                     QRegularExpression::MultilineOption);
+        const auto alias = aliasPattern.match(out);
+        m_bluetoothCache.insert("name", alias.hasMatch() ? alias.captured(1).trimmed()
+                                                         : QSysInfo::machineHostName());
+        m_bluetoothCache.insert("adapter", ok && !out.isEmpty());
+    } else if (tag == "bluetooth:devices" || tag == "bluetooth:all") {
+        const bool pairedList = tag == "bluetooth:devices";
         QVariantList devices;
+        QSet<QString> paired;
+        for (const QVariant &d : m_bluetoothCache.value("devices").toList())
+            paired.insert(d.toMap().value("mac").toString());
         for (const QString &line : out.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
             if (!line.startsWith(QLatin1String("Device "))) continue;
-            const QStringList f = line.split(QLatin1Char(' '));
-            if (f.size() < 3) continue;
-            const QString mac = f.value(1);
+            const QString mac = line.section(QLatin1Char(' '), 1, 1);
             const QString name = line.section(QLatin1Char(' '), 2);
-            devices.append(QVariantMap{{"mac", mac}, {"name", name}, {"connected", false}});
+            if (mac.isEmpty()) continue;
+            if (!pairedList && paired.contains(mac)) continue;
+            // Los dispositivos sin nombre anuncian su MAC con guiones: no aportan.
+            if (!pairedList && QString(name).replace(QLatin1Char('-'), QLatin1Char(':')) == mac) continue;
+            QVariantMap dev{{"mac", mac}, {"name", name}, {"connected", false}};
+            if (pairedList) {
+                for (const QVariant &old : m_bluetoothCache.value("devices").toList()) {
+                    if (old.toMap().value("mac") == mac)
+                        dev.insert("connected", old.toMap().value("connected"));
+                }
+            }
+            devices.append(dev);
         }
-        m_bluetoothCache.insert("devices", devices);
-        for (const QVariant &devVar : devices) {
-            const QString mac = devVar.toMap().value("mac").toString();
-            runAsync(QStringLiteral("bluetoothctl"), {QStringLiteral("info"), mac}, QStringLiteral("bluetooth:info:%1").arg(mac));
+        if (pairedList) {
+            m_bluetoothCache.insert("devices", devices);
+            QSet<QString> nowPaired;
+            for (const QVariant &d : devices)
+                nowPaired.insert(d.toMap().value("mac").toString());
+            QVariantList stillNew;
+            for (const QVariant &d : m_bluetoothCache.value("discovered").toList())
+                if (!nowPaired.contains(d.toMap().value("mac").toString()))
+                    stillNew.append(d);
+            m_bluetoothCache.insert("discovered", stillNew);
+            for (const QVariant &devVar : devices) {
+                const QString mac = devVar.toMap().value("mac").toString();
+                runAsync(QStringLiteral("bluetoothctl"), {QStringLiteral("info"), mac},
+                         QStringLiteral("bluetooth:info:%1").arg(mac));
+            }
+        } else {
+            m_bluetoothCache.insert("discovered", devices);
         }
     } else if (tag.startsWith("bluetooth:info:")) {
-        const QString mac = tag.mid(13);
-        bool connected = out.contains(QLatin1String("Connected: yes"));
+        const QString mac = tag.mid(QStringLiteral("bluetooth:info:").size());
+        const bool connected = out.contains(QLatin1String("Connected: yes"));
+        static const QRegularExpression iconPattern(QLatin1String("^\\s*Icon: (.+)$"),
+                                                    QRegularExpression::MultilineOption);
+        static const QRegularExpression batteryPattern(QLatin1String("Battery Percentage: 0x[0-9a-fA-F]+ \\((\\d+)\\)"));
+        const auto icon = iconPattern.match(out);
+        const auto battery = batteryPattern.match(out);
         QVariantList devices = m_bluetoothCache.value("devices").toList();
         for (int i = 0; i < devices.size(); ++i) {
             QVariantMap dev = devices[i].toMap();
             if (dev.value("mac").toString() == mac) {
                 dev.insert("connected", connected);
+                if (icon.hasMatch())
+                    dev.insert("kind", icon.captured(1).trimmed());
+                if (battery.hasMatch())
+                    dev.insert("battery", battery.captured(1).toInt());
                 devices[i] = dev;
                 break;
             }
         }
         m_bluetoothCache.insert("devices", devices);
+    } else if (tag == "bt:scan") {
+        // Tras el escaneo, bluetoothctl conoce los dispositivos visibles cercanos.
+        runAsync(QStringLiteral("bluetoothctl"), {QStringLiteral("devices")}, QStringLiteral("bluetooth:all"));
     }
 
-    // Emitir señal de cambio correspondiente
     if (tag.startsWith("audio:")) {
         m_audioCache.insert("available", true);
         emit audioChanged();
@@ -1535,177 +1938,27 @@ void SystemService::onProcessFinished(const QString &tag, int code, QProcess::Ex
         emit bluetoothChanged();
     }
 
-    // --- Lazy-loaded handlers ---
-    else if (tag == "iconThemes:load") {
-        QVariantList list;
-        for (const QString &line : out.split(QLatin1Char('\n'))) {
-            if (line.isEmpty()) continue;
-            const QStringList parts = line.split(QLatin1Char('|'));
-            if (parts.size() == 2) {
-                QVariantMap m;
-                m["display"] = parts[0];
-                m["name"] = parts[1];
-                m["dylanos"] = parts[1].startsWith(QLatin1String("DylanIcons"));
-                list.append(m);
-            }
+    // Cada operación asíncrona informa de su resultado: las páginas muestran
+    // el error real (stderr) o confirman el cambio y recargan su estado.
+    emit taskDone(tag, ok, ok ? out : (err.isEmpty() ? out : err));
+}
+
+// nmcli -t/-g separa con ':' y escapa ':' y '\' dentro de los valores (SSID, MAC).
+QStringList SystemService::splitNmcliFields(const QString &line)
+{
+    QStringList fields;
+    QString current;
+    for (int i = 0; i < line.size(); ++i) {
+        const QChar c = line.at(i);
+        if (c == QLatin1Char('\\') && i + 1 < line.size()) {
+            current.append(line.at(++i));
+        } else if (c == QLatin1Char(':')) {
+            fields.append(current);
+            current.clear();
+        } else {
+            current.append(c);
         }
-        std::stable_sort(list.begin(), list.end(), [](const QVariant &a, const QVariant &b) {
-            return a.toMap().value("dylanos").toBool() && !b.toMap().value("dylanos").toBool();
-        });
-        m_iconThemesCache = list;
-        m_iconThemesLoaded = true;
-        emit iconThemesChanged();
-    } else if (tag == "installedApps:load") {
-        QVariantList list;
-        for (const QString &line : out.split(QLatin1Char('\n'))) {
-            if (line.isEmpty()) continue;
-            const QStringList parts = line.split(QLatin1Char('|'));
-            if (parts.size() >= 3) {
-                QVariantMap m;
-                m["name"] = parts[0];
-                m["desktop"] = parts[1];
-                m["exec"] = parts[2];
-                list.append(m);
-            }
-        }
-        m_installedAppsCache = list;
-        m_installedAppsLoaded = true;
-        emit installedAppsChanged();
-    } else if (tag == "sysInfo:load") {
-        QVariantMap info;
-        const QStringList parts = out.split(QLatin1Char('|'));
-        for (int i = 0; i < parts.size(); i += 2) {
-            if (i + 1 < parts.size())
-                info[parts[i]] = parts[i + 1];
-        }
-        m_sysInfoCache = info;
-        m_sysInfoLoaded = true;
-        emit sysInfoChanged();
     }
-}
-
-/* ------------------------ Lazy-loaded: Icon Themes ------------------- */
-
-QVariantList SystemService::iconThemesCached() const
-{
-    return m_iconThemesCache;
-}
-
-void SystemService::refreshIconThemes()
-{
-    if (m_iconThemesLoaded && !m_iconThemesCache.isEmpty()) {
-        emit iconThemesChanged();
-        return;
-    }
-    const QString script = QStringLiteral(
-        "bash -c '"
-        "dirs=\"$HOME/.icons /usr/share/icons /usr/local/share/icons\"; "
-        "for d in $(echo $XDG_DATA_DIRS | tr ':' ' '); do dirs=\"$dirs $d/icons\"; done; "
-        "for dir in $dirs; do "
-        "  [ -d \"$dir\" ] || continue; "
-        "  for entry in \"$dir\"/*/; do "
-        "    [ -e \"$entry/index.theme\" ] || continue; "
-        "    name=$(grep -m1 '^Name=' \"$entry/index.theme\" | cut -d= -f2); "
-        "    hidden=$(grep -m1 '^Hidden=' \"$entry/index.theme\" | cut -d= -f2); "
-        "    [ \"$hidden\" = \"true\" ] && continue; "
-        "    [ -n \"$name\" ] && echo \"$name|$(basename \"$entry\")\"; "
-        "  done; "
-        "done | sort -u'"
-    );
-    runAsync(QStringLiteral("bash"), {QStringLiteral("-c"), script}, QStringLiteral("iconThemes:load"));
-}
-
-void SystemService::onIconThemesLoaded(const QString &tag, const QVariantList &data)
-{
-    Q_UNUSED(tag);
-    m_iconThemesCache = data;
-    m_iconThemesLoaded = true;
-    emit iconThemesChanged();
-}
-
-/* ------------------------ Lazy-loaded: Installed Apps ---------------- */
-
-QVariantList SystemService::installedAppsCached() const
-{
-    return m_installedAppsCache;
-}
-
-void SystemService::refreshInstalledApps()
-{
-    if (m_installedAppsLoaded && !m_installedAppsCache.isEmpty()) {
-        emit installedAppsChanged();
-        return;
-    }
-    const QString script = QStringLiteral(
-        "bash -c '"
-        "dirs=\"$HOME/.local/share/applications /usr/share/applications\"; "
-        "for d in $(echo $XDG_DATA_DIRS | tr ':' ' '); do dirs=\"$dirs $d/applications\"; done; "
-        "for dir in $dirs; do "
-        "  [ -d \"$dir\" ] || continue; "
-        "  for f in \"$dir\"/*.desktop; do "
-        "    [ -f \"$f\" ] || continue; "
-        "    name=$(grep -m1 '^Name=' \"$f\" | cut -d= -f2); "
-        "    exec=$(grep -m1 '^Exec=' \"$f\" | cut -d= -f2); "
-        "    noDisplay=$(grep -m1 '^NoDisplay=' \"$f\" | cut -d= -f2); "
-        "    terminal=$(grep -m1 '^Terminal=' \"$f\" | cut -d= -f2); "
-        "    [ \"$noDisplay\" = \"true\" ] && continue; "
-        "    [ \"$terminal\" = \"true\" ] && continue; "
-        "    [ -n \"$name\" ] && echo \"$name|$(basename \"$f\" .desktop)|$exec\"; "
-        "  done; "
-        "done | sort -u'"
-    );
-    runAsync(QStringLiteral("bash"), {QStringLiteral("-c"), script}, QStringLiteral("installedApps:load"));
-}
-
-void SystemService::onInstalledAppsLoaded(const QString &tag, const QVariantList &data)
-{
-    Q_UNUSED(tag);
-    m_installedAppsCache = data;
-    m_installedAppsLoaded = true;
-    emit installedAppsChanged();
-}
-
-/* ------------------------ Lazy-loaded: SysInfo ----------------------- */
-
-QVariantMap SystemService::sysInfoCached() const
-{
-    return m_sysInfoCache;
-}
-
-void SystemService::refreshSysInfo()
-{
-    if (m_sysInfoLoaded && !m_sysInfoCache.isEmpty()) {
-        emit sysInfoChanged();
-        return;
-    }
-    const QString script = QStringLiteral(
-        "bash -c '"
-        "cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2- | xargs); "
-        "[ -z \"$cpu\" ] && cpu=$(lscpu | grep 'Model name:' | cut -d: -f2- | xargs); "
-        "[ -z \"$cpu\" ] && cpu=\"Procesador de $(nproc) núcleos\"; "
-        "mem_kb=$(awk '/MemTotal/ {print $2}' /proc/meminfo); "
-        "gib=$(echo \"scale=2; $mem_kb/1024/1024\" | bc); "
-        "shown=$(printf '%.0f' \"$gib\"); "
-        "for size in 2 4 8 16 32 64 128; do "
-        "  diff=$(echo \"$gib - $size\" | bc | sed 's/-//'); "
-        "  threshold=$(echo \"scale=2; $size * 0.1\" | bc); "
-        "  [ $(echo \"$diff <= $threshold\" | bc) -eq 1 ] && shown=$size && break; "
-        "done; "
-        "product=$(cat /sys/devices/virtual/dmi/id/product_name 2>/dev/null || echo ''); "
-        "uptime_h=$(awk '{print $1/3600}' /proc/uptime); "
-        "distro=$(grep PRETTY_NAME /usr/lib/os-release | cut -d= -f2 | tr -d '\"'); "
-        "version=$(grep VERSION= /usr/lib/os-release | cut -d= -f2 | tr -d '\"'); "
-        "base=$(grep ID_LIKE /usr/lib/os-release | cut -d= -f2 | tr -d '\"'); "
-        "kernel=$(uname -r); arch=$(uname -m); "
-        "echo \"cpu|$cpu|memoryGb|${shown} GB|device|$product|uptimeHours|$uptime_h|distro|$distro|version|$version|base|$base|kernel|$kernel|arch|$arch|hostname|$(hostname)\""
-    );
-    runAsync(QStringLiteral("bash"), {QStringLiteral("-c"), script}, QStringLiteral("sysInfo:load"));
-}
-
-void SystemService::onSysInfoLoaded(const QString &tag, const QVariantMap &data)
-{
-    Q_UNUSED(tag);
-    m_sysInfoCache = data;
-    m_sysInfoLoaded = true;
-    emit sysInfoChanged();
+    fields.append(current);
+    return fields;
 }

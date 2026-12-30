@@ -27,6 +27,7 @@ qt_add_executable(dylanos-configuration
     src/services/GamingService.cpp
     src/services/IoTService.cpp
     src/services/LucideProvider.cpp
+    src/services/AvatarProvider.cpp
 )
 
 set_source_files_properties(qml/theme/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
@@ -125,6 +126,11 @@ qt_add_resources(dylanos-configuration "assets"
         assets/icons/arrow-left.svg
         assets/icons/trash-2.svg
         assets/icons/zap.svg
+        assets/icons/droplet.svg
+        assets/icons/calendar-days.svg
+        assets/icons/columns.svg
+        assets/icons/cloud-sun.svg
+        assets/icons/sparkles.svg
         assets/icons/speaker.svg
         assets/icons/mic.svg
         assets/icons/headphones.svg

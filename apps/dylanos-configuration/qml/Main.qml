@@ -31,13 +31,15 @@ Window {
 
     function go(target, targetTab) {
         const nextTab = targetTab || ""
+        // Al navegar se limpia el campo; su onTextChanged vacía searchQuery.
+        searchField.text = ""
+        searchQuery = ""
         const current = history[history.length - 1]
         if (current && current.route === target && (current.tab || "") === nextTab)
             return
         history = history.concat([{ route: target, tab: nextTab }])
         route = target
         tab = nextTab
-        searchQuery = ""
     }
     function back() {
         if (history.length <= 1)
@@ -55,8 +57,8 @@ Window {
         { id: "bluetooth", title: "Bluetooth y dispositivos", sub: "Dispositivos, impresoras, mouse", icon: "bluetooth", color: "#2f7be8", sidebar: true, keywords: "emparejar auriculares teclado" },
         { id: "network", title: "Red e Internet", sub: "Wi-Fi, Ethernet, VPN", icon: "wifi", color: "#7b4fe0", sidebar: true, keywords: "wifi ethernet conexión vpn proxy" },
         { id: "personalization", title: "Personalización", sub: "Fondo, temas, colores, pantalla", icon: "palette", color: "#e8702a", sidebar: true, keywords: "apariencia tema color fondo escritorio paneles iconos fuente wallpaper" },
-        { id: "crimson-glass", title: "Crimson Glass", sub: "Cristal, desenfoque y efectos globales", icon: "sliders-horizontal", color: "#dc143c", sidebar: false, keywords: "apariencia cristal glass transparencia desenfoque blur reflejos sombras ventanas compositor" },
-        { id: "login-manager", title: "Pantalla de acceso", sub: "Login, fondo, widgets y atajos", icon: "lock", color: "#dc143c", sidebar: false, keywords: "login acceso bloqueo sddm greeter fondo widgets atajos crimson glass color" },
+        { id: "crimson-glass", title: "Crimson Glass", sub: "Cristal, desenfoque y efectos globales", icon: "sliders-horizontal", color: "#dc143c", sidebar: false, parent: "personalization", keywords: "apariencia cristal glass transparencia desenfoque blur reflejos sombras ventanas compositor" },
+        { id: "login-manager", title: "Pantalla de acceso", sub: "Login, fondo, widgets y atajos", icon: "lock", color: "#dc143c", sidebar: false, parent: "personalization", keywords: "login acceso bloqueo sddm greeter fondo widgets atajos crimson glass color" },
         { id: "apps", title: "Aplicaciones", sub: "Aplicaciones instaladas y predeterminadas", icon: "layout-grid", color: "#d4202f", sidebar: true, keywords: "navegador correo predeterminadas instaladas" },
         { id: "accounts", title: "Cuentas", sub: "Tu cuenta, sincronización, familia", icon: "user", color: "#d4202f", sidebar: true, keywords: "usuario perfil sesión inicio" },
         { id: "datetime", title: "Hora e idioma", sub: "Fecha, hora, región, idioma", icon: "globe", color: "#1f9aa6", sidebar: true, keywords: "zona horaria teclado formato región" },
@@ -65,38 +67,74 @@ Window {
         { id: "accessibility", title: "Accesibilidad", sub: "Lectores, contraste, subtítulos", icon: "accessibility", color: "#2f7be8", sidebar: true, keywords: "contraste texto movimiento teclado" },
         { id: "updates", title: "Sistema y actualizaciones", sub: "Actualizaciones, copias de seguridad", icon: "settings-2", color: "#d4202f", sidebar: true, keywords: "actualizar copia respaldo" },
         { id: "about", title: "Acerca de DylanOS", sub: "Información del sistema", icon: "info", color: "#d4202f", sidebar: true, keywords: "versión debian kde plasma kernel procesador memoria" },
-        { id: "display", title: "Pantalla", sub: "Brillo, escala, resolución", icon: "sun", color: "#e8702a", sidebar: false, keywords: "monitor resolución escala brillo orientación frecuencia luz nocturna" },
-        { id: "sound", title: "Sonido", sub: "Volumen, salida, entrada", icon: "volume-2", color: "#d4202f", sidebar: false, keywords: "volumen micrófono altavoces silenciar" },
-        { id: "notifications", title: "Notificaciones", sub: "Alertas y notificaciones", icon: "bell", color: "#d4202f", sidebar: false, keywords: "no molestar concentración alertas" },
-        { id: "storage", title: "Almacenamiento", sub: "Uso de discos y limpieza", icon: "hard-drive", color: "#d4202f", sidebar: false, keywords: "disco limpieza espacio" },
+        { id: "display", title: "Pantalla", sub: "Brillo, escala, resolución", icon: "sun", color: "#e8702a", sidebar: false, parent: "system", keywords: "monitor resolución escala brillo orientación frecuencia luz nocturna" },
+        { id: "sound", title: "Sonido", sub: "Volumen, salida, entrada", icon: "volume-2", color: "#d4202f", sidebar: false, parent: "system", keywords: "volumen micrófono altavoces silenciar" },
+        { id: "notifications", title: "Notificaciones", sub: "Alertas y notificaciones", icon: "bell", color: "#d4202f", sidebar: false, parent: "system", keywords: "no molestar concentración alertas" },
+        { id: "storage", title: "Almacenamiento", sub: "Uso de discos y limpieza", icon: "hard-drive", color: "#d4202f", sidebar: false, parent: "system", keywords: "disco limpieza espacio" },
         { id: "gaming", title: "Gaming", sub: "Catálogo, perfiles y rendimiento", icon: "gamepad-2", color: "#dc143c", sidebar: true, keywords: "juegos steam lutris proton wine mangohud gamemode streaming emulación" },
         { id: "iot", title: "IoT & Embedded Systems", sub: "Dispositivos, firmware y automatización", icon: "cpu", color: "#dc143c", sidebar: true, keywords: "iot embedded arduino esp32 microcontrolador mqtt serial electrónica" }
     ]
 
+    // Ajustes concretos que la búsqueda encuentra aunque no estén en el título
+    // de la página; cada uno lleva a la página (y pestaña) que lo controla.
     readonly property var searchOptions: [
         { label: "Modo oscuro", route: "personalization", tab: "Apariencia" },
         { label: "Color de énfasis", route: "personalization", tab: "Apariencia" },
         { label: "Tema de iconos", route: "personalization", tab: "Apariencia" },
+        { label: "Fondo de pantalla", route: "personalization", tab: "Fondo de pantalla" },
+        { label: "Comportamiento del escritorio", route: "personalization", tab: "Escritorio" },
         { label: "Crimson Glass", route: "crimson-glass" },
         { label: "Desenfoque de fondo", route: "crimson-glass" },
         { label: "Modo de bajo consumo gráfico", route: "crimson-glass" },
         { label: "Pantalla de acceso", route: "login-manager" },
         { label: "Widgets del login", route: "login-manager" },
         { label: "Atajos del login", route: "login-manager" },
-        { label: "Fondo de pantalla", route: "personalization", tab: "Fondo de pantalla" },
-        { label: "Comportamiento del escritorio", route: "personalization", tab: "Escritorio" },
         { label: "Navegador web predeterminado", route: "apps", tab: "Predeterminadas" },
         { label: "Aplicaciones instaladas", route: "apps", tab: "Instaladas" },
-        { label: "Bloqueo automático", route: "privacy" },
-        { label: "Zona horaria", route: "datetime" },
-        { label: "Distribución del teclado", route: "datetime" },
-        { label: "Contraste alto", route: "accessibility" },
-        { label: "Tapa del portátil", route: "power" },
+        { label: "Redes Wi-Fi disponibles", route: "network" },
+        { label: "Dirección IP y DNS", route: "network" },
+        { label: "Olvidar red Wi-Fi", route: "network" },
+        { label: "Emparejar dispositivo Bluetooth", route: "bluetooth" },
+        { label: "Brillo", route: "display" },
+        { label: "Luz nocturna", route: "display" },
         { label: "Resolución", route: "display" },
+        { label: "Frecuencia de actualización", route: "display" },
+        { label: "Escala de pantalla", route: "display" },
+        { label: "Orientación de la pantalla", route: "display" },
         { label: "Volumen", route: "sound" },
+        { label: "Dispositivo de salida", route: "sound" },
+        { label: "Micrófono", route: "sound" },
+        { label: "Probar altavoces", route: "sound" },
         { label: "No molestar", route: "notifications" },
+        { label: "Posición de las notificaciones", route: "notifications" },
+        { label: "Sonidos de notificaciones", route: "notifications" },
+        { label: "Bloqueo automático", route: "privacy" },
+        { label: "Bloquear al reanudar", route: "privacy" },
+        { label: "Cámara en uso", route: "privacy" },
+        { label: "Historial de actividad", route: "privacy" },
+        { label: "Perfil de energía", route: "power" },
+        { label: "Suspensión", route: "power" },
+        { label: "Apagar la pantalla", route: "power" },
+        { label: "Tapa del portátil", route: "power" },
+        { label: "Botón de encendido", route: "power" },
+        { label: "Salud de la batería", route: "power" },
+        { label: "Zona horaria", route: "datetime" },
+        { label: "Hora automática", route: "datetime" },
+        { label: "Idioma", route: "datetime" },
+        { label: "Distribución del teclado", route: "datetime" },
+        { label: "Lupa de pantalla", route: "accessibility" },
+        { label: "Reducir movimiento", route: "accessibility" },
+        { label: "Tamaño del puntero", route: "accessibility" },
+        { label: "Teclas especiales", route: "accessibility" },
+        { label: "Contraste alto", route: "accessibility" },
+        { label: "Lector de pantalla", route: "accessibility" },
         { label: "Liberar espacio", route: "storage" },
-        { label: "Redes Wi-Fi disponibles", route: "network" }
+        { label: "Vaciar la papelera", route: "storage" },
+        { label: "Contraseña", route: "accounts" },
+        { label: "Foto de perfil", route: "accounts" },
+        { label: "Cerrar sesión", route: "accounts" },
+        { label: "Actualizaciones automáticas", route: "updates" },
+        { label: "Copias de seguridad", route: "updates" }
     ]
 
     property string searchQuery: ""
@@ -113,6 +151,30 @@ Window {
         if (q === "")
             return []
         return searchOptions.filter(function (o) { return o.label.toLowerCase().includes(q) })
+    }
+
+    function navEntry(routeId) {
+        for (let i = 0; i < navModel.length; i++)
+            if (navModel[i].id === routeId)
+                return navModel[i]
+        return null
+    }
+    // Resultados de búsqueda: páginas y, debajo, ajustes concretos.
+    readonly property var searchResults: {
+        const pages = filteredNav.map(function (n) {
+            return { id: n.id, tab: "", title: n.title, sub: n.sub, icon: n.icon, color: n.color }
+        })
+        const options = filteredOptions.map(function (o) {
+            const page = navEntry(o.route) || {}
+            return { id: o.route, tab: o.tab || "", title: o.label, sub: "En " + (page.title || o.route),
+                     icon: page.icon || "search", color: page.color || "#d4202f" }
+        })
+        return pages.concat(options)
+    }
+    // Las páginas sin entrada propia en la barra lateral resaltan su sección.
+    readonly property string sidebarRoute: {
+        const e = navEntry(route)
+        return e && e.parent ? e.parent : route
     }
 
     function pageTitle(routeId) {
@@ -162,6 +224,7 @@ Window {
                 }
 
                 SearchField {
+                    id: searchField
                     visible: !window.compact
                     width: parent.width
                     placeholder: "Buscar en configuración"
@@ -170,10 +233,8 @@ Window {
                             window.searchQuery = text
                     }
                     onAccepted: {
-                        if (window.filteredNav.length > 0)
-                            window.go(window.filteredNav[0].id)
-                        else if (window.filteredOptions.length > 0)
-                            window.go(window.filteredOptions[0].route, window.filteredOptions[0].tab)
+                        if (window.searchResults.length > 0)
+                            window.go(window.searchResults[0].id, window.searchResults[0].tab)
                     }
                 }
 
@@ -187,7 +248,7 @@ Window {
                     spacing: 2
                     model: window.searchQuery === ""
                            ? window.navModel.filter(function (n) { return n.sidebar })
-                           : window.filteredNav
+                           : window.searchResults
                     delegate: NavRow {
                         required property var modelData
                         width: navList.width
@@ -196,8 +257,17 @@ Window {
                         iconColor: modelData.color
                         title: modelData.title
                         sub: modelData.sub
-                        active: window.route === modelData.id
-                        onClicked: window.go(modelData.id)
+                        active: window.searchQuery === "" && window.sidebarRoute === modelData.id
+                        onClicked: window.go(modelData.id, modelData.tab || "")
+                    }
+
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: 24
+                        visible: window.searchQuery !== "" && window.searchResults.length === 0
+                        text: "Sin resultados para «" + window.searchQuery + "»"
+                        font.pixelSize: 13
+                        color: Theme.c.textDim
                     }
                 }
             }
@@ -285,6 +355,25 @@ Window {
                 }
             }
         }
+    }
+
+    // Atajos: Ctrl+F busca, Alt+← o el botón «atrás» del ratón vuelven.
+    Shortcut {
+        sequence: StandardKey.Find
+        onActivated: {
+            if (!window.compact)
+                searchField.focusInput()
+        }
+    }
+    Shortcut {
+        sequences: [StandardKey.Back, "Alt+Left"]
+        onActivated: window.back()
+    }
+    MouseArea {
+        anchors.fill: parent
+        z: -2
+        acceptedButtons: Qt.BackButton
+        onClicked: window.back()
     }
 
     Toast {

@@ -2,7 +2,9 @@ import QtQuick
 import QtQuick.Controls.Basic
 import org.dylanos.configuration
 
-// Hora e idioma: zona horaria y NTP reales (timedatectl), idioma nativo.
+// Hora e idioma: zona horaria, NTP y hora manual reales (timedatectl, que
+// pide autorización a polkit sin bloquear la ventana); idioma y teclado
+// muestran la configuración actual y abren su módulo nativo.
 ScrollView {
     id: root
     anchors.fill: parent
@@ -10,6 +12,21 @@ ScrollView {
 
     property var state: ({})
     property date now: new Date()
+    property var zones: []
+    property bool busy: false
+
+    readonly property string language: {
+        const lang = System.configString("plasma-localerc", "Translations", "LANGUAGE")
+                     || System.configString("plasma-localerc", "Formats", "LANG")
+                     || System.env("LANG")
+        return (lang || "").split(":")[0].split(".")[0] || "—"
+    }
+    readonly property string layouts: {
+        const list = System.configString("kxkbrc", "Layout", "LayoutList")
+        return list ? list.split(",").join(", ").toUpperCase() : ""
+    }
+
+    function refresh() { state = System.dateTime() }
 
     Timer {
         interval: 1000
@@ -17,7 +34,26 @@ ScrollView {
         repeat: true
         onTriggered: root.now = new Date()
     }
-    Component.onCompleted: state = System.dateTime()
+    Component.onCompleted: {
+        refresh()
+        Qt.callLater(function () { root.zones = System.timezones() })
+    }
+    Connections {
+        target: System
+        function onTaskDone(tag, ok, output) {
+            if (!tag.toString().startsWith("datetime:"))
+                return
+            root.refresh()
+            root.busy = false
+            if (!ok)
+                toast.show("No se pudo aplicar: " + (output || "autorización denegada"))
+            else if (tag === "datetime:tz")
+                toast.show("Zona horaria actualizada")
+            else if (tag === "datetime:set")
+                toast.show("Fecha y hora actualizadas")
+            root.now = new Date()
+        }
+    }
 
     Column {
         x: 32
@@ -39,15 +75,16 @@ ScrollView {
                 anchors.leftMargin: 24
                 spacing: 4
                 Text {
-                    text: Qt.formatTime(root.now, "hh:mm:ss ap")
+                    text: Qt.formatTime(root.now, Qt.locale().timeFormat(Locale.LongFormat).indexOf("AP") >= 0
+                                                  || Qt.locale().timeFormat(Locale.LongFormat).indexOf("ap") >= 0
+                                                  ? "hh:mm:ss ap" : "HH:mm:ss")
                     font.pixelSize: 34
                     font.weight: Font.Light
                     color: Theme.c.text
                 }
                 Text {
-                    text: Qt.formatDate(root.now, "dddd, d 'de' MMMM 'de' yyyy")
+                    text: Qt.formatDate(root.now, "dddd, d 'de' MMMM 'de' yyyy") + (root.state.timezone ? " · " + root.state.timezone : "")
                     font.pixelSize: 14
-                    font.capitalization: Font.Capitalize
                     color: Theme.c.textDim
                 }
             }
@@ -61,42 +98,45 @@ ScrollView {
                 width: parent.width
                 icon: "clock"
                 title: "Establecer la hora automáticamente"
-                desc: "Protocolo NTP (requiere autorización del sistema)"
+                desc: "Sincroniza con servidores de hora de Internet (NTP)"
                 DToggle {
                     anchors.verticalCenter: parent.verticalCenter
+                    enabled: root.state.available === true
+                    busy: root.busy
                     on: root.state.ntp === true
                     onToggled: function (v) {
+                        root.busy = true
                         System.setNtp(v)
-                        root.state = System.dateTime()
                     }
                 }
             }
             RowItem {
                 width: parent.width
+                visible: root.state.ntp === false
+                title: "Ajustar fecha y hora"
+                desc: "Solo con la sincronización automática desactivada"
+                ActionButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Cambiar"
+                    onClicked: setTimeDialog.openNow()
+                }
+            }
+            RowItem {
+                width: parent.width
+                icon: "globe"
                 title: "Zona horaria"
-                desc: root.state.timezone || "—"
+                last: true
                 DSelect {
                     anchors.verticalCenter: parent.verticalCenter
                     menuWidth: 300
-                    value: root.state.timezone || "—"
-                    options: ["America/Bogota", "America/Mexico_City", "America/Argentina/Buenos_Aires", "Europe/Madrid", "UTC"]
+                    searchable: true
+                    enabled: root.state.available === true && !root.busy
+                    value: root.state.timezone || ""
+                    options: root.zones
                     onPicked: function (v) {
+                        root.busy = true
                         System.setTimezone(v)
-                        root.state = System.dateTime()
                     }
-                }
-            }
-            RowItem {
-                width: parent.width
-                title: "Formato de hora"
-                desc: "Se toma de la configuración regional del sistema"
-                last: true
-                ActionButton {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "Abrir formato"
-                    // kcm_locale no existe en Plasma 6: la región, el formato y el
-                    // idioma se gestionan en kcm_regionandlang.
-                    onClicked: System.openKcm(["kcm_regionandlang"])
                 }
             }
         }
@@ -108,11 +148,13 @@ ScrollView {
             RowItem {
                 width: parent.width
                 icon: "languages"
-                title: "Idioma de la interfaz"
-                desc: "Idioma y formatos regionales del sistema"
+                title: "Idioma y formatos"
+                desc: "Actual: " + root.language + " · fechas, números y moneda"
                 ActionButton {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "Abrir idioma"
+                    text: "Cambiar"
+                    // kcm_locale no existe en Plasma 6: la región, el formato y el
+                    // idioma se gestionan en kcm_regionandlang.
                     onClicked: System.openKcm(["kcm_regionandlang"])
                 }
             }
@@ -120,13 +162,71 @@ ScrollView {
                 width: parent.width
                 icon: "keyboard"
                 title: "Distribución del teclado"
+                desc: root.layouts !== "" ? "Actual: " + root.layouts : "La del sistema"
                 last: true
                 ActionButton {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "Abrir teclado"
+                    text: "Cambiar"
                     onClicked: System.openKcm(["kcm_keyboard"])
                 }
             }
         }
     }
+
+    Dlg {
+        id: setTimeDialog
+        function openNow() {
+            dateInput.text = Qt.formatDateTime(new Date(), "yyyy-MM-dd HH:mm")
+            open()
+            dateInput.forceActiveFocus()
+        }
+        readonly property bool valid: /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(dateInput.text)
+                                      && !isNaN(Date.parse(dateInput.text.replace(" ", "T")))
+        function submit() {
+            if (!valid)
+                return
+            close()
+            root.busy = true
+            System.execAsync("datetime:set", "timedatectl", ["set-time", dateInput.text + ":00"])
+        }
+        title: "Ajustar fecha y hora"
+        Text {
+            width: parent.width
+            text: "Formato AAAA-MM-DD HH:MM (24 horas)."
+            font.pixelSize: 14
+            color: Theme.c.textDim
+        }
+        Rectangle {
+            width: parent.width
+            height: 40
+            radius: Theme.radiusControl
+            color: Theme.c.field
+            border.width: 1
+            border.color: dateInput.activeFocus ? Theme.accent : Theme.c.border
+            TextInput {
+                id: dateInput
+                anchors.fill: parent
+                anchors.margins: 10
+                color: Theme.c.text
+                font.pixelSize: 14
+                inputMask: "9999-99-99 99:99"
+                Keys.onReturnPressed: setTimeDialog.submit()
+                Keys.onEnterPressed: setTimeDialog.submit()
+            }
+        }
+        actions: [
+            ActionButton {
+                text: "Cancelar"
+                onClicked: setTimeDialog.close()
+            },
+            ActionButton {
+                text: "Aplicar"
+                variant: "primary"
+                enabled2: setTimeDialog.valid
+                onClicked: setTimeDialog.submit()
+            }
+        ]
+    }
+
+    Toast { id: toast; anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 70 }
 }

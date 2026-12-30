@@ -183,12 +183,14 @@ ScrollView {
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: 12
                                 DSlider {
+                                    anchors.verticalCenter: parent.verticalCenter
                                     width: 230
                                     value: Number(root.values[modelData.key])
                                     maximum: modelData.maximum || 100
                                     onMoved: function (value) { root.updateOption(modelData.key, value) }
                                 }
                                 Text {
+                                    anchors.verticalCenter: parent.verticalCenter
                                     width: 50
                                     text: root.values[modelData.key] + modelData.suffix
                                     color: Theme.c.textDim
@@ -277,6 +279,7 @@ ScrollView {
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: 12
                                 DSlider {
+                                    anchors.verticalCenter: parent.verticalCenter
                                     width: 230
                                     minimum: modelData.minimum || 0
                                     maximum: modelData.maximum || 100
@@ -284,6 +287,7 @@ ScrollView {
                                     onMoved: function (value) { root.updateOption(modelData.key, value) }
                                 }
                                 Text {
+                                    anchors.verticalCenter: parent.verticalCenter
                                     width: 50
                                     text: root.values[modelData.key] + (modelData.suffix || "%")
                                     color: Theme.c.textDim

@@ -215,8 +215,8 @@ class TestDylanOSConfiguration(unittest.TestCase):
         self.assertIn("function sourceDescription(name)", sound)
         self.assertIn("devices[i].name === name", sound)
         self.assertIn("return devices[i].description || devices[i].name", sound)
-        self.assertIn("value: root.sinkDescription(state.defaultSink)", sound)
-        self.assertIn("value: root.sourceDescription(state.defaultSource)", sound)
+        self.assertIn("value: root.sinkDescription(root.state.defaultSink)", sound)
+        self.assertIn("value: root.sourceDescription(root.state.defaultSource)", sound)
         self.assertIn("System.setDefaultSink(root.findSink(v))", sound)
         self.assertIn("System.setDefaultSource(root.findSource(v))", sound)
 
@@ -334,8 +334,15 @@ class TestDylanOSConfiguration(unittest.TestCase):
         access = (APP / "qml/pages/AccessibilityPage.qml").read_text(encoding="utf-8")
         self.assertIn('System.has("orca")', access)
         privacy = (APP / "qml/pages/PrivacyPage.qml").read_text(encoding="utf-8")
-        self.assertNotIn("property bool autolock", privacy)
+        # El estado del bloqueo se lee de kscreenlockerrc y se escribe allí:
+        # nada de propiedades locales que el sistema nunca llega a ver.
         self.assertNotIn("property int lockTimeout", privacy)
+        self.assertNotIn('"Pendiente"', privacy)
+        self.assertNotIn("|| true", privacy)
+        self.assertIn('System.configString("kscreenlockerrc", "Daemon", "Autolock")', privacy)
+        self.assertIn('System.writeConfig("kscreenlockerrc", "Daemon", key, value)', privacy)
+        self.assertIn("System.reloadScreenLocker()", privacy)
+        self.assertNotIn("kcm_smserver", privacy)
 
     def test_responsive_sidebar_compacta_y_breakpoints(self):
         theme = (APP / "qml/theme/Theme.qml").read_text(encoding="utf-8")
@@ -350,10 +357,110 @@ class TestDylanOSConfiguration(unittest.TestCase):
         self.assertIn("Flow {", tabs)
         self.assertNotIn("\nRow {", tabs)
 
-    def test_medidor_de_salida_proporcional_al_volumen(self):
+    def test_sonido_sin_medidor_simulado(self):
+        """El «nivel de salida» eran barras de alturas inventadas: se sustituye
+        por una prueba real de altavoces."""
         sound = (APP / "qml/pages/SoundPage.qml").read_text(encoding="utf-8")
-        self.assertIn("Math.round((state.volume || 0) / 100 * 14)", sound)
-        self.assertNotIn("index < 9", sound)
+        self.assertNotIn("Nivel de salida", sound)
+        self.assertNotIn("index * 7 % 5", sound)
+        self.assertIn("System.playTestSound()", sound)
+        cpp = (APP / "src/services/SystemService.cpp").read_text(encoding="utf-8")
+        self.assertIn("void SystemService::playTestSound()", cpp)
+
+    def test_paginas_piden_sus_datos_asincronos(self):
+        """audio()/network()/bluetooth() solo devuelven la caché: si la página
+        no pide refresh*() ni escucha *Changed, se queda vacía para siempre."""
+        for page, refresh, signal in [
+            ("SoundPage", "System.refreshAudio()", "function onAudioChanged()"),
+            ("NetworkPage", "System.refreshNetwork()", "function onNetworkChanged()"),
+            ("BluetoothPage", "System.refreshBluetooth()", "function onBluetoothChanged()"),
+            ("SystemPage", "System.refreshNetwork()", "function onNetworkChanged()"),
+            ("PrivacyPage", "System.refreshAudio()", "function onAudioChanged()"),
+        ]:
+            contenido = (APP / f"qml/pages/{page}.qml").read_text(encoding="utf-8")
+            self.assertIn(refresh, contenido, page)
+            self.assertIn(signal, contenido, page)
+
+    def test_estado_de_pagina_siempre_calificado(self):
+        """`state` sin calificar dentro de un hijo es Item.state (texto vacío)."""
+        import re
+        for page in ["SoundPage", "NetworkPage", "BluetoothPage", "PowerPage",
+                     "DateTimePage", "StoragePage"]:
+            for numero, linea in enumerate(
+                    (APP / f"qml/pages/{page}.qml").read_text(encoding="utf-8").splitlines(), 1):
+                codigo = linea.split("//")[0]
+                self.assertIsNone(re.search(r"(?<![\w.])state\.", codigo),
+                                  f"{page}.qml:{numero} usa state sin root: {linea.strip()}")
+
+    def test_tareas_asincronas_informan_resultado(self):
+        cpp = (APP / "src/services/SystemService.cpp").read_text(encoding="utf-8")
+        self.assertIn("emit taskDone(tag, ok, ok ? out : (err.isEmpty() ? out : err));", cpp)
+        self.assertIn('tag.mid(QStringLiteral("bluetooth:info:").size())', cpp)
+        self.assertNotIn("sender()", cpp.split("void SystemService::onProcessFinished")[1])
+        # timedatectl/pkexec ya no congelan la ventana mientras polkit pregunta.
+        self.assertNotIn('exec(QStringLiteral("pkexec"), {QStringLiteral("timedatectl")', cpp)
+        self.assertIn('QStringLiteral("datetime:tz")', cpp)
+        self.assertIn('QStringLiteral("updates:auto")', cpp)
+
+    def test_controles_aplican_la_configuracion_real(self):
+        def page(nombre):
+            return (APP / f"qml/pages/{nombre}.qml").read_text(encoding="utf-8")
+        notif = page("NotificationsPage")
+        self.assertIn('"DoNotDisturb", "Until"', notif)
+        self.assertIn('"PopupPosition"', notif)
+        self.assertLessEqual(notif.count("System.openKcm("), 1)
+        access = page("AccessibilityPage")
+        self.assertIn('"AnimationDurationFactor"', access)
+        self.assertIn('System.setKWinEffect("zoom", v)', access)
+        self.assertIn('"plasma-apply-cursortheme"', access)
+        self.assertIn('"kaccessrc"', access)
+        power = page("PowerPage")
+        self.assertIn('"powerdevilrc"', power)
+        self.assertIn("System.reloadPowerManagement()", power)
+        self.assertIn('"LidAction"', power)
+        display = page("DisplayPage")
+        self.assertIn('"kscreen-doctor"', display)
+        self.assertIn("revertArgs", display)
+        self.assertIn('"NightColor", "Active"', display)
+        storage = page("StoragePage")
+        self.assertIn("System.volumes()", storage)
+        self.assertIn('System.execAsync("storage:apt", "pkexec", ["apt-get", "clean"])', storage)
+        datetime = page("DateTimePage")
+        self.assertIn("System.timezones()", datetime)
+        self.assertIn("searchable: true", datetime)
+        accounts = page("AccountsPage")
+        self.assertNotIn('"Pendiente"', accounts)
+        self.assertNotIn("kcm_smserver", accounts)
+        self.assertIn('Window.window.go("login-manager")', accounts)
+        updates = page("UpdatesPage")
+        self.assertIn('"apt", ["list", "--upgradable"]', updates)
+        self.assertIn('System.openKcm(["kcm_kup"])', updates)
+        cpp = (APP / "src/services/SystemService.cpp").read_text(encoding="utf-8")
+        # --notify: plasmashell, KWin y powerdevil aplican el cambio al momento.
+        self.assertIn('QStringLiteral("--notify")', cpp)
+
+    def test_dialogos_con_barra_de_acciones(self):
+        """Los botones de un Dlg van en `actions`; como hijos normales se
+        apilaban dentro del texto del diálogo."""
+        for qml in (APP / "qml/pages").glob("*.qml"):
+            contenido = qml.read_text(encoding="utf-8")
+            if "Dlg {" in contenido:
+                self.assertEqual(contenido.count("Dlg {"), contenido.count("actions: ["), qml.name)
+
+    def test_qml_sin_tamanos_de_fuente_fraccionarios(self):
+        """font.pixelSize es int: 12.5 invalida la página entera al cargarla
+        (la Pantalla de acceso salía en blanco)."""
+        import re
+        for qml in APP.rglob("*.qml"):
+            self.assertIsNone(re.search(r"pixelSize:\s*\d+\.\d", qml.read_text(encoding="utf-8")), qml.name)
+
+    def test_iconos_lucide_usados_existen(self):
+        import re
+        cmake = (APP / "CMakeLists.txt").read_text(encoding="utf-8")
+        for qml in APP.rglob("*.qml"):
+            for nombre in re.findall(r'\b(?:icon|name): *"([a-z0-9-]+)"', qml.read_text(encoding="utf-8")):
+                self.assertTrue((APP / "assets/icons" / f"{nombre}.svg").is_file(), f"{qml.name}: falta {nombre}.svg")
+                self.assertIn(f"assets/icons/{nombre}.svg", cmake, f"{qml.name}: {nombre} sin registrar")
 
 
 if __name__ == "__main__":

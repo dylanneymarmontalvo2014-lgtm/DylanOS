@@ -9,6 +9,11 @@ Rectangle {
 
     signal accepted(string text)
 
+    function focusInput() {
+        input.forceActiveFocus()
+        input.selectAll()
+    }
+
     width: parent ? parent.width : 0
     height: 40
     radius: Theme.radiusControl
@@ -43,7 +48,11 @@ Rectangle {
                 font.pixelSize: 14
             }
             onAccepted: root.accepted(text)
-            Keys.onEscapePressed: input.text = ""
+            Keys.onEscapePressed: {
+                input.text = ""
+                input.focus = false
+            }
+            Keys.onDownPressed: root.accepted(text)
         }
         LucideIcon {
             anchors.verticalCenter: parent.verticalCenter

@@ -82,6 +82,11 @@ El escritorio DylanOS ha sido modernizado con inspiración en macOS:
 - En Items hijos, `state` sin calificar resuelve a la propiedad integrada `Item.state`:
   usar SIEMPRE `root.state` para objetos de datos.
 - Cada QML que use el singleton `Theme` debe importar `org.dylanos.configuration`.
+- `font.pixelSize` es int: `12.5` invalida el componente entero al cargarlo (la página
+  «Pantalla de acceso» de Configuration salió en blanco por eso).
+- Configuration: `System.audio()/network()/bluetooth()` solo leen la caché; cada página
+  llama a `refresh*()` y escucha `*Changed`. Toda tarea de `runAsync`/`execAsync` emite
+  `taskDone(tag, ok, salida)`. Botones de `Dlg` en `actions: [...]`. Reglas en su README.
 - No redefinir propiedades FINAL de QQuickPopup (p. ej. `dim`); no usar `Overlay.*` con
   `import QtQuick.Controls.Basic`; declarar `required property int index` en delegates
   Repeater que usan `index`; hijos de Row/Column no pueden usar anchors horizontales/verticales.

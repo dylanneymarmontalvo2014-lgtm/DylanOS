@@ -1,7 +1,9 @@
 import QtQuick
 import org.dylanos.configuration
 
-// Fila del prototipo: icono opcional, título/desc y contenido a la derecha.
+// Fila del prototipo: icono opcional, título/desc y controles alineados a la
+// derecha. El texto ocupa todo el ancho libre (hasta dos líneas de detalle)
+// en lugar de cortarse a un ancho fijo.
 Rectangle {
     id: root
     property string icon: ""
@@ -12,57 +14,61 @@ Rectangle {
     default property alias content: contentHost.data
 
     width: parent ? parent.width : 0
-    height: Math.max(64, contentHost.childrenRect.height + 28)
+    height: Math.max(64, textBlock.implicitHeight + 28)
     color: mouse.containsMouse && root.enabled ? Theme.c.surfaceHover : "transparent"
 
-    Row {
+    IconTile {
+        id: iconTile
         anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.verticalCenter: parent.verticalCenter
         anchors.leftMargin: 20
-        anchors.rightMargin: 20
-        spacing: 16
+        anchors.verticalCenter: parent.verticalCenter
+        visible: root.icon !== ""
+        icon: root.icon
+        tileColor: root.iconColor
+        size: 36
+        plain: true
+    }
 
-        IconTile {
-            anchors.verticalCenter: parent.verticalCenter
-            visible: root.icon !== ""
-            icon: root.icon
-            tileColor: root.iconColor
-            size: 36
-            plain: true
+    Column {
+        id: textBlock
+        anchors.left: iconTile.visible ? iconTile.right : parent.left
+        anchors.leftMargin: iconTile.visible ? 16 : 20
+        anchors.right: contentHost.left
+        anchors.rightMargin: contentHost.width > 0 ? 16 : 0
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 3
+        Text {
+            width: parent.width
+            visible: root.title !== ""
+            text: root.title
+            font.pixelSize: 15
+            color: Theme.c.text
+            elide: Text.ElideRight
         }
-        Item {
-            anchors.verticalCenter: parent.verticalCenter
-            width: 160
-            height: childrenRect.height
-            Text {
-                width: parent.width
-                text: root.title
-                font.pixelSize: 15
-                color: Theme.c.text
-                elide: Text.ElideRight
-            }
-            Text {
-                anchors.top: parent.top
-                anchors.topMargin: 20
-                width: parent.width
-                visible: root.desc !== ""
-                text: root.desc
-                font.pixelSize: 13
-                color: Theme.c.textDim
-                elide: Text.ElideRight
-            }
+        Text {
+            width: parent.width
+            visible: root.desc !== ""
+            text: root.desc
+            font.pixelSize: 13
+            color: Theme.c.textDim
+            wrapMode: Text.Wrap
+            maximumLineCount: 2
+            elide: Text.ElideRight
         }
-        Item {
-            id: contentHost
-            anchors.verticalCenter: parent.verticalCenter
-            width: childrenRect.width
-            // Altura fija de banda de control (40px, la del prototipo): los
-            // hijos se anclan a este Item con verticalCenter y, si la altura
-            // dependiera de childrenRect, y↔altura formaría un bucle de
-            // bindings. Con altura estable childrenRect solo mide anchos.
-            height: 40
-        }
+    }
+
+    // Row: varios controles en una misma fila quedan uno junto a otro (antes
+    // se apilaban en x = 0 y se tapaban). Altura fija de banda de control
+    // (40px, la del prototipo) para que el verticalCenter de los hijos no
+    // forme un bucle de bindings con la altura.
+    Row {
+        id: contentHost
+        anchors.right: parent.right
+        anchors.rightMargin: 20
+        anchors.verticalCenter: parent.verticalCenter
+        height: 40
+        spacing: 10
+        layoutDirection: Qt.LeftToRight
     }
 
     Rectangle {

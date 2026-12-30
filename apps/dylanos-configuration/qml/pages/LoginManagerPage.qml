@@ -126,7 +126,7 @@ ScrollView {
                 width: parent.width
                 wrapMode: Text.WordWrap
                 text: "La variante cambia de golpe los widgets y la composición. Después puedes ajustar cualquier cosa a mano."
-                font.pixelSize: 12.5
+                font.pixelSize: 13
                 color: Theme.c.textDim
             }
             Row {
@@ -157,7 +157,7 @@ ScrollView {
                             Text {
                                 width: parent.width
                                 text: modelData.descripcion
-                                font.pixelSize: 11.5
+                                font.pixelSize: 12
                                 color: Theme.c.textDim
                                 wrapMode: Text.WordWrap
                                 elide: Text.ElideRight
@@ -415,7 +415,7 @@ ScrollView {
                 width: parent.width
                 wrapMode: Text.WordWrap
                 text: "Cada widget declara de dónde salen sus datos. Si ese dato no existe en el equipo, el widget no se pinta: no se rellena con valores de ejemplo."
-                font.pixelSize: 12.5
+                font.pixelSize: 13
                 color: Theme.c.textDim
             }
 
@@ -454,7 +454,7 @@ ScrollView {
                 wrapMode: Text.WordWrap
                 text: "La rejilla del prototipo tiene cuatro huecos: " + root.atajosActivos.length
                       + " de " + root.maxAtajos + " en uso. Cada atajo ejecuta una acción real."
-                font.pixelSize: 12.5
+                font.pixelSize: 13
                 color: root.atajosActivos.length >= root.maxAtajos ? Theme.accent : Theme.c.textDim
             }
 
@@ -494,7 +494,7 @@ ScrollView {
                 width: parent.width
                 wrapMode: Text.WordWrap
                 text: "Es una captura del propio greeter con la configuración actual y los datos de este equipo, no un dibujo aparte."
-                font.pixelSize: 12.5
+                font.pixelSize: 13
                 color: Theme.c.textDim
             }
 

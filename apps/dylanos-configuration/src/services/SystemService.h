@@ -37,6 +37,13 @@ public:
     Q_INVOKABLE QString exec(const QString &program, const QStringList &args, int timeoutMs = 10000) const;
     Q_INVOKABLE QString lastError() const { return m_lastError; }
     Q_INVOKABLE void launchDetached(const QString &program, const QStringList &args);
+    // Ejecución sin bloquear la UI: el resultado llega por taskDone(tag, ok, salida).
+    Q_INVOKABLE void execAsync(const QString &tag, const QString &program, const QStringList &args);
+    Q_INVOKABLE bool fileExists(const QString &path) const;
+    // Fecha de modificación (ms desde epoch, 0 si no existe) para mostrar «última vez».
+    Q_INVOKABLE double fileModified(const QString &path) const;
+    Q_INVOKABLE QString homePath() const;
+    Q_INVOKABLE QString env(const QString &name) const;
 
     // Módulos KCM nativos (arquitectura de KDE System Settings).
     Q_INVOKABLE void openKcm(const QVariantList &candidates);
@@ -57,12 +64,9 @@ public:
 
     // Tema de iconos (kdeglobals [Icons] Theme).
     Q_INVOKABLE QVariantList iconThemes();
-    Q_INVOKABLE QVariantList iconThemesCached() const;
-    Q_INVOKABLE void refreshIconThemes();
     Q_INVOKABLE bool applyIconTheme(const QString &name);
     QString iconThemeName() const;
     Q_PROPERTY(QString iconThemeName READ iconThemeName NOTIFY iconThemeChanged)
-    Q_PROPERTY(QVariantList iconThemesCached READ iconThemesCached NOTIFY iconThemesChanged)
 
     // Acabado Crimson-glass: marco translúcido + desenfoque del compositor.
     Q_INVOKABLE bool glassEnabled();
@@ -77,13 +81,15 @@ public:
     Q_INVOKABLE bool setMicMute(bool mute);
     Q_INVOKABLE bool setDefaultSink(const QString &name);
     Q_INVOKABLE bool setDefaultSource(const QString &name);
+    Q_INVOKABLE void playTestSound();
 
     // Red real vía nmcli.
     Q_INVOKABLE QVariantMap network() const;      // valor cacheado
     Q_INVOKABLE void refreshNetwork();            // recarga asíncrona
     Q_INVOKABLE bool setWifi(bool enabled);
     Q_INVOKABLE void connectWifi(const QString &ssid, const QString &password);
-    Q_INVOKABLE QString activeConnectionInfo();
+    Q_INVOKABLE void wifiRescan();
+    Q_INVOKABLE void forgetWifi(const QString &ssid);
 
     // Bluetooth real vía bluetoothctl.
     Q_INVOKABLE QVariantMap bluetooth() const;    // valor cacheado
@@ -92,28 +98,44 @@ public:
     Q_INVOKABLE void btConnect(const QString &mac);
     Q_INVOKABLE void btDisconnect(const QString &mac);
     Q_INVOKABLE bool btRemove(const QString &mac);
+    Q_INVOKABLE void btScan();
+    Q_INVOKABLE void btPair(const QString &mac);
 
     // Energía real vía powerprofilesctl + batería en /sys.
     Q_INVOKABLE QVariantMap power();
     Q_INVOKABLE bool setPowerProfile(const QString &profile);
+    // powerdevil relee powerdevilrc (suspensión, pantalla, tapa, botón).
+    Q_INVOKABLE void reloadPowerManagement();
+
+    // KWin: relectura de kwinrc y carga/descarga de efectos (lupa, luz nocturna).
+    Q_INVOKABLE void reconfigureKWin();
+    Q_INVOKABLE bool setKWinEffect(const QString &effect, bool enabled);
+    // kaccess relee kaccessrc (teclas especiales, lector de pantalla).
+    Q_INVOKABLE void reloadAccessibility();
 
     // Almacenamiento real.
     Q_INVOKABLE QVariantMap storage() const;
+    Q_INVOKABLE QVariantList volumes() const;
     Q_INVOKABLE bool emptyTrash();
+
+    // Privacidad: cámaras y procesos que las usan, historial de actividad.
+    Q_INVOKABLE QVariantMap cameraInfo() const;
+    Q_INVOKABLE bool clearRecentHistory();
+    // Bloqueo de pantalla: el servicio de bloqueo relee kscreenlockerrc.
+    Q_INVOKABLE void reloadScreenLocker();
+    Q_INVOKABLE void lockScreen();
 
     // Aplicaciones instaladas y predeterminadas reales (lazy-loaded).
     Q_INVOKABLE QVariantList installedApps() const;
-    Q_INVOKABLE QVariantList installedAppsCached() const;
-    Q_INVOKABLE void refreshInstalledApps();
     Q_INVOKABLE QString defaultApp(const QString &kind) const;
     Q_INVOKABLE QVariantList defaultAppCandidates(const QString &kind) const;
     Q_INVOKABLE bool setDefaultApp(const QString &kind, const QString &desktopFile);
-    Q_PROPERTY(QVariantList installedAppsCached READ installedAppsCached NOTIFY installedAppsChanged)
 
     // Fecha/hora e idioma.
     Q_INVOKABLE QVariantMap dateTime();
-    Q_INVOKABLE bool setNtp(bool enabled);
-    Q_INVOKABLE bool setTimezone(const QString &tz);
+    Q_INVOKABLE void setNtp(bool enabled);
+    Q_INVOKABLE void setTimezone(const QString &tz);
+    Q_INVOKABLE QStringList timezones();
 
     // Cuenta de usuario real.
     Q_INVOKABLE QVariantMap userInfo() const;
@@ -128,34 +150,24 @@ public:
     Q_INVOKABLE QVariantMap autoUpdates() const;
     Q_INVOKABLE bool setAutoUpdates(bool enabled);
 
-    // Información del sistema (página Sistema / Acerca de) — lazy loaded.
-    Q_INVOKABLE QVariantMap sysInfoCached() const;
-    Q_INVOKABLE void refreshSysInfo();
-    Q_PROPERTY(QVariantMap sysInfoCached READ sysInfoCached NOTIFY sysInfoChanged)
-
     Q_INVOKABLE bool configBool(const QString &file, const QString &group, const QString &key) const;
     Q_INVOKABLE QString configString(const QString &file, const QString &group, const QString &key) const;
     Q_INVOKABLE bool writeConfig(const QString &file, const QString &group, const QString &key, const QString &value);
+    Q_INVOKABLE bool deleteConfig(const QString &file, const QString &group, const QString &key);
 
 signals:
     void darkChanged();
     void accentChanged();
     void iconThemeChanged();
-    void iconThemesChanged();
     void brightnessChanged();
     void actionFailed(const QString &message);
     void taskDone(const QString &tag, bool ok, const QString &output);
     void audioChanged();
     void networkChanged();
     void bluetoothChanged();
-    void installedAppsChanged();
-    void sysInfoChanged();
 
 private slots:
     void reloadTheme();
-    void onIconThemesLoaded(const QString &tag, const QVariantList &data);
-    void onInstalledAppsLoaded(const QString &tag, const QVariantList &data);
-    void onSysInfoLoaded(const QString &tag, const QVariantMap &data);
 
 private:
     QString kcmShell() const;
@@ -163,24 +175,21 @@ private:
     void probeNextKcm();
     QString configPath(const QString &file) const;
     QString currentSchemeFile() const;
-    bool writeKey(const QString &file, const QString &group, const QString &key, const QString &value);
+    bool writeKey(const QString &file, const QString &group, const QString &key, const QString &value,
+                  bool remove = false);
     QString readKey(const QString &file, const QString &group, const QString &key) const;
     bool isDarkSchemeFile(const QString &path) const;
     QString resolveWallpaperImage(const QString &dir) const;
+    static QStringList splitNmcliFields(const QString &line);
 
     // Helpers asíncronos para operaciones que bloquean
     void runAsync(const QString &program, const QStringList &args, const QString &tag);
-    void onProcessFinished(const QString &tag, int code, QProcess::ExitStatus status);
+    void onProcessFinished(QProcess *process, const QString &tag, int code, QProcess::ExitStatus status);
 
     QVariantMap m_audioCache;
     QVariantMap m_networkCache;
     QVariantMap m_bluetoothCache;
-    QVariantList m_iconThemesCache;
-    QVariantList m_installedAppsCache;
-    QVariantMap m_sysInfoCache;
-    bool m_iconThemesLoaded = false;
-    bool m_installedAppsLoaded = false;
-    bool m_sysInfoLoaded = false;
+    QStringList m_timezones;
 
     QFileSystemWatcher m_watcher;
     mutable QString m_lastError;
