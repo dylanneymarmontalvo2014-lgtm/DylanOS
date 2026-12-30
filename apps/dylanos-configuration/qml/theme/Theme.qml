@@ -32,6 +32,17 @@ QtObject {
     readonly property color glassSpecular: ThemeTokens.glassSpecular
     readonly property color glassShadow: ThemeTokens.glassShadow
 
+    // Sistema Crimson Glass: foco, estados, movimiento y elevación.
+    readonly property color focusRing: ThemeTokens.focusRing
+    readonly property int focusRingWidth: ThemeTokens.focusRingWidth
+    readonly property int focusRingGap: ThemeTokens.focusRingGap
+    readonly property real disabledOpacity: ThemeTokens.disabledOpacity
+    readonly property int easing: ThemeTokens.easingStandard
+    readonly property int durationFast: ThemeTokens.durationFast
+    readonly property int durationNormal: ThemeTokens.durationNormal
+    readonly property int radiusPanel: ThemeTokens.radiusLg
+    readonly property var elevation: ThemeTokens.elevation
+
     // Radios base (de ThemeTokens)
     readonly property int radiusWindowBase: ThemeTokens.radiusWindow
     readonly property int radiusCardBase: ThemeTokens.radiusCard
@@ -54,7 +65,12 @@ QtObject {
         textDim: "#a9a3a4",
         track: Qt.rgba(1, 1, 1, 0.14),
         field: Qt.rgba(1, 1, 1, 0.05),
-        menuBg: Qt.rgba(0.039, 0.031, 0.031, 0.97)
+        menuBg: Qt.rgba(0.039, 0.031, 0.031, 0.97),
+        specular: Qt.rgba(1, 1, 1, ThemeTokens.glassSpecularAlpha),
+        positive: ThemeTokens.statusPositive,
+        warning: ThemeTokens.statusWarning,
+        negative: ThemeTokens.statusNegative,
+        info: ThemeTokens.statusInfo
     }) : ({
         winBgTop: ThemeTokens.tint("#f7faf6f6"),
         winBgMid: ThemeTokens.tint("#f7f0e8e9"),
@@ -68,7 +84,12 @@ QtObject {
         textDim: "#6b6264",
         track: Qt.rgba(0, 0, 0, 0.18),
         field: Qt.rgba(0, 0, 0, 0.045),
-        menuBg: Qt.rgba(1, 1, 1, 0.98)
+        menuBg: Qt.rgba(1, 1, 1, 0.98),
+        specular: Qt.rgba(1, 1, 1, 0.7),
+        positive: "#1E7F52",
+        warning: "#9A5B00",
+        negative: "#C62828",
+        info: "#1F5FD1"
     })
 
     // Traslada un color diseñado sobre crimson al color de énfasis actual.

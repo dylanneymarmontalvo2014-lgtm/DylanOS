@@ -166,10 +166,10 @@ QtObject {
     /* ── Semántica de colores para componentes ────────────────────────── */
     readonly property var semantic: {
         // Estados
-        "success": "#2E7D32",
-        "warning": "#F57F17",
-        "danger": "#C62828",
-        "info": "#1565C0",
+        "success": "#4CC38A",
+        "warning": "#F2B84B",
+        "danger": "#FF5C5C",
+        "info": "#6FA8FF",
 
         // Superficies
         "surface": "#0A0A0A",
@@ -201,40 +201,65 @@ QtObject {
         return Qt.rgba(_alphaScratch.r, _alphaScratch.g, _alphaScratch.b, factor)
     }
 
-    /* ── Helper: variant colors ───────────────────────────────────────── */
-    function materialFill(variant) {
-        var fills = {
-            "dark": "#8C0A0A0A",
-            "crimson": "#8C2A0A12",
-            "light": "#B3F2F2F2"
-        }
-        return fills[variant] || fills["dark"]
-    }
+    /* ── Crimson Glass 1.2: sistema de diseño ─────────────────────────────
+     * Regla de color: el acento marca estado (activo, foco, selección,
+     * acción principal); superficies, bordes y separadores son neutros. */
 
-    function materialFillTop(variant) {
-        var fills = {
-            "dark": "#B3202024",
-            "crimson": "#B33C1420",
-            "light": "#CCC9C9CC"
-        }
-        return fills[variant] || fills["dark"]
-    }
+    // Escala de radios: control < tarjeta < panel < ventana.
+    readonly property int radiusXs: 6
+    readonly property int radiusSm: 10
+    readonly property int radiusMd: 14
+    readonly property int radiusLg: 20
+    readonly property int radiusXl: 26
 
-    function materialText(variant) {
-        var texts = {
-            "dark": "#FFFFFF",
-            "crimson": "#FFFFFF",
-            "light": "#0A0A0A"
-        }
-        return texts[variant] || texts["dark"]
-    }
+    readonly property int space7: 32
+    readonly property int space8: 40
 
-    function materialTextSecondary(variant) {
-        var texts = {
-            "dark": "#B3B3B3",
-            "crimson": "#D8C8CE",
-            "light": "#4A4A4A"
-        }
-        return texts[variant] || texts["dark"]
-    }
+    // Escala tipográfica (px) y pesos.
+    readonly property int fontSizeHeadline: 24
+    readonly property int fontSizeSubtitle: 17
+    readonly property int fontSizeLabel: 14
+    readonly property int fontWeightRegular: Font.Normal
+    readonly property int fontWeightMedium: Font.Medium
+    readonly property int fontWeightStrong: Font.DemiBold
+    readonly property real lineHeightBody: 1.35
+    readonly property real letterSpacingOverline: 0.6
+
+    // Capas de estado: blanco (oscuro) o negro (claro) sobre la superficie.
+    readonly property real stateHover: 0.06
+    readonly property real statePressed: 0.10
+    readonly property real stateSelected: 0.14
+    readonly property real disabledOpacity: 0.38
+
+    // Foco de teclado: anillo de 2 px separado 2 px del control.
+    readonly property color focusRing: crimsonHover
+    readonly property int focusRingWidth: 2
+    readonly property int focusRingGap: 2
+
+    // Material del vidrio: relleno grafito, filo neutro y especular blanco.
+    // El acento solo aparece como línea interior bajo el especular.
+    readonly property color glassFill: "#121014"
+    readonly property real glassHairline: 0.08
+    readonly property real glassHairlineStrong: 0.14
+    readonly property real glassSpecularAlpha: 0.18
+    readonly property real glassAccentEdgeAlpha: 0.09
+
+    // Elevación: sombra de contacto por nivel (desplazamiento y, alfa).
+    readonly property var elevation: [
+        { y: 0, alpha: 0.0 },
+        { y: 2, alpha: 0.22 },
+        { y: 8, alpha: 0.32 },
+        { y: 18, alpha: 0.44 }
+    ]
+
+    // Curvas: estándar para cambios de estado, enfática para entradas.
+    readonly property int easingStandard: Easing.OutCubic
+    readonly property int easingEmphasized: Easing.OutQuint
+
+    // Estados semánticos legibles sobre negro (contraste ≥ 4,5:1 con #121014).
+    // El rojo de peligro no sigue el acento.
+    readonly property color statusPositive: "#4CC38A"
+    readonly property color statusWarning: "#F2B84B"
+    readonly property color statusNegative: "#FF5C5C"
+    readonly property color statusInfo: "#6FA8FF"
 }

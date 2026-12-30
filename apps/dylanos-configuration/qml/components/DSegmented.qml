@@ -16,12 +16,30 @@ Rectangle {
         function onActionFailed() { root._pending = "" }
     }
 
+    function choose(option) {
+        if (option === shown)
+            return
+        _pending = option
+        picked(option)
+    }
+    function move(direction) {
+        const index = options.indexOf(shown)
+        const next = Math.max(0, Math.min(options.length - 1, index + direction))
+        choose(options[next])
+    }
+
     width: row.implicitWidth + 8
     height: 38
     radius: Theme.radiusTile
     color: Theme.c.field
     border.width: 1
     border.color: Theme.c.border
+    activeFocusOnTab: true
+    Keys.onLeftPressed: move(-1)
+    Keys.onRightPressed: move(1)
+    Accessible.role: Accessible.RadioButton
+    Accessible.name: shown
+    FocusRing {}
 
     Row {
         id: row
@@ -35,23 +53,22 @@ Rectangle {
                 width: label.implicitWidth + 28
                 height: 30
                 radius: 8
-                color: active ? Theme.accent : "transparent"
+                color: active ? Theme.accent : segmentMouse.containsMouse ? Theme.c.surfaceHover : "transparent"
+                Behavior on color { ColorAnimation { duration: Theme.durationFast; easing.type: Theme.easing } }
                 Text {
                     id: label
                     anchors.centerIn: parent
                     text: modelData
                     font.pixelSize: 13
+                    font.weight: parent.active ? Font.Medium : Font.Normal
                     color: parent.active ? Theme.accentText : Theme.c.textDim
                 }
                 MouseArea {
+                    id: segmentMouse
                     anchors.fill: parent
+                    hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        if (modelData === root.shown)
-                            return
-                        root._pending = modelData
-                        root.picked(modelData)
-                    }
+                    onClicked: root.choose(modelData)
                 }
             }
         }

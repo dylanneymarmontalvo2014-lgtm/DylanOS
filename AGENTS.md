@@ -56,7 +56,13 @@ técnica viva: `docs/architecture.md`. Este archivo es el índice operativo de r
   `~/.local/state/dylanos/crimson-glass/backup.json`; no crear otro configurador,
   daemon ni inyectar código en apps de terceros. El perfil general usa blur 7,
   ruido 4 y animaciones adicionales desactivadas; conservar la degradación por
-  software y no devolver los valores altos sin una medición.
+  software y no devolver los valores altos sin una medición. Regla de color: el
+  acento marca estado (activo, foco, selección, acción principal); superficies
+  y filos son neutros, y en el material el acento es solo la línea interior
+  superior. `CrimsonGlassService::materialProfile()` es la única fuente de
+  opacidades (SVG de usuario y vista previa vía `effectiveEffects`);
+  `generate-theme.py` (`GLASS_*`) envía los mismos valores de fábrica. Tokens
+  1.2 (foco, estados, elevación, semántica) en `docs/design/crimson-glass.md`.
 - **Baloo no indexa por defecto en perfiles nuevos** (`configs/plasma/skel/baloofilerc`):
   Spotlight lee `.desktop`/proyectos y Explorer usa KIO. No quitar el paquete ni
   tocar preferencias existentes; el usuario puede reactivarlo desde KDE.

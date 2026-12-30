@@ -39,6 +39,19 @@ private:
         QString value;
     };
 
+    // Opacidades (0–1) del material que reciben las superficies de Plasma.
+    struct MaterialProfile {
+        double panel = 0.96;
+        double northGlass = 0.94;
+        double northNormal = 0.96;
+        double dockGlass = 0.50;
+        double dockNormal = 0.96;
+        double menu = 0.96;
+        double reflection = 0.0;
+        double shadow = 0.0;
+    };
+    MaterialProfile materialProfile(bool constrained) const;
+
     static QVariantMap defaultSettings();
     bool validate(const QString &key, const QVariant &value, QVariant *normalized) const;
     void loadSettings();

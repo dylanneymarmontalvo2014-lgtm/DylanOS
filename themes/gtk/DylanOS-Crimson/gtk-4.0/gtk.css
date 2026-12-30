@@ -36,7 +36,7 @@
 @define-color surface #1C1C1E;
 @define-color elevated #232326;
 @define-color glass_surface alpha(#121016, 0.82);
-@define-color glass_border alpha(#FF5274, 0.34);
+@define-color glass_border alpha(#FFFFFF, 0.10);
 @define-color glass_specular alpha(#FFFFFF, 0.16);
 @define-color traffic_close #FF5F57;
 @define-color traffic_min #FEBC2E;

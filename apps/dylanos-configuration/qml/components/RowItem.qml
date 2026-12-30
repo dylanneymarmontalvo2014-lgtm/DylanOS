@@ -37,6 +37,8 @@ Rectangle {
         anchors.rightMargin: contentHost.width > 0 ? 16 : 0
         anchors.verticalCenter: parent.verticalCenter
         spacing: 3
+        // Los controles se atenúan solos; aquí solo el texto de la fila.
+        opacity: root.enabled ? 1.0 : Theme.disabledOpacity
         Text {
             width: parent.width
             visible: root.title !== ""

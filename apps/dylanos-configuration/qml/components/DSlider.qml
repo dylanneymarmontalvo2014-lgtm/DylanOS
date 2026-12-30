@@ -28,15 +28,29 @@ Item {
                                           ? Math.min(180, CrimsonGlass.settings.animationDuration)
                                           : 0
 
+    property string accessibleName: ""
+
     width: 200
     height: 24
-    opacity: enabled ? 1.0 : 0.45
+    opacity: enabled ? 1.0 : Theme.disabledOpacity
     activeFocusOnTab: true
     Keys.onLeftPressed: step(-1)
     Keys.onRightPressed: step(1)
+    Keys.onDownPressed: step(-1)
+    Keys.onUpPressed: step(1)
+    Keys.onPressed: (event) => {
+        if (event.key === Qt.Key_Home) { setTo(minimum); event.accepted = true }
+        else if (event.key === Qt.Key_End) { setTo(maximum); event.accepted = true }
+    }
+    Accessible.role: Accessible.Slider
+    Accessible.name: accessibleName
+    Accessible.description: format(shown)
     function step(direction) {
         const delta = Math.max(1, Math.round((maximum - minimum) / 20))
-        const next = Math.max(minimum, Math.min(maximum, shown + direction * delta))
+        setTo(shown + direction * delta)
+    }
+    function setTo(target) {
+        const next = Math.max(minimum, Math.min(maximum, target))
         _dragValue = next
         pendingTimer.restart()
         moved(next)
@@ -74,15 +88,19 @@ Item {
         Behavior on width { NumberAnimation { duration: dragArea.pressed ? 0 : root.motionDuration; easing.type: Easing.OutCubic } }
     }
     Rectangle {
+        property real size: dragArea.pressed || dragArea.containsMouse || root.activeFocus ? 20 : 16
         anchors.verticalCenter: parent.verticalCenter
-        x: (root.trackWidth - width) * root.pct
-        width: 16
-        height: 16
-        radius: 8
+        x: (root.trackWidth - 16) * root.pct - (size - 16) / 2
+        width: size
+        height: size
+        radius: size / 2
         color: "#ffffff"
         border.width: 1
         border.color: Theme.glassBorder
         Behavior on x { NumberAnimation { duration: dragArea.pressed ? 0 : root.motionDuration; easing.type: Easing.OutCubic } }
+        Behavior on size { NumberAnimation { duration: Math.min(root.motionDuration, Theme.durationFast) } }
+
+        FocusRing { shown: root.activeFocus }
 
         Rectangle {
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: 3 }
@@ -99,6 +117,7 @@ Item {
         height: parent.height + 12
         cursorShape: Qt.PointingHandCursor
         enabled: root.enabled
+        hoverEnabled: true
         onPressed: (mouse) => { root._dragging = true; apply(mouse) }
         onPositionChanged: (mouse) => { if (pressed) apply(mouse) }
         onReleased: {

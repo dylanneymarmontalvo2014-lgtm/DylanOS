@@ -78,10 +78,20 @@ def frame(color, prefix="", x=0, y=0, edge=8, size=64, fill_opacity=None, colors
     return "".join(parts)
 
 
+# Material Crimson Glass compartido con CrimsonGlassService (valores de
+# fábrica: reflejos 40 % y sombras 66 %). El acento solo es la línea interior
+# superior; los filos laterales son neutros.
+GLASS_FILL = "#121014"
+GLASS_SPECULAR = 0.19
+GLASS_ACCENT_EDGE = 0.10
+GLASS_HAIRLINE = 0.07
+GLASS_CONTACT_SHADOW = 0.54
+
+
 def glass_frame_crimson(prefix="", x=0, y=0, edge=20, size=60, opacity=0.62, accent="#DC143C"):
-    """Marco estilo DylanOS Crimson: vidrio líquido con línea especular superior
-    blanca translúcida, bordes finos en crimson y relleno oscuro translúcido.
-    Los ids mask-* se pintan opacos (KWin desenfoca solo esa región)."""
+    """Marco del material Crimson Glass para diálogos y menús de Plasma:
+    relleno grafito translúcido, especular blanco con línea de acento tenue
+    debajo, filos neutros y sombra de contacto inferior."""
     parts = []
     coords = {"topleft": (x, y, edge, edge), "top": (x + edge, y, size, edge),
               "topright": (x + edge + size, y, edge, edge),
@@ -99,18 +109,18 @@ def glass_frame_crimson(prefix="", x=0, y=0, edge=20, size=60, opacity=0.62, acc
     for name, (xx, yy, width, height) in coords.items():
         parts.append(f'<g id="{prefix}{name}">')
         if name in corners:
-            parts.append(f'<path transform="translate({xx},{yy})" d="{corners[name]}" fill="#0A0A0A" fill-opacity="{opacity}"/>')
+            parts.append(f'<path transform="translate({xx},{yy})" d="{corners[name]}" fill="{GLASS_FILL}" fill-opacity="{opacity}"/>')
         else:
-            parts.append(f'<rect x="{xx}" y="{yy}" width="{width}" height="{height}" fill="#0A0A0A" fill-opacity="{opacity}"/>')
+            parts.append(f'<rect x="{xx}" y="{yy}" width="{width}" height="{height}" fill="{GLASS_FILL}" fill-opacity="{opacity}"/>')
         if name == "top":
-            parts.append(f'<rect x="{xx}" y="{yy}" width="{width}" height="1" fill="#FFFFFF" fill-opacity="0.42"/>')
-            parts.append(f'<rect x="{xx}" y="{yy + 1}" width="{width}" height="1" fill="{accent}" fill-opacity="0.50"/>')
+            parts.append(f'<rect x="{xx}" y="{yy}" width="{width}" height="1" fill="#FFFFFF" fill-opacity="{GLASS_SPECULAR}"/>')
+            parts.append(f'<rect x="{xx}" y="{yy + 1}" width="{width}" height="1" fill="{accent}" fill-opacity="{GLASS_ACCENT_EDGE}"/>')
         elif name == "left":
-            parts.append(f'<rect x="{xx}" y="{yy}" width="1" height="{height}" fill="{accent}" fill-opacity="0.26"/>')
+            parts.append(f'<rect x="{xx}" y="{yy}" width="1" height="{height}" fill="#FFFFFF" fill-opacity="{GLASS_HAIRLINE}"/>')
         elif name == "right":
-            parts.append(f'<rect x="{xx + width - 1}" y="{yy}" width="1" height="{height}" fill="{accent}" fill-opacity="0.18"/>')
+            parts.append(f'<rect x="{xx + width - 1}" y="{yy}" width="1" height="{height}" fill="#FFFFFF" fill-opacity="{GLASS_HAIRLINE}"/>')
         elif name == "bottom":
-            parts.append(f'<rect x="{xx}" y="{yy + height - 1}" width="{width}" height="1" fill="#000000" fill-opacity="0.54"/>')
+            parts.append(f'<rect x="{xx}" y="{yy + height - 1}" width="{width}" height="1" fill="#000000" fill-opacity="{GLASS_CONTACT_SHADOW}"/>')
         parts.append('</g>')
     return "".join(parts)
 
@@ -160,40 +170,6 @@ def aurorae():
     link_aurorae_buttons("DylanOS-Crimson-Light")
 
 
-def glass_frame(prefix="", x=0, y=0, edge=20, size=60, opacity=0.60, accent="#DC143C"):
-    parts = []
-    coords = {"topleft": (x, y, edge, edge), "top": (x + edge, y, size, edge),
-              "topright": (x + edge + size, y, edge, edge),
-              "left": (x, y + edge, edge, size), "center": (x + edge, y + edge, size, size),
-              "right": (x + edge + size, y + edge, edge, size),
-              "bottomleft": (x, y + edge + size, edge, edge),
-              "bottom": (x + edge, y + edge + size, size, edge),
-              "bottomright": (x + edge + size, y + edge + size, edge, edge)}
-    corners = {
-        "topleft": f"M0,{edge} Q0,0 {edge},0 L{edge},{edge}Z",
-        "topright": f"M0,0 Q{edge},0 {edge},{edge} L0,{edge}Z",
-        "bottomleft": f"M0,0 Q0,{edge} {edge},{edge} L{edge},0Z",
-        "bottomright": f"M0,{edge} Q{edge},{edge} {edge},0 L0,0Z",
-    }
-    for name, (xx, yy, width, height) in coords.items():
-        parts.append(f'<g id="{prefix}{name}">')
-        if name in corners:
-            parts.append(f'<path transform="translate({xx},{yy})" d="{corners[name]}" fill="#0A0A0A" fill-opacity="{opacity}"/>')
-        else:
-            parts.append(f'<rect x="{xx}" y="{yy}" width="{width}" height="{height}" fill="#0A0A0A" fill-opacity="{opacity}"/>')
-        if name == "top":
-            parts.append(f'<rect x="{xx}" y="{yy}" width="{width}" height="1" fill="#FFFFFF" fill-opacity="0.42"/>')
-            parts.append(f'<rect x="{xx}" y="{yy + 1}" width="{width}" height="1" fill="{accent}" fill-opacity="0.50"/>')
-        elif name == "left":
-            parts.append(f'<rect x="{xx}" y="{yy}" width="1" height="{height}" fill="{accent}" fill-opacity="0.26"/>')
-        elif name == "right":
-            parts.append(f'<rect x="{xx + width - 1}" y="{yy}" width="1" height="{height}" fill="{accent}" fill-opacity="0.18"/>')
-        elif name == "bottom":
-            parts.append(f'<rect x="{xx}" y="{yy + height - 1}" width="{width}" height="1" fill="#000000" fill-opacity="0.54"/>')
-        parts.append('</g>')
-    return "".join(parts)
-
-
 def pill_panel(theme):
     """Paneles en píldora del diseño Órbita (scripts/gen-panel-background.py).
 
@@ -238,12 +214,23 @@ def plasma_glass():
               + glass_frame_crimson(opacity=opacity) + hints + '</svg>')
 
 
-# Vidrio Crimson-glass: cada parche del marco se pinta con un degradado y el
-# alfa del conjunto, de modo que el desenfoque del compositor se vea a través.
-GLASS_COLORS = {"top": "#6b5560", "topleft": "#6b5560", "topright": "#6b5560",
-                "left": "#3a1424", "right": "#3a1424", "bottom": "#3a1424",
-                "bottomleft": "#3a1424", "bottomright": "#3a1424",
-                "center": "#171116"}
+def glass_palette(title, edge, center):
+    """Colores por parche del marco Aurorae: barra de título, filos y centro."""
+    return {"top": title, "topleft": title, "topright": title,
+            "left": edge, "right": edge, "bottom": edge,
+            "bottomleft": edge, "bottomright": edge, "center": center}
+
+
+# Vidrio Crimson-glass: cada parche del marco se pinta con su color y el alfa
+# del conjunto, de modo que el desenfoque del compositor se vea a través. La
+# ventana activa lleva un filo grafito con un rastro de crimson; la inactiva
+# es neutra y algo más opaca, así se lee cuál tiene el foco.
+GLASS_COLORS = glass_palette("#2a2530", "#2a141d", "#141217")
+GLASS_INACTIVE_COLORS = glass_palette("#1f1e23", "#1b1a1f", "#141217")
+GLASS_ACTIVE_OPACITY = 0.52
+GLASS_INACTIVE_OPACITY = 0.62
+GLASS_TITLE_ACTIVE = "224,224,230"
+GLASS_TITLE_INACTIVE = "130,130,138"
 
 
 def aurorae_glass():
@@ -267,9 +254,13 @@ def aurorae_glass():
         content = content.replace("Name=DylanOS Crimson", "Name=DylanOS Crimson Glass")
         content = content.replace("Comment=Original DylanOS window decoration",
                                   "Comment=Decoración de vidrio Crimson para DylanOS")
+        content = content.replace("ActiveTextColor=152,154,162", f"ActiveTextColor={GLASS_TITLE_ACTIVE}")
+        content = content.replace("InactiveTextColor=104,106,114", f"InactiveTextColor={GLASS_TITLE_INACTIVE}")
         (target / filename).write_text(content, encoding="utf-8")
-    patches = (frame("#171116", "decoration-", edge=20, size=60, fill_opacity=0.42, colors=GLASS_COLORS)
-               + frame("#171116", "decoration-inactive-", x=120, edge=20, size=60, fill_opacity=0.55, colors=GLASS_COLORS)
+    patches = (frame("#141217", "decoration-", edge=20, size=60,
+                     fill_opacity=GLASS_ACTIVE_OPACITY, colors=GLASS_COLORS)
+               + frame("#141217", "decoration-inactive-", x=120, edge=20, size=60,
+                       fill_opacity=GLASS_INACTIVE_OPACITY, colors=GLASS_INACTIVE_COLORS)
                + frame("#0A0A0A", "decoration-opaque-", x=240, edge=20, size=60)
                + frame("#141418", "decoration-opaque-inactive-", x=360, edge=20, size=60)
                + frame("white", "mask-", x=480, edge=20, size=60))
@@ -278,10 +269,8 @@ def aurorae_glass():
 
 
 # Vidrio Crimson-glass Light: mismos parches translúcidos sobre fondo claro.
-GLASS_LIGHT_COLORS = {"top": "#9c8498", "topleft": "#9c8498", "topright": "#9c8498",
-                      "left": "#8e2a44", "right": "#8e2a44", "bottom": "#8e2a44",
-                      "bottomleft": "#8e2a44", "bottomright": "#8e2a44",
-                      "center": "#eef0f6"}
+GLASS_LIGHT_COLORS = glass_palette("#d8d5dd", "#cfa9b6", "#eef0f6")
+GLASS_LIGHT_INACTIVE_COLORS = glass_palette("#e6e5ea", "#dcdbe1", "#eef0f6")
 
 
 def aurorae_glass_light():
@@ -300,11 +289,13 @@ def aurorae_glass_light():
         filename = source.name.replace("DylanOS-Crimson-Glassrc", "DylanOS-Crimson-Glass-Lightrc")
         content = source.read_text(encoding="utf-8").replace("DylanOS-Crimson-Glass", "DylanOS-Crimson-Glass-Light")
         content = content.replace("Name=DylanOS Crimson", "Name=DylanOS Crimson Glass Light")
-        content = content.replace("ActiveTextColor=152,154,162", "ActiveTextColor=32,33,43")
-        content = content.replace("InactiveTextColor=104,106,114", "InactiveTextColor=99,104,121")
+        content = content.replace(f"ActiveTextColor={GLASS_TITLE_ACTIVE}", "ActiveTextColor=32,33,43")
+        content = content.replace(f"InactiveTextColor={GLASS_TITLE_INACTIVE}", "InactiveTextColor=99,104,121")
         (target / filename).write_text(content, encoding="utf-8")
-    patches = (frame("#eef0f6", "decoration-", edge=20, size=60, fill_opacity=0.42, colors=GLASS_LIGHT_COLORS)
-               + frame("#eef0f6", "decoration-inactive-", x=120, edge=20, size=60, fill_opacity=0.55, colors=GLASS_LIGHT_COLORS)
+    patches = (frame("#eef0f6", "decoration-", edge=20, size=60,
+                     fill_opacity=GLASS_ACTIVE_OPACITY, colors=GLASS_LIGHT_COLORS)
+               + frame("#eef0f6", "decoration-inactive-", x=120, edge=20, size=60,
+                       fill_opacity=GLASS_INACTIVE_OPACITY, colors=GLASS_LIGHT_INACTIVE_COLORS)
                + frame("#e8eaf0", "decoration-opaque-", x=240, edge=20, size=60)
                + frame("#e8eaf0", "decoration-opaque-inactive-", x=360, edge=20, size=60)
                + frame("white", "mask-", x=480, edge=20, size=60))

@@ -259,9 +259,22 @@ class CrimsonGlassTest(unittest.TestCase):
         light_svg = (ROOT / "themes/aurorae/DylanOS-Crimson-Glass-Light/decoration.svg").read_text(encoding="utf-8")
         self.assertNotIn("<linearGradient", light_svg)
         self.assertNotIn("url(#", light_svg)
-        self.assertIn('fill="#9c8498"', light_svg)
-        self.assertIn('fill="#8e2a44"', light_svg)
+        self.assertIn('fill="#d8d5dd"', light_svg)
+        self.assertIn('fill="#cfa9b6"', light_svg)
         self.assertIn('fill="#eef0f6"', light_svg)
+
+    def test_active_and_inactive_frames_are_distinguishable(self):
+        # Activa: filo grafito con rastro crimson. Inactiva: neutra y más opaca.
+        def patch(prefix):
+            return re.search(r'id="%sleft"[^>]*fill="(#[0-9a-f]{6})" fill-opacity="([\d.]+)"' % prefix,
+                             self.glass_svg).groups()
+        active_fill, active_alpha = patch("decoration-")
+        inactive_fill, inactive_alpha = patch("decoration-inactive-")
+        self.assertEqual(active_fill, "#2a141d")
+        self.assertEqual(inactive_fill, "#1b1a1f")
+        self.assertLess(float(active_alpha), float(inactive_alpha))
+        rc = (ROOT / "themes/aurorae/DylanOS-Crimson-Glass/DylanOS-Crimson-Glassrc").read_text(encoding="utf-8")
+        self.assertIn("ActiveTextColor=224,224,230", rc)
 
     def test_visible_patches_are_translucent_and_masks_stay_opaque(self):
         # La máscara es lo que KWin convierte en región de desenfoque: si fuera

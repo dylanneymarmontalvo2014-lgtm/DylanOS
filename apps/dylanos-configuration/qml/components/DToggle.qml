@@ -25,17 +25,37 @@ Rectangle {
                                           ? Math.min(180, CrimsonGlass.settings.animationDuration)
                                           : 0
 
+    property string accessibleName: ""
+    function flip() {
+        if (!enabled || busy)
+            return
+        _pendingValue = !shown
+        _pending = true
+        toggled(_pendingValue)
+    }
+
     width: 52
     height: 30
-    opacity: enabled ? (busy ? 0.6 : 1.0) : 0.4
+    opacity: enabled ? (busy ? 0.6 : 1.0) : Theme.disabledOpacity
     activeFocusOnTab: true
-    Keys.onSpacePressed: if (enabled && !busy) { _pendingValue = !shown; _pending = true; toggled(_pendingValue) }
+    Keys.onSpacePressed: flip()
+    Keys.onReturnPressed: flip()
+    Keys.onEnterPressed: flip()
+    Accessible.role: Accessible.CheckBox
+    Accessible.name: accessibleName
+    Accessible.checkable: true
+    Accessible.checked: shown
     radius: 15
-    color: shown ? Theme.accent : Theme.c.track
+    color: shown ? (hover.hovered ? Theme.accentStrong : Theme.accent)
+                 : (hover.hovered ? Qt.rgba(Theme.c.track.r, Theme.c.track.g, Theme.c.track.b, Theme.c.track.a + 0.08)
+                                  : Theme.c.track)
     border.width: 1
     border.color: shown ? Theme.glassBorder : Theme.c.border
     Behavior on color { ColorAnimation { duration: root.motionDuration } }
     Behavior on border.color { ColorAnimation { duration: root.motionDuration } }
+
+    HoverHandler { id: hover; enabled: root.enabled && !root.busy }
+    FocusRing {}
 
     Rectangle {
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 2 }
@@ -61,11 +81,6 @@ Rectangle {
         anchors.fill: parent
         enabled: root.enabled && !root.busy
         cursorShape: Qt.PointingHandCursor
-        onClicked: {
-            const next = !root.shown
-            root._pendingValue = next
-            root._pending = true
-            root.toggled(next)
-        }
+        onClicked: root.flip()
     }
 }

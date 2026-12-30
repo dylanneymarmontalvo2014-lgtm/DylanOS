@@ -23,6 +23,8 @@ private slots:
     void applyWritesKWinAndToolkitMappings();
     void applyGeneratesUserSurfaceProfile();
     void applyCopiesPillPanelFromSystemStyle();
+    void materialProfileIsExposedToQml();
+    void dialogFrameKeepsAccentOnTheTopEdgeOnly();
     void lowPowerDisablesExpensiveEffects();
     void failedApplyRestoresEarlierTargets();
     void applyIsIdempotent();
@@ -334,6 +336,39 @@ void CrimsonGlassServiceTest::applyCopiesPillPanelFromSystemStyle()
     const QString opaqueSvg = QString::fromUtf8(solid.readAll());
     QVERIFY(opaqueSvg.contains(QStringLiteral("fill-opacity=\"0.96\" data-dylanos=\"relleno-superior\"")));
     QVERIFY(opaqueSvg.contains(QStringLiteral("fill-opacity=\"0.36\" data-dylanos=\"relleno\"")));
+}
+
+void CrimsonGlassServiceTest::materialProfileIsExposedToQml()
+{
+    CrimsonGlassService service;
+    QVariantMap effects = service.effectiveEffects();
+    QCOMPARE(effects.value("panelOpacity").toInt(), 29);
+    QCOMPARE(effects.value("dockOpacity").toInt(), 34);
+    QCOMPARE(effects.value("menuOpacity").toInt(), 77);
+    QCOMPARE(effects.value("reflectionOpacity").toInt(), 19);
+    QCOMPARE(effects.value("shadowOpacity").toInt(), 54);
+
+    QVERIFY(service.setOption(QStringLiteral("panelTransparency"), 20));
+    QVERIFY(service.setOption(QStringLiteral("lowPower"), true));
+    effects = service.effectiveEffects();
+    QCOMPARE(effects.value("panelOpacity").toInt(), 96);
+    QVERIFY(effects.value("menuOpacity").toInt() >= 88);
+}
+
+void CrimsonGlassServiceTest::dialogFrameKeepsAccentOnTheTopEdgeOnly()
+{
+    CrimsonGlassService service;
+    QVERIFY(service.setOption(QStringLiteral("reflections"), 50));
+    QVERIFY(service.setOption(QStringLiteral("accent"), QStringLiteral("#E81740")));
+    QVERIFY(service.apply());
+
+    QFile dialogs(m_root->path()
+        + QStringLiteral("/.local/share/plasma/desktoptheme/DylanOS-Crimson-Glass/translucent/dialogs/background.svg"));
+    QVERIFY(dialogs.open(QIODevice::ReadOnly | QIODevice::Text));
+    const QString svg = QString::fromUtf8(dialogs.readAll());
+    QCOMPARE(svg.count(QStringLiteral("fill=\"#E81740\"")), 1);
+    QVERIFY(svg.contains(QStringLiteral("fill=\"#E81740\" fill-opacity=\"0.12\"")));
+    QVERIFY(svg.contains(QStringLiteral("fill=\"#ffffff\" fill-opacity=\"0.08\"")));
 }
 
 void CrimsonGlassServiceTest::applyIsIdempotent()

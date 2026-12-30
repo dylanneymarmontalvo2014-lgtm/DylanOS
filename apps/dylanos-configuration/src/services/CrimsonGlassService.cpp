@@ -318,6 +318,7 @@ void CrimsonGlassService::updateEffectiveEffects()
                                                * glassIntensity / 100.0);
     const int surfaceOpacity = constrained ? std::max(88, requestedOpacity)
                                            : std::max(55, requestedOpacity);
+    const MaterialProfile material = materialProfile(constrained);
     m_effectiveEffects = {
         {QStringLiteral("enabled"), active},
         {QStringLiteral("blur"), blur},
@@ -327,9 +328,47 @@ void CrimsonGlassService::updateEffectiveEffects()
         {QStringLiteral("windowEffects"), active && kwin
              && m_settings.value(QStringLiteral("windowEffects")).toBool()},
         {QStringLiteral("lowPowerApplied"), constrained},
-        {QStringLiteral("surfaceOpacity"), surfaceOpacity}
+        {QStringLiteral("surfaceOpacity"), surfaceOpacity},
+        {QStringLiteral("panelOpacity"), qRound(material.northNormal * 100)},
+        {QStringLiteral("dockOpacity"), qRound(material.dockNormal * 100)},
+        {QStringLiteral("menuOpacity"), qRound(material.menu * 100)},
+        {QStringLiteral("reflectionOpacity"), qRound(material.reflection * 100)},
+        {QStringLiteral("shadowOpacity"), qRound(material.shadow * 100)}
     };
     emit effectiveEffectsChanged();
+}
+
+CrimsonGlassService::MaterialProfile CrimsonGlassService::materialProfile(bool constrained) const
+{
+    const double intensity = m_settings.value(QStringLiteral("glassIntensity")).toInt() / 100.0;
+    const auto materialOpacity = [intensity, constrained](int transparency) {
+        const double requested = 1.0 - transparency / 100.0 * 0.45 * intensity;
+        return constrained ? std::max(0.88, requested) : std::max(0.55, requested);
+    };
+    MaterialProfile profile;
+    const int panelTransparency = m_settings.value(QStringLiteral("panelTransparency")).toInt();
+    profile.panel = materialOpacity(panelTransparency);
+    // El dock nativo es una única superficie; su propio control gobierna
+    // el relleno y no el ajuste de la barra norte.
+    const int dockTransparency = m_settings.value(QStringLiteral("dockTransparency")).toInt();
+    profile.dockGlass = materialOpacity(dockTransparency) * 0.50;
+    profile.dockNormal = dockTransparency >= 55 ? profile.dockGlass : 0.96;
+    // El panel norte es una superficie delgada, no una ventana de aplicaciones.
+    // Un valor de transparencia del 72 % debe permitir ver el fondo (~42 %
+    // de relleno), incluso si la GPU no soporta blur. Solo los efectos
+    // costosos se degradan; no convertir la barra esbelta en un bloque opaco.
+    const double requestedNorth = std::clamp(
+        0.94 - panelTransparency / 100.0 * 0.78 * (0.75 + 0.25 * intensity),
+        0.18, 0.94);
+    profile.northGlass = constrained ? std::max(0.42, requestedNorth) : requestedNorth;
+    // Plasma puede resolver el marco normal aun con modo translúcido.
+    // Conservar el vidrio en ambos recursos mientras esté elegido, pero
+    // respetar la elección opaca/adaptativa del usuario.
+    profile.northNormal = panelTransparency >= 55 ? profile.northGlass : 0.96;
+    profile.menu = materialOpacity(m_settings.value(QStringLiteral("menuTransparency")).toInt());
+    profile.reflection = m_settings.value(QStringLiteral("reflections")).toInt() / 100.0 * 0.48;
+    profile.shadow = m_settings.value(QStringLiteral("shadows")).toInt() / 100.0 * 0.825;
+    return profile;
 }
 
 CrimsonGlassService::StoredValue CrimsonGlassService::readIniValue(
@@ -422,56 +461,32 @@ bool CrimsonGlassService::writeUserPlasmaTheme() const
     const int radius = std::clamp(m_settings.value(QStringLiteral("cornerRadius")).toInt(), 1, 36);
     const int right = 96 - radius;
     const int center = 96 - radius * 2;
-    const double intensity = m_settings.value(QStringLiteral("glassIntensity")).toInt() / 100.0;
-    const bool constrained = m_effectiveEffects.value(QStringLiteral("lowPowerApplied")).toBool();
-    const auto materialOpacity = [intensity, constrained](int transparency) {
-        const double requested = 1.0 - transparency / 100.0 * 0.45 * intensity;
-        return constrained ? std::max(0.88, requested) : std::max(0.55, requested);
-    };
-    const int panelTransparency = m_settings.value(QStringLiteral("panelTransparency")).toInt();
-    const double panelOpacity = materialOpacity(panelTransparency);
-    const int dockTransparency = m_settings.value(QStringLiteral("dockTransparency")).toInt();
-    // El dock nativo es una única superficie; su propio control gobierna
-    // el relleno y no el ajuste de la barra norte.
-    const double dockGlassOpacity = materialOpacity(dockTransparency) * 0.50;
-    const double dockNormalOpacity = dockTransparency >= 55 ? dockGlassOpacity : 0.96;
-    // El panel norte es una superficie delgada, no una ventana de aplicaciones.
-    // Un valor de transparencia del 72 % debe permitir ver el fondo (~42 %
-    // de relleno), incluso si la GPU no soporta blur. Solo los efectos
-    // costosos se degradan; no convertir la barra esbelta en un bloque opaco.
-    const double requestedNorth = std::clamp(
-        0.94 - panelTransparency / 100.0 * 0.78 * (0.75 + 0.25 * intensity),
-        0.18, 0.94);
-    const double northGlassOpacity = constrained ? std::max(0.42, requestedNorth) : requestedNorth;
-    // Plasma puede resolver el marco normal aun con modo translúcido.
-    // Conservar el vidrio en ambos recursos mientras esté elegido, pero
-    // respetar la elección opaca/adaptativa del usuario.
-    const double northNormalOpacity = panelTransparency >= 55 ? northGlassOpacity : 0.96;
-    const double menuOpacity = materialOpacity(
-        m_settings.value(QStringLiteral("menuTransparency")).toInt());
-    const double reflectionOpacity = m_settings.value(QStringLiteral("reflections")).toInt()
-                                     / 100.0 * 0.48;
-    const double shadowOpacity = m_settings.value(QStringLiteral("shadows")).toInt()
-                                 / 100.0 * 0.825;
+    const MaterialProfile material = materialProfile(
+        m_effectiveEffects.value(QStringLiteral("lowPowerApplied")).toBool());
     const QString accent = m_settings.value(QStringLiteral("accent")).toString();
     const auto decimal = [](double value) { return QString::number(value, 'f', 2); };
 
+    // Material Crimson Glass: relleno grafito, especular blanco arriba con
+    // una línea de acento más tenue debajo, filos laterales neutros y sombra
+    // de contacto abajo. El acento no rodea la superficie entera.
     const auto frame = [&](double opacity) {
         QString svg = QStringLiteral(R"SVG(<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96">
-<g id="topleft"><path d="M0,{{R}} Q0,0 {{R}},0 L{{R}},{{R}}Z" fill="#120d11" fill-opacity="{{O}}"/></g>
-<g id="top"><rect x="{{R}}" y="0" width="{{C}}" height="{{R}}" fill="#120d11" fill-opacity="{{O}}"/><rect x="{{R}}" y="0" width="{{C}}" height="1" fill="#ffffff" fill-opacity="{{REF}}"/><rect x="{{R}}" y="1" width="{{C}}" height="1" fill="{{A}}" fill-opacity="{{REF}}"/></g>
-<g id="topright"><path transform="translate({{RIGHT}},0)" d="M0,0 Q{{R}},0 {{R}},{{R}} L0,{{R}}Z" fill="#120d11" fill-opacity="{{O}}"/></g>
-<g id="left"><rect x="0" y="{{R}}" width="{{R}}" height="{{C}}" fill="#120d11" fill-opacity="{{O}}"/><rect x="0" y="{{R}}" width="1" height="{{C}}" fill="{{A}}" fill-opacity="{{REF}}"/></g>
-<g id="center"><rect x="{{R}}" y="{{R}}" width="{{C}}" height="{{C}}" fill="#120d11" fill-opacity="{{O}}"/></g>
-<g id="right"><rect x="{{RIGHT}}" y="{{R}}" width="{{R}}" height="{{C}}" fill="#120d11" fill-opacity="{{O}}"/><rect x="95" y="{{R}}" width="1" height="{{C}}" fill="{{A}}" fill-opacity="{{REF}}"/></g>
-<g id="bottomleft"><path transform="translate(0,{{RIGHT}})" d="M0,0 Q0,{{R}} {{R}},{{R}} L{{R}},0Z" fill="#120d11" fill-opacity="{{O}}"/></g>
-<g id="bottom"><rect x="{{R}}" y="{{RIGHT}}" width="{{C}}" height="{{R}}" fill="#120d11" fill-opacity="{{O}}"/><rect x="{{R}}" y="95" width="{{C}}" height="1" fill="#000000" fill-opacity="{{SHADOW}}"/></g>
-<g id="bottomright"><path transform="translate({{RIGHT}},{{RIGHT}})" d="M0,{{R}} Q{{R}},{{R}} {{R}},0 L0,0Z" fill="#120d11" fill-opacity="{{O}}"/></g>
+<g id="topleft"><path d="M0,{{R}} Q0,0 {{R}},0 L{{R}},{{R}}Z" fill="#121014" fill-opacity="{{O}}"/></g>
+<g id="top"><rect x="{{R}}" y="0" width="{{C}}" height="{{R}}" fill="#121014" fill-opacity="{{O}}"/><rect x="{{R}}" y="0" width="{{C}}" height="1" fill="#ffffff" fill-opacity="{{REF}}"/><rect x="{{R}}" y="1" width="{{C}}" height="1" fill="{{A}}" fill-opacity="{{ACC}}"/></g>
+<g id="topright"><path transform="translate({{RIGHT}},0)" d="M0,0 Q{{R}},0 {{R}},{{R}} L0,{{R}}Z" fill="#121014" fill-opacity="{{O}}"/></g>
+<g id="left"><rect x="0" y="{{R}}" width="{{R}}" height="{{C}}" fill="#121014" fill-opacity="{{O}}"/><rect x="0" y="{{R}}" width="1" height="{{C}}" fill="#ffffff" fill-opacity="{{EDGE}}"/></g>
+<g id="center"><rect x="{{R}}" y="{{R}}" width="{{C}}" height="{{C}}" fill="#121014" fill-opacity="{{O}}"/></g>
+<g id="right"><rect x="{{RIGHT}}" y="{{R}}" width="{{R}}" height="{{C}}" fill="#121014" fill-opacity="{{O}}"/><rect x="95" y="{{R}}" width="1" height="{{C}}" fill="#ffffff" fill-opacity="{{EDGE}}"/></g>
+<g id="bottomleft"><path transform="translate(0,{{RIGHT}})" d="M0,0 Q0,{{R}} {{R}},{{R}} L{{R}},0Z" fill="#121014" fill-opacity="{{O}}"/></g>
+<g id="bottom"><rect x="{{R}}" y="{{RIGHT}}" width="{{C}}" height="{{R}}" fill="#121014" fill-opacity="{{O}}"/><rect x="{{R}}" y="95" width="{{C}}" height="1" fill="#000000" fill-opacity="{{SHADOW}}"/></g>
+<g id="bottomright"><path transform="translate({{RIGHT}},{{RIGHT}})" d="M0,{{R}} Q{{R}},{{R}} {{R}},0 L0,0Z" fill="#121014" fill-opacity="{{O}}"/></g>
 <rect id="hint-stretch-borders" width="1" height="1" fill="none"/><rect id="hint-apply-color-scheme" width="1" height="1" fill="none"/></svg>
 )SVG");
         svg.replace(QStringLiteral("{{RIGHT}}"), QString::number(right));
-        svg.replace(QStringLiteral("{{SHADOW}}"), decimal(shadowOpacity));
-        svg.replace(QStringLiteral("{{REF}}"), decimal(reflectionOpacity));
+        svg.replace(QStringLiteral("{{SHADOW}}"), decimal(material.shadow));
+        svg.replace(QStringLiteral("{{REF}}"), decimal(material.reflection));
+        svg.replace(QStringLiteral("{{ACC}}"), decimal(material.reflection * 0.5));
+        svg.replace(QStringLiteral("{{EDGE}}"), decimal(material.reflection * 0.35));
         svg.replace(QStringLiteral("{{R}}"), QString::number(radius));
         svg.replace(QStringLiteral("{{C}}"), QString::number(center));
         svg.replace(QStringLiteral("{{O}}"), decimal(opacity));
@@ -514,13 +529,13 @@ bool CrimsonGlassService::writeUserPlasmaTheme() const
     };
     bool ok = writeText(root + QStringLiteral("/metadata.json"), metadata);
     ok = writeText(root + QStringLiteral("/widgets/panel-background.svg"),
-                   panel(std::max(0.96, panelOpacity), northNormalOpacity, dockNormalOpacity)) && ok;
+                   panel(std::max(0.96, material.panel), material.northNormal, material.dockNormal)) && ok;
     ok = writeText(root + QStringLiteral("/translucent/widgets/panel-background.svg"),
-                   panel(panelOpacity, northGlassOpacity, dockGlassOpacity)) && ok;
+                   panel(material.panel, material.northGlass, material.dockGlass)) && ok;
     ok = writeText(root + QStringLiteral("/dialogs/background.svg"),
-                   frame(std::max(0.96, menuOpacity))) && ok;
+                   frame(std::max(0.96, material.menu))) && ok;
     ok = writeText(root + QStringLiteral("/translucent/dialogs/background.svg"),
-                   frame(menuOpacity)) && ok;
+                   frame(material.menu)) && ok;
     return ok;
 }
 

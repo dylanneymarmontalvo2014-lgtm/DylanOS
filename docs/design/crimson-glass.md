@@ -98,8 +98,8 @@ y el valor continuo modifica el material del tema.
 ### 4. Decoraciones de ventanas
 
 Aurorae aporta el marco de aplicaciones con decoración del servidor. El perfil
-Glass usa superficies negras translúcidas, borde activo Crimson e inactivo
-neutro. Aurorae conserva una máscara segura de 12 px; el radio configurable se
+Glass usa superficies grafito translúcidas, filo activo con rastro de crimson e
+inactivo neutro y más opaco (ver «Sistema de diseño»). Aurorae conserva una máscara segura de 12 px; el radio configurable se
 aplica a paneles y diálogos Plasma, no a aplicaciones con decoración propia.
 Estas conservan su interfaz y KWin aporta solo las capacidades externas
 disponibles.
@@ -123,17 +123,88 @@ La ruta es `Personalización → Crimson Glass`; también está disponible con
 
 La página contiene:
 
-- estado principal y perfil visual;
-- intensidad de cristal, transparencia, blur, reflejo, sombra y radio;
-- acento y modo oscuro/claro/automático;
-- panel, dock, menús, ventanas, blur, animaciones, duración, extras y bajo
-  consumo;
-- tarjeta de capacidades con sesión, compositor, backend y estado por efecto;
-- acciones `Aplicar`, `Detectar de nuevo`, `Restaurar valores` y
-  `Recuperar configuración anterior`.
+- cabecera con vista previa del escritorio, interruptor principal, estado del
+  desenfoque, del movimiento y del perfil, y la acción `Aplicar ahora`;
+- pestaña **Material**: intensidad, transparencia, blur, reflejo, sombra,
+  radio, modo oscuro/claro/automático y acento;
+- pestaña **Efectos**: barra superior, dock, menús, animaciones y duración,
+  y compositor (ventanas, blur, extras y bajo consumo);
+- pestaña **Compatibilidad**: sesión, compositor, backend y estado por efecto,
+  más `Detectar de nuevo`, `Restaurar valores` y
+  `Recuperar configuración anterior` (con confirmación).
 
 Los controles escriben preferencias reales. Los deslizadores se aplican con un
 retardo corto para evitar reconfigurar KWin por cada píxel del arrastre.
+
+## Sistema de diseño (1.2)
+
+### Dirección
+
+Crimson Glass es un material, no una capa de color. Las superficies son
+grafito translúcido con filos neutros; el crimson es una señal y no un
+relleno. El vidrio se reserva para el «chrome» del sistema (barra superior,
+dock, menús, diálogos y marco de ventanas); el contenido de las aplicaciones
+sigue siendo opaco para conservar la legibilidad.
+
+### Regla del color
+
+- El acento marca **estado**: activo, seleccionado, foco de teclado, acción
+  principal e indicador de app abierta.
+- Superficies, bordes y separadores son **neutros** (blanco o negro con alfa).
+- En el material, el acento solo es la línea interior bajo el especular
+  superior, a la mitad de su opacidad. Los filos laterales son blancos y
+  tenues.
+- El rojo de peligro (`statusNegative`) es fijo y no sigue el acento: la
+  variante `danger` de los botones lo usa.
+
+### Tokens (`scripts/theme-tokens/ThemeTokens/ThemeTokens.qml`)
+
+| Grupo | Tokens |
+|---|---|
+| Radios | `radiusXs 6` · `radiusSm 10` · `radiusMd 14` · `radiusLg 20` · `radiusXl 26` |
+| Espaciado | retícula de 4 px: `space1`…`space8` (4–40) |
+| Tipografía | `fontSizeDisplay 42` · `Headline 24` · `Title 20` · `Subtitle 17` · `Heading 15` · `Label 14` · `Body 13` · `Caption 11`; pesos `fontWeightRegular/Medium/Strong`; `lineHeightBody 1.35` |
+| Estados | `stateHover 0.06` · `statePressed 0.10` · `stateSelected 0.14` · `disabledOpacity 0.38` |
+| Foco | `focusRing` (tono hover del acento) · `focusRingWidth 2` · `focusRingGap 2` |
+| Material | `glassFill #121014` · `glassHairline 0.08` · `glassSpecularAlpha 0.18` · `glassAccentEdgeAlpha 0.09` |
+| Elevación | `elevation[0..3]`: sombra de contacto `{y, alpha}` |
+| Movimiento | `durationFast 120` · `durationNormal 180` · `durationSlow 250`; `easingStandard OutCubic` · `easingEmphasized OutQuint` |
+| Semántica | `statusPositive` · `statusWarning` · `statusNegative` · `statusInfo` (≥ 4,5:1 sobre `glassFill`) |
+
+Los nombres anteriores (`radiusCard`, `glassBorder`, `materialFill`…) siguen
+disponibles para las apps que aún no han migrado.
+
+### Material generado
+
+`CrimsonGlassService::materialProfile()` es la única fuente de las opacidades
+del material (barra superior, dock, menús, reflejo y sombra). La usan el SVG
+del tema de usuario y `effectiveEffects` (`panelOpacity`, `dockOpacity`,
+`menuOpacity`, `reflectionOpacity`, `shadowOpacity`), que la vista previa de
+Configuration pinta tal cual: QML no duplica las fórmulas.
+`scripts/lib/generate-theme.py` envía los mismos valores de fábrica en los
+diálogos estáticos (`GLASS_*`).
+
+La decoración Aurorae distingue foco: la ventana activa lleva barra grafito y
+filo con un rastro de crimson (`#2a141d`, alfa 0,52) y título claro
+(224,224,230); la inactiva es neutra y algo más opaca (alfa 0,62). GTK usa un
+filo neutro en `@glass_border`.
+
+### Componentes
+
+Configuration aplica el sistema en sus componentes compartidos:
+
+- `FocusRing`: anillo de foco de teclado fuera del control, solo con Tab.
+- `DToggle`, `DSlider`, `DSegmented`, `TabsBar`, `ActionButton`: hover,
+  foco visible, teclado (Espacio/Intro, flechas, Inicio/Fin) y rol accesible.
+- `BadgePill`: píldora con punto de estado y tonos semánticos.
+- `RowItem`: atenúa su texto cuando la fila está deshabilitada; los controles
+  se atenúan solos.
+
+La página Crimson Glass agrupa estado, vista previa y «Aplicar ahora» en la
+cabecera. Cada control explica qué cambia de verdad (nivel de blur de KWin,
+modo de opacidad de Plasma), los controles dependientes se deshabilitan con
+su motivo y «Recuperar configuración» pide confirmación. Por debajo de
+900 px, la cabecera se apila.
 
 ## Rendimiento y degradación
 

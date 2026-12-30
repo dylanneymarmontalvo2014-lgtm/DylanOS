@@ -58,6 +58,7 @@ qt_add_qml_module(dylanos-configuration
         qml/components/SectionTitle.qml
         qml/components/BadgePill.qml
         qml/components/Dlg.qml
+        qml/components/FocusRing.qml
         qml/components/EmptyState.qml
         qml/components/ErrorBanner.qml
         qml/components/Meter.qml

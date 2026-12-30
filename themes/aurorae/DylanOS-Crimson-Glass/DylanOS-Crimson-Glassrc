@@ -2,8 +2,8 @@
 Shadow=false
 Animation=120
 TitleAlignment=Center
-ActiveTextColor=152,154,162
-InactiveTextColor=104,106,114
+ActiveTextColor=224,224,230
+InactiveTextColor=130,130,138
 
 [Layout]
 BorderLeft=6
