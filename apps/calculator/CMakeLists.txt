@@ -11,6 +11,7 @@ find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2)
 
 qt_add_executable(dylanos-calculator
     src/main.cpp
+    src/dylanosaccent.h
 )
 
 qt_add_qml_module(dylanos-calculator

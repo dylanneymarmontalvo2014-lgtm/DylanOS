@@ -16,38 +16,107 @@ import QtQuick
 QtObject {
     id: themeTokens
 
-    /* ── Marca (branding/colors/dylanos.conf) ──────────────────────────── */
-    readonly property color crimson: "#DC143C"
-    readonly property color crimsonHover: "#FF4565"
-    readonly property color crimsonPressed: "#A50F2E"
+    /* ── Color de énfasis del sistema ─────────────────────────────────
+     * La app publica `dylanosAccent` (dylanosaccent.h / dylanos_accent.py),
+     * que lee `kdeglobals [General] AccentColor`: el color que elige DylanOS
+     * Configuration en Personalización. Sin host, o sin clave, es crimson.
+     * Los colores de diseño de la paleta crimson se trasladan al acento con
+     * `tint()`: mismo giro de tono, saturación proporcional y brillo
+     * desplazado según lo saturado que sea cada color, así que con el acento
+     * de fábrica todo queda exactamente igual que antes. */
+    readonly property color brandCrimson: "#DC143C"
+    readonly property color accent: (typeof dylanosAccent !== "undefined" && dylanosAccent && dylanosAccent.color.valid)
+        ? dylanosAccent.color : brandCrimson
+    readonly property bool accentIsBrand: Qt.colorEqual(accent, brandCrimson)
+    // Texto legible sobre el acento: oscuro para acentos claros (ámbar, verde).
+    readonly property color accentText: luminance(accent) > 0.4 ? "#0A0A0A" : "#FFFFFF"
+
+    // Sin propiedades auxiliares: escribir una propiedad dentro de una
+    // binding la haría depender de cualquier otra llamada y provocaría bucles.
+    function _rgba(spec) {
+        if (typeof spec === "string") {
+            var hex = spec.charAt(0) === "#" ? spec.substring(1) : spec
+            var n = parseInt(hex, 16)
+            if (hex.length === 8)
+                return { r: ((n >> 16) & 255) / 255, g: ((n >> 8) & 255) / 255, b: (n & 255) / 255, a: ((n >>> 24) & 255) / 255 }
+            return { r: ((n >> 16) & 255) / 255, g: ((n >> 8) & 255) / 255, b: (n & 255) / 255, a: 1 }
+        }
+        return { r: spec.r, g: spec.g, b: spec.b, a: spec.a }
+    }
+
+    function _hsl(c) {
+        var max = Math.max(c.r, c.g, c.b), min = Math.min(c.r, c.g, c.b)
+        var l = (max + min) / 2
+        var d = max - min
+        if (d === 0)
+            return { h: -1, s: 0, l: l }
+        var s = l > 0.5 ? d / (2 - max - min) : d / (max + min)
+        var h = max === c.r ? (c.g - c.b) / d + (c.g < c.b ? 6 : 0)
+              : max === c.g ? (c.b - c.r) / d + 2 : (c.r - c.g) / d + 4
+        return { h: h / 6, s: s, l: l }
+    }
+
+    function luminance(colorSpec) {
+        var c = _rgba(colorSpec)
+        function lin(v) { return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4) }
+        return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b)
+    }
+
+    // Traslada un color diseñado sobre crimson (#RRGGBB, #AARRGGBB o color)
+    // a la familia del acento actual. Grises y blancos no cambian.
+    function tint(designed) {
+        var c = _rgba(designed)
+        var d = _hsl(c)
+        var a = _hsl(_rgba(accent))
+        var b = _hsl(_rgba(brandCrimson))
+        if (accentIsBrand || d.h < 0)
+            return Qt.rgba(c.r, c.g, c.b, c.a)
+        var weight = Math.min(1, d.s / b.s)
+        var sat = a.h < 0 ? 0 : Math.min(1, d.s * a.s / b.s)
+        var hue = a.h < 0 ? 0 : d.h + a.h - b.h
+        hue = hue - Math.floor(hue)
+        var light = Math.max(0, Math.min(1, d.l + (a.l - b.l) * weight))
+        return Qt.hsla(hue, sat, light, c.a)
+    }
+
+    // `tint` con transparencia: tintAlpha("#DC143C", 0.22).
+    function tintAlpha(designed, factor) {
+        var c = tint(designed)
+        return Qt.rgba(c.r, c.g, c.b, factor)
+    }
+
+    /* ── Marca (branding/colors/dylanos.conf), siguiendo el acento ──── */
+    readonly property color crimson: accent
+    readonly property color crimsonHover: tint("#FF4565")
+    readonly property color crimsonPressed: tint("#A50F2E")
     readonly property color black: "#0A0A0A"
     readonly property color gray: "#1A1A1A"
     readonly property color white: "#FFFFFF"
     readonly property color lightGray: "#B3B3B3"
 
     /* Gradientes oficiales de la UI */
-    readonly property color gradientTop: "#E81740"
-    readonly property color gradientBottom: "#AD0A2A"
-    readonly property color gradientHoverTop: "#FF2A54"
-    readonly property color gradientHoverBottom: "#C90E33"
-    readonly property color gradientPressedTop: "#9C0B28"
-    readonly property color gradientPressedBottom: "#7A051D"
+    readonly property color gradientTop: tint("#E81740")
+    readonly property color gradientBottom: tint("#AD0A2A")
+    readonly property color gradientHoverTop: tint("#FF2A54")
+    readonly property color gradientHoverBottom: tint("#C90E33")
+    readonly property color gradientPressedTop: tint("#9C0B28")
+    readonly property color gradientPressedBottom: tint("#7A051D")
 
     /* ── Crimson Glass / Material ─────────────────────────────────────── */
-    readonly property color glassTint: "#160F13"
-    readonly property color glassBorder: "#FF5274"
+    readonly property color glassTint: tint("#160F13")
+    readonly property color glassBorder: tint("#FF5274")
     readonly property color glassSpecular: "#FFFFFF"
     readonly property color glassShadow: "#B0000000"
 
     // Variantes de material
     readonly property var materialFill: {
         "dark": "#8C0A0A0A",
-        "crimson": "#8C2A0A12",
+        "crimson": tint("#8C2A0A12"),
         "light": "#B3F2F2F2"
     }
     readonly property var materialFillTop: {
         "dark": "#B3202024",
-        "crimson": "#B33C1420",
+        "crimson": tint("#B33C1420"),
         "light": "#CCC9C9CC"
     }
     readonly property var materialText: {
@@ -107,7 +176,7 @@ QtObject {
         "surfaceHover": "#1A1A1A",
         "surfaceStrong": "#2A2A2A",
         "border": "#333333",
-        "borderFocus": "#FF5274",
+        "borderFocus": tint("#FF5274"),
 
         // Texto
         "textPrimary": "#FFFFFF",
@@ -118,7 +187,7 @@ QtObject {
         // Inputs
         "fieldBg": "#101010",
         "fieldBorder": "#333333",
-        "fieldFocus": "#FF5274",
+        "fieldFocus": tint("#FF5274"),
 
         // Sidebar / Paneles
         "sidebarBg": "#0A0A0A",

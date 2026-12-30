@@ -1,3 +1,4 @@
+#include "dylanosaccent.h"
 #include "models/AppIconImageProvider.h"
 #include "models/IconImageProvider.h"
 #include "models/StoreController.h"
@@ -76,6 +77,7 @@ int main(int argc, char *argv[])
     auto *catalogSync = new CatalogSync(controller);
 
     QQmlApplicationEngine engine;
+    DylanosAccent::install(&engine);
     engine.addImageProvider(QStringLiteral("icon"), new IconImageProvider());
     engine.addImageProvider(QStringLiteral("appicon"), new AppIconImageProvider([controller](const QString &id) {
         return controller->resourceIcon(id);

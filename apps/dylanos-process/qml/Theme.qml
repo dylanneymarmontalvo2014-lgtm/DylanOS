@@ -36,12 +36,20 @@ QtObject {
     readonly property color textTertiary: dark ? "#6b6b74" : "#83787a"
 
     // Crimson: acento del prototipo (#e0293b) sobre la identidad DylanOS.
-    readonly property color red: "#e0293b"
-    readonly property color redHover: "#f03c4e"
-    readonly property color redPressed: "#b81f30"
-    readonly property color redSubtle: dark ? "#24e0293b" : "#18e0293b"
-    readonly property color redSubtleBorder: dark ? "#59e0293b" : "#55e0293b"
-    readonly property color redSoftText: dark ? "#ff6b78" : "#a50f2e"
+    // Sigue el color de énfasis del sistema (Configuration → Personalización)
+    // con ThemeTokens.tint(); con el acento de fábrica son los del prototipo.
+    readonly property color red: ThemeTokens.tint("#e0293b")
+    readonly property color redHover: ThemeTokens.tint("#f03c4e")
+    readonly property color redPressed: ThemeTokens.tint("#b81f30")
+    readonly property color redSubtle: ThemeTokens.tint(dark ? "#24e0293b" : "#18e0293b")
+    readonly property color redSubtleBorder: ThemeTokens.tint(dark ? "#59e0293b" : "#55e0293b")
+    readonly property color redSoftText: ThemeTokens.tint(dark ? "#ff6b78" : "#a50f2e")
+    // Texto sobre el acento sólido: oscuro con acentos claros (ámbar, verde).
+    readonly property color redText: ThemeTokens.luminance(red) > 0.4 ? "#0a0a0a" : "#ffffff"
+    // Peligro (terminar procesos, errores): rojo fijo, no sigue el acento.
+    readonly property color dangerSubtle: dark ? "#24e0293b" : "#18e0293b"
+    readonly property color dangerSubtleBorder: dark ? "#59e0293b" : "#55e0293b"
+    readonly property color dangerText: dark ? "#ff6b78" : "#a50f2e"
 
     // Semánticos
     readonly property color success: "#32d74b"

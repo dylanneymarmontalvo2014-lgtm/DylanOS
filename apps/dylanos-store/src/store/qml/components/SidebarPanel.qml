@@ -39,13 +39,13 @@ Item {
         }
         contentItem: RowLayout {
             spacing: 12
-            Icon { Layout.leftMargin: 12; name: ni.iconName; size: 18; color: ni.on || ni.hovered ? "white" : Colors.dim }
-            Txt { Layout.fillWidth: true; text: ni.text; color: ni.on || ni.hovered ? "white" : Colors.dim }
+            Icon { Layout.leftMargin: 12; name: ni.iconName; size: 18; color: ni.on ? Colors.textOnCrimson : ni.hovered ? "white" : Colors.dim }
+            Txt { Layout.fillWidth: true; text: ni.text; color: ni.on ? Colors.textOnCrimson : ni.hovered ? "white" : Colors.dim }
             Rectangle {
                 visible: ni.badge > 0
                 Layout.preferredWidth: 20; Layout.preferredHeight: 20; Layout.rightMargin: 12
                 radius: 10; color: Colors.crimson
-                Txt { anchors.centerIn: parent; text: ni.badge; color: "white"; font.pixelSize: Typography.xs }
+                Txt { anchors.centerIn: parent; text: ni.badge; color: Colors.textOnCrimson; font.pixelSize: Typography.xs }
             }
         }
     }

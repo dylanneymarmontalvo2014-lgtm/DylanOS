@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import "lib"
 import "lib/WidgetTokens.js" as Tokens
+import ThemeTokens
 
 /*
  * Tarjeta del catálogo en la galería.
@@ -19,7 +20,7 @@ Item {
     readonly property bool limited: entry && (entry.status === "limited"
                                               || entry.status === "needs-pkg")
     readonly property color accent: entry && entry.inDefaultLayout
-                                    ? Tokens.crimson : systemPalette.mid
+                                    ? ThemeTokens.accent : systemPalette.mid
 
     Rectangle {
         anchors.fill: parent
@@ -28,7 +29,7 @@ Item {
                    ? (hover.containsMouse ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(1, 1, 1, 0.04))
                    : (hover.containsMouse ? Qt.rgba(0, 0, 0, 0.07) : Qt.rgba(0, 0, 0, 0.035))
         border.width: 1
-        border.color: hover.containsMouse ? Tokens.crimson
+        border.color: hover.containsMouse ? ThemeTokens.accent
                                           : (systemPalette.window.hsvValue > 0.5 ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.10))
 
         Behavior on color {
@@ -59,13 +60,13 @@ Item {
                     width: badge.implicitWidth + Tokens.space2
                     height: badge.implicitHeight + 2
                     radius: height / 2
-                    color: Qt.rgba(220 / 255, 20 / 255, 60 / 255, 0.22)
+                    color: ThemeTokens.tintAlpha("#DC143C", 0.22)
 
                     Text {
                         id: badge
                         anchors.centerIn: parent
                         text: "Por defecto"
-                        color: Tokens.crimson
+                        color: ThemeTokens.accent
                         font.family: Tokens.fontFamily
                         font.pixelSize: Tokens.fontSizeCaption - 1
                         font.weight: Font.DemiBold
@@ -93,7 +94,7 @@ Item {
                            + (card.entry.requiresNetwork ? "requiere red" : "sin red");
                 }
                 color: card.entry && card.entry.requiresNetwork
-                       ? Tokens.crimson : systemPalette.mid
+                       ? ThemeTokens.accent : systemPalette.mid
                 font.family: Tokens.fontFamily
                 font.pixelSize: Tokens.fontSizeCaption - 1
                 elide: Text.ElideRight

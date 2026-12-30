@@ -8,6 +8,25 @@ fn config_dir() -> Option<PathBuf> {
     std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).or_else(|| home().map(|h| h.join(".config")))
 }
 
+/// Color de énfasis de `kdeglobals [General] AccentColor` (el que elige DylanOS
+/// Configuration en Personalización) normalizado a `#rrggbb`. Acepta también el
+/// formato `r,g,b` de KDE; si falta o no es válido, la interfaz usa crimson.
+pub fn accent_from(kdeglobals: &str) -> Option<String> {
+    let raw = ini_value(kdeglobals, "General", "AccentColor")?;
+    let raw = raw.trim();
+    if let Some(hex) = raw.strip_prefix('#') {
+        if hex.len() == 6 && hex.chars().all(|c| c.is_ascii_hexdigit()) {
+            return Some(format!("#{}", hex.to_ascii_lowercase()));
+        }
+        return None;
+    }
+    let parts: Vec<u8> = raw.split(',').filter_map(|p| p.trim().parse::<u8>().ok()).collect();
+    match (raw.split(',').count(), parts.as_slice()) {
+        (3, [r, g, b]) => Some(format!("#{r:02x}{g:02x}{b:02x}")),
+        _ => None,
+    }
+}
+
 pub fn state_dir() -> Option<PathBuf> {
     std::env::var_os("XDG_STATE_HOME")
         .map(PathBuf::from)
@@ -63,6 +82,7 @@ pub fn system_json() -> String {
         .with("session", Json::opt(std::env::var("XDG_SESSION_TYPE").ok()))
         .with("live", Json::Bool(is_live()))
         .with("colorScheme", Json::opt(scheme.clone()))
+        .with("accent", Json::opt(accent_from(&kdeglobals)))
         .with(
             "appearance",
             match scheme.as_deref() {
@@ -92,5 +112,14 @@ mod tests {
     fn lee_ini() {
         let t = "[General]\nColorScheme=DylanOSDark\n[Other]\nColorScheme=X\n";
         assert_eq!(ini_value(t, "General", "ColorScheme").as_deref(), Some("DylanOSDark"));
+    }
+
+    #[test]
+    fn lee_acento() {
+        assert_eq!(accent_from("[General]\nAccentColor=#2F7BE8\n").as_deref(), Some("#2f7be8"));
+        assert_eq!(accent_from("[General]\nAccentColor=31,154,166\n").as_deref(), Some("#1f9aa6"));
+        assert_eq!(accent_from("[General]\nAccentColor=rojo\n"), None);
+        assert_eq!(accent_from("[General]\nAccentColor=1,2,3,4\n"), None);
+        assert_eq!(accent_from("[Colors:View]\nAccentColor=#2F7BE8\n"), None);
     }
 }

@@ -17,7 +17,7 @@ Item {
         anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
-            fillColor: root.hero ? "#1a0a0c" : root.fill
+            fillColor: root.hero ? Colors.tint("#1a0a0c") : root.fill
             strokeColor: "transparent"
             PathSvg { path: Draw.roundRect(0.5, 0.5, root.width - 1, root.height - 1, root.radius) }
             fillGradient: root.hero ? heroGrad : null
@@ -40,9 +40,9 @@ Item {
     LinearGradient {
         id: heroGrad
         x1: 0; y1: 0; x2: root.width; y2: root.height * 0.6
-        GradientStop { position: 0; color: "#1a0a0c" }
-        GradientStop { position: 0.6; color: "#3a0c11" }
-        GradientStop { position: 1; color: "#1a0a0c" }
+        GradientStop { position: 0; color: Colors.tint("#1a0a0c") }
+        GradientStop { position: 0.6; color: Colors.tint("#3a0c11") }
+        GradientStop { position: 1; color: Colors.tint("#1a0a0c") }
     }
     RadialGradient {
         id: radial

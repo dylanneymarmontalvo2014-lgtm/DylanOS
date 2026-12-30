@@ -133,7 +133,7 @@ PageScaffold {
                             Rectangle {
                                 Layout.preferredWidth: 40; Layout.preferredHeight: 40; radius: 8
                                 color: modelData.tint ? Colors.alpha(Colors.crimson, 0.2) : Colors.white(0.07)
-                                Icon { anchors.centerIn: parent; name: modelData.icon; size: 20; color: modelData.tint ? Colors.red300 : Colors.dim }
+                                Icon { anchors.centerIn: parent; name: modelData.icon; size: 20; color: modelData.tint ? Colors.accent300 : Colors.dim }
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true

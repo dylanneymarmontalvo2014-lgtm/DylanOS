@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Glyph, Text, View } from '../host/primitives'
 import type { IconName } from '../data/types'
-import { brand, usePress, useTheme } from '../theme/theme'
+import { accentA, brand, usePress, useTheme } from '../theme/theme'
 import { iconPaths } from './icons'
 
 export function Icon({ name, size = 20, color, strokeW = 1.8 }: { name: IconName; size?: number; color?: string; strokeW?: number }) {
@@ -23,7 +23,7 @@ export function Button({ children, onClick, variant = 'primary', icon, iconEnd, 
   const t = useTheme()
   const p = usePress(disabled)
   const primary = variant === 'primary'
-  const fg = primary ? '#ffffff' : t.text
+  const fg = primary ? brand.onAccent : t.text
   let bg: string | undefined
   let bg2: string | undefined
   if (primary) {
@@ -38,7 +38,7 @@ export function Button({ children, onClick, variant = 'primary', icon, iconEnd, 
     <View
       dir="row" align="center" justify="center" gap={8} h={big ? 46 : 40} pad={[0, big ? 28 : 18]} radius={10}
       bg={bg} bg2={bg2} borderW={variant === 'ghost' ? 1 : 0} borderColor={p.hover ? t.borderStrong : t.border}
-      shadowBlur={primary ? 14 : 0} shadowY={5} shadowColor="rgba(220,20,60,0.35)"
+      shadowBlur={primary ? 14 : 0} shadowY={5} shadowColor={accentA(0.35)}
       scale={p.down ? 0.97 : 1} opacity={disabled ? 0.4 : 1} transition={140}
       focusable disabled={disabled} onClick={onClick} {...p.bind}
     >
@@ -126,7 +126,7 @@ export function Badge({ label, tone }: { label: string; tone: 'accent' | 'neutra
       h={20} pad={[0, 8]} radius={10} align="center" justify="center"
       bg={tone === 'accent' ? t.accentSoft : tone === 'neutral' ? t.surfaceStrong : 'rgba(0,0,0,0)'}
       borderW={tone === 'dashed' ? 1 : tone === 'accent' ? 1 : 0}
-      borderColor={tone === 'accent' ? 'rgba(220,20,60,0.3)' : t.borderStrong}
+      borderColor={tone === 'accent' ? accentA(0.3) : t.borderStrong}
     >
       <Text size={10.5} weight={650} color={tone === 'accent' ? t.accentText : t.dim} nowrap>{label}</Text>
     </View>

@@ -284,7 +284,7 @@ ApplicationWindow {
             radius: 10
             color: Theme.surfaceElevated
             border.width: 1
-            border.color: root.toastSuccess ? Theme.borderStrong : Theme.redSubtleBorder
+            border.color: root.toastSuccess ? Theme.borderStrong : Theme.dangerSubtleBorder
             opacity: root.toastOpacity
             visible: opacity > 0
 
@@ -292,7 +292,7 @@ ApplicationWindow {
                 id: toastLabel
                 anchors.centerIn: parent
                 text: root.toastText
-                color: root.toastSuccess ? Theme.textPrimary : Theme.redSoftText
+                color: root.toastSuccess ? Theme.textPrimary : Theme.dangerText
                 font.family: Theme.uiFont
                 font.pixelSize: 12
                 font.weight: Font.DemiBold

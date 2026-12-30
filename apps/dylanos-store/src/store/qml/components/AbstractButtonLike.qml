@@ -16,8 +16,8 @@ AbstractButton {
     contentItem: Row {
         id: row
         spacing: 4
-        Txt { anchors.verticalCenter: parent.verticalCenter; text: root.label; font.pixelSize: Typography.sm; color: root.hovered ? "white" : Colors.red400 }
-        Icon { visible: root.chevron; anchors.verticalCenter: parent.verticalCenter; name: "ChevronRight"; size: 16; color: root.hovered ? "white" : Colors.red400 }
+        Txt { anchors.verticalCenter: parent.verticalCenter; text: root.label; font.pixelSize: Typography.sm; color: root.hovered ? "white" : Colors.accent400 }
+        Icon { visible: root.chevron; anchors.verticalCenter: parent.verticalCenter; name: "ChevronRight"; size: 16; color: root.hovered ? "white" : Colors.accent400 }
     }
     background: Rectangle { color: "transparent"; border.width: 2; border.color: Colors.crimsonHi; radius: 4; visible: root.visualFocus }
 }

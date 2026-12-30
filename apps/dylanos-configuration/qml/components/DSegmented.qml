@@ -41,7 +41,7 @@ Rectangle {
                     anchors.centerIn: parent
                     text: modelData
                     font.pixelSize: 13
-                    color: parent.active ? "#ffffff" : Theme.c.textDim
+                    color: parent.active ? Theme.accentText : Theme.c.textDim
                 }
                 MouseArea {
                     anchors.fill: parent

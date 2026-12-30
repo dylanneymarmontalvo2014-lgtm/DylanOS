@@ -45,7 +45,8 @@ QtObject {
     readonly property color midDark: "#3c3b44"
     readonly property color midLight: "#dcdce4"
     readonly property color highlight: ThemeTokens.crimson
-    readonly property color highlightText: "#FFFFFF"
+    // Texto sobre el acento: oscuro con acentos claros (ámbar, verde).
+    readonly property color highlightText: ThemeTokens.accentText
     readonly property color placeholderDark: "#aaa7b4"
     readonly property color placeholderLight: "#666373"
 
@@ -68,6 +69,9 @@ QtObject {
     // Movimiento
     readonly property int durationFast: ThemeTokens.durationFast
     readonly property int durationNormal: ThemeTokens.durationNormal
+
+    // Traslada un color diseñado sobre crimson al color de énfasis actual.
+    function tint(c) { return ThemeTokens.tint(c) }
 
     // Acceso directo a ThemeTokens para casos especiales
     readonly property var tokens: ThemeTokens

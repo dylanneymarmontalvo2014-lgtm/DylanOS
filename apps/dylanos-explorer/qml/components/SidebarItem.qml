@@ -16,8 +16,8 @@ Rectangle {
     radius: 10
     gradient: Gradient {
         orientation: Gradient.Horizontal
-        GradientStop { position: 0; color: root.active ? "#8c1a21" : (area.containsMouse ? Theme.cardHover : "transparent") }
-        GradientStop { position: 1; color: root.active ? "#6a1218" : (area.containsMouse ? Theme.cardHover : "transparent") }
+        GradientStop { position: 0; color: root.active ? Theme.tint("#8c1a21") : (area.containsMouse ? Theme.cardHover : "transparent") }
+        GradientStop { position: 1; color: root.active ? Theme.tint("#6a1218") : (area.containsMouse ? Theme.cardHover : "transparent") }
     }
 
     DylanIcon {

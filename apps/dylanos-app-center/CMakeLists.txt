@@ -30,6 +30,7 @@ find_package(KF6 REQUIRED COMPONENTS
 
 qt_add_executable(dylanos-app-center
     src/main.cpp
+    src/dylanosaccent.h
     src/appmodel.cpp
     src/iconprovider.cpp
 )

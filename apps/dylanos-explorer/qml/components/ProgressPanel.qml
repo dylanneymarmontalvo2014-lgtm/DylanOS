@@ -6,7 +6,7 @@ Rectangle {
     required property var ctl
     width: 340; height: 92
     radius: 16
-    color: "#241517"
+    color: Theme.tint("#241517")
     border.width: 1; border.color: Theme.border
 
     Txt {

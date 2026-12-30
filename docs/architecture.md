@@ -161,7 +161,20 @@ Detalles y limitaciones: [DylanOS Gaming](gaming.md).
   El perfil dinámico se escribe en `~/.local/share`, nunca en `/usr/share`.
 - **Qt/KDE**: color-schemes DylanOS{Dark,Light}, aurorae, look-and-feel `org.dylanos.crimson`
   (layout, splash, defaults). Las apps Qt NO usan el tema GTK: usan el esquema de colores KDE.
-- La DylanOS Store mantiene su identidad aprobada y no se re-tematiza desde fuera.
+- La DylanOS Store mantiene su identidad aprobada y no se re-tematiza desde fuera; solo
+  sigue el color de énfasis del sistema (ver abajo).
+- **Color de énfasis en las apps nativas**: Configuration → Personalización guarda el
+  acento en `kdeglobals [General] AccentColor` (`#RRGGBB`; también se acepta `r,g,b`).
+  Calculadora, Store, App Center, Explorer, Process, Configuration, Workspace, Spotlight
+  y la Galería de Widgets lo publican en QML como `dylanosAccent`
+  (`scripts/theme-tokens/dylanosaccent.h` en C++, `dylanos_accent.py` en PySide6), que
+  vigila el archivo y su carpeta para aplicar los cambios en vivo (kwriteconfig6 lo
+  reemplaza de forma atómica). `ThemeTokens` expone `accent`, `accentText` (texto legible
+  sobre el acento) y `tint(color)`, que traslada un tono del diseño crimson a la familia
+  del acento: mismo giro de tono, saturación proporcional y brillo según saturación.
+  Con crimson el resultado es idéntico al diseño; grises y el rojo de peligro no cambian.
+  Welcome y el Centro de Control (React en QJSEngine) aplican el mismo cálculo con el
+  acento que les pasa su núcleo Rust. Los plasmoides del escritorio no usan este canal.
 
 ## 6. Paquetes y decisiones de empaquetado
 

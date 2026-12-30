@@ -14,11 +14,11 @@ Rectangle {
     implicitHeight: 36
     radius: Theme.controlRadius
     color: solid ? (hover.hovered ? Theme.redHover : Theme.red)
-                 : danger ? (hover.hovered ? Theme.redSubtleBorder : Theme.redSubtle)
+                 : danger ? (hover.hovered ? Theme.dangerSubtleBorder : Theme.dangerSubtle)
                           : (hover.hovered ? Theme.surfaceElevated : Theme.surfaceElevated)
     border.width: 1
     border.color: solid ? Theme.red
-                        : danger ? Theme.redSubtleBorder : Theme.border
+                        : danger ? Theme.dangerSubtleBorder : Theme.border
 
     Row {
         anchors.centerIn: parent
@@ -35,7 +35,7 @@ Rectangle {
 
         Text {
             text: button.label
-            color: button.solid ? "#ffffff" : (button.danger ? Theme.redSoftText : Theme.textPrimary)
+            color: button.solid ? Theme.redText : (button.danger ? Theme.dangerText : Theme.textPrimary)
             font.family: Theme.uiFont
             font.pixelSize: 13
             font.weight: Font.DemiBold

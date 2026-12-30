@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Img, Text, View } from '../host/primitives'
 import { assetPath } from '../host/native'
 import type { TourId } from '../data/types'
-import { brand, useAppearance } from '../theme/theme'
+import { accentA, brand, useAppearance } from '../theme/theme'
 import { Icon } from './controls'
 
 // Ilustración del escritorio Crimson con los recursos del prototipo (fondo
@@ -53,7 +53,7 @@ function Sidebar({ items, sel }: { items: string[]; sel: number }) {
   return (
     <View w={92} bg="rgba(0,0,0,0.22)" pad={5} gap={2}>
       {items.map((s, i) => (
-        <View key={s} pad={[2, 4]} radius={3} bg={i === sel ? 'rgba(220,20,60,0.4)' : 'rgba(0,0,0,0)'}>
+        <View key={s} pad={[2, 4]} radius={3} bg={i === sel ? accentA(0.4) : 'rgba(0,0,0,0)'}>
           <Text size={7.5} color={i === sel ? '#ffffff' : 'rgba(255,255,255,0.75)'}>{s}</Text>
         </View>
       ))}
@@ -90,7 +90,7 @@ export default function DesktopMock({ focus }: { focus: TourId }) {
           <View abs left={8} top={26} w={120} pad={6} gap={2} radius={9} bg={glass} borderW={1} borderColor={brand.focus}
                 anim={{ opacity: [0, 1], ty: [6, 0], dur: 240 }}>
             {['Desarrollo', 'Internet', 'Oficina', 'Sistema', 'Utilidades'].map((c, i) => (
-              <View key={c} dir="row" align="center" pad={[3, 5]} radius={4} bg={i === 0 ? 'rgba(220,20,60,0.35)' : 'rgba(0,0,0,0)'}>
+              <View key={c} dir="row" align="center" pad={[3, 5]} radius={4} bg={i === 0 ? accentA(0.35) : 'rgba(0,0,0,0)'}>
                 <Text size={8.5} color="#f4f1f1" flex={1}>{c}</Text>
                 <Icon name="chevronRight" size={9} color="#f4f1f1" />
               </View>
@@ -119,7 +119,7 @@ export default function DesktopMock({ focus }: { focus: TourId }) {
             </View>
             <Slider icon="sun" pct={0.7} />
             <Slider icon="play" pct={0.45} />
-            <View dir="row" align="center" gap={5} pad={5} radius={6} bg="rgba(220,20,60,0.18)">
+            <View dir="row" align="center" gap={5} pad={5} radius={6} bg={accentA(0.18)}>
               <Icon name="gamepad" size={11} color="#f4f1f1" />
               <Text size={8} color="#f4f1f1">Gaming · Sin perfil</Text>
             </View>

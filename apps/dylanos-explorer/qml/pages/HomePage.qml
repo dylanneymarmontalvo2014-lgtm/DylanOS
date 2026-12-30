@@ -67,7 +67,7 @@ Flickable {
                 visible: root.places.recentFiles.length > 6
                 anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
                 width: sa.implicitWidth + 44; height: 32; radius: 9
-                color: seeArea.containsMouse ? Qt.rgba(0.9, 0.13, 0.18, 0.12) : "transparent"
+                color: seeArea.containsMouse ? Theme.tintAlpha("#E6212E", 0.12) : "transparent"
                 border.width: 1; border.color: Theme.accentDeep
                 Row {
                     id: sa

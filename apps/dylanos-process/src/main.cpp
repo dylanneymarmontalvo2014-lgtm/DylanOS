@@ -4,6 +4,7 @@
 // ventana DylanOS frameless. No hay valores simulados en ninguna capa.
 
 #include "applicationmodel.h"
+#include "dylanosaccent.h"
 #include "iconprovider.h"
 #include "processcontroller.h"
 #include "processmodel.h"
@@ -119,6 +120,7 @@ int main(int argc, char *argv[])
     processModel.refresh();
 
     QQmlApplicationEngine engine;
+    DylanosAccent::install(&engine);
     // Iconos reales del tema activo para la interfaz (image://icon/<nombre>).
     engine.addImageProvider(QStringLiteral("icon"), new IconImageProvider);
     engine.rootContext()->setContextProperty(QStringLiteral("processModel"), &processModel);

@@ -3,7 +3,7 @@ import { Img, Text, View } from '../host/primitives'
 import { assetPath, windowCommand } from '../host/native'
 import { steps } from '../data/steps'
 import { useWelcome } from '../state/WelcomeContext'
-import { brand, radius, usePress, useTheme } from '../theme/theme'
+import { accentA, brand, radius, usePress, useTheme } from '../theme/theme'
 import { Icon } from './controls'
 
 function Traffic({ color, onClick }: { color: string; onClick: () => void }) {
@@ -70,16 +70,16 @@ function StepRow({ i, current, done, reachable, onClick }: { i: number; current:
   const s = steps[i]
   return (
     <View
-      dir="row" align="center" gap={12} pad={[9, 10]} radius={10} borderW={current ? 1 : 0} borderColor="rgba(220,20,60,0.55)"
-      bg={current ? 'rgba(220,20,60,0.2)' : p.hover ? t.surfaceHover : 'rgba(0,0,0,0)'} transition={140}
+      dir="row" align="center" gap={12} pad={[9, 10]} radius={10} borderW={current ? 1 : 0} borderColor={accentA(0.55)}
+      bg={current ? accentA(0.2) : p.hover ? t.surfaceHover : 'rgba(0,0,0,0)'} transition={140}
       opacity={reachable ? 1 : 0.45} focusable disabled={!reachable} onClick={onClick} {...p.bind}
     >
       <View
         w={30} h={30} radius={9} align="center" justify="center"
         bg={current ? brand.gradTop : done ? t.accentSoft : t.surfaceStrong} bg2={current ? brand.gradBottom : undefined}
-        shadowBlur={current ? 10 : 0} shadowY={4} shadowColor="rgba(220,20,60,0.4)" transition={200}
+        shadowBlur={current ? 10 : 0} shadowY={4} shadowColor={accentA(0.4)} transition={200}
       >
-        <Icon name={done ? 'check' : s.icon} size={done ? 15 : 16} color={current ? '#fff' : done ? t.accentText : t.dim} strokeW={done ? 2.4 : 1.8} />
+        <Icon name={done ? 'check' : s.icon} size={done ? 15 : 16} color={current ? brand.onAccent : done ? t.accentText : t.dim} strokeW={done ? 2.4 : 1.8} />
       </View>
       <View flex={1} minW={0}>
         <Text size={13.5} weight={560} color={t.text} lines={1} ellipsis>{s.title}</Text>

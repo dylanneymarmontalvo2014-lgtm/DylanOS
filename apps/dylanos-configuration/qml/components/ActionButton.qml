@@ -35,14 +35,14 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             visible: root.icon !== ""
             name: root.icon
-            color: root.primary ? "#ffffff" : (root.danger ? Theme.accentStrong : Theme.c.text)
+            color: root.primary ? Theme.accentText : (root.danger ? Theme.accentStrong : Theme.c.text)
             size: 15
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter
             text: root.text
             font.pixelSize: 14
-            color: root.primary ? "#ffffff" : (root.danger ? Theme.accentStrong : Theme.c.text)
+            color: root.primary ? Theme.accentText : (root.danger ? Theme.accentStrong : Theme.c.text)
         }
     }
     MouseArea {

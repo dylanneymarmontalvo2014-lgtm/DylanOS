@@ -183,17 +183,23 @@ class ColorSchemeTest(unittest.TestCase):
 
 
 class QmlBrandConsistencyTest(unittest.TestCase):
-    def test_primary_qml_apps_share_the_official_crimson_accent(self):
+    def test_primary_qml_apps_share_the_system_accent(self):
         configuration = (ROOT / "apps/dylanos-configuration/qml/theme/Theme.qml").read_text(encoding="utf-8")
         explorer = (ROOT / "apps/dylanos-explorer/qml/theme/Theme.qml").read_text(encoding="utf-8")
         config_button = (ROOT / "apps/dylanos-configuration/qml/components/ActionButton.qml").read_text(encoding="utf-8")
         workspace_button = (ROOT / "apps/workspace/qml/ActionButton.qml").read_text(encoding="utf-8")
         personalization = (ROOT / "apps/dylanos-configuration/qml/pages/PersonalizationPage.qml").read_text(encoding="utf-8")
-        self.assertIn('property color accent: "#DC143C"', configuration)
-        self.assertIn('property color accentStrong: "#FF4565"', configuration)
-        self.assertIn('property color accentPressed: "#A50F2E"', configuration)
-        self.assertIn('property color accent: "#DC143C"', explorer)
-        self.assertIn('property color accentBright: "#FF4565"', explorer)
+        tokens = (ROOT / "scripts/theme-tokens/ThemeTokens/ThemeTokens.qml").read_text(encoding="utf-8")
+        # El acento sigue a Configuration (kdeglobals AccentColor); crimson es
+        # el valor de fábrica y los tonos oficiales son la entrada de tint().
+        self.assertIn('readonly property color brandCrimson: "#DC143C"', tokens)
+        self.assertIn('crimsonHover: tint("#FF4565")', tokens)
+        self.assertIn('crimsonPressed: tint("#A50F2E")', tokens)
+        self.assertIn('property color accent: ThemeTokens.crimson', configuration)
+        self.assertIn('property color accentStrong: ThemeTokens.crimsonHover', configuration)
+        self.assertIn('property color accentPressed: ThemeTokens.crimsonPressed', configuration)
+        self.assertIn('property color accent: ThemeTokens.accent', explorer)
+        self.assertIn('property color accentBright: ThemeTokens.tint("#FF4565")', explorer)
         self.assertIn('Theme.accentPressed', config_button)
         self.assertIn('mouse.containsMouse ? Theme.accentStrong : Theme.accent', config_button)
         self.assertIn('hoverEnabled: true', config_button)

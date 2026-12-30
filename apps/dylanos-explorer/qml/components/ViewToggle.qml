@@ -27,8 +27,8 @@ Rectangle {
                 gradient: root.mode === index ? activeGrad : null
                 Gradient {
                     id: activeGrad
-                    GradientStop { position: 0; color: "#e8303b" }
-                    GradientStop { position: 1; color: "#b3151f" }
+                    GradientStop { position: 0; color: Theme.tint("#e8303b") }
+                    GradientStop { position: 1; color: Theme.tint("#b3151f") }
                 }
                 Icon {
                     anchors.centerIn: parent

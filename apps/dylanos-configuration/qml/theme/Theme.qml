@@ -25,6 +25,8 @@ QtObject {
     readonly property color accent: ThemeTokens.crimson
     readonly property color accentStrong: ThemeTokens.crimsonHover
     readonly property color accentPressed: ThemeTokens.crimsonPressed
+    // Texto sobre el acento: oscuro con acentos claros (ámbar, verde).
+    readonly property color accentText: ThemeTokens.accentText
     readonly property color glassTint: ThemeTokens.glassTint
     readonly property color glassBorder: ThemeTokens.glassBorder
     readonly property color glassSpecular: ThemeTokens.glassSpecular
@@ -40,9 +42,9 @@ QtObject {
     // de CSS): el prototipo web usaba 221618f0, aquí se reordena a f0221618.
     // Sin esto el fondo quedaba casi transparente y la ventana se veía negra.
     readonly property var c: dark ? ({
-        winBgTop: "#f0221618",
-        winBgMid: "#f5100c0d",
-        winBgBottom: "#f0280a0e",
+        winBgTop: ThemeTokens.tint("#f0221618"),
+        winBgMid: ThemeTokens.tint("#f5100c0d"),
+        winBgBottom: ThemeTokens.tint("#f0280a0e"),
         sidebar: Qt.rgba(0, 0, 0, 0.22),
         surface: Qt.rgba(1, 1, 1, 0.035),
         surfaceHover: Qt.rgba(1, 1, 1, 0.07),
@@ -54,9 +56,9 @@ QtObject {
         field: Qt.rgba(1, 1, 1, 0.05),
         menuBg: Qt.rgba(0.039, 0.031, 0.031, 0.97)
     }) : ({
-        winBgTop: "#f7faf6f6",
-        winBgMid: "#f7f0e8e9",
-        winBgBottom: "#f7e8e0e1",
+        winBgTop: ThemeTokens.tint("#f7faf6f6"),
+        winBgMid: ThemeTokens.tint("#f7f0e8e9"),
+        winBgBottom: ThemeTokens.tint("#f7e8e0e1"),
         sidebar: Qt.rgba(1, 1, 1, 0.55),
         surface: Qt.rgba(0, 0, 0, 0.035),
         surfaceHover: Qt.rgba(0, 0, 0, 0.07),
@@ -68,6 +70,9 @@ QtObject {
         field: Qt.rgba(0, 0, 0, 0.045),
         menuBg: Qt.rgba(1, 1, 1, 0.98)
     })
+
+    // Traslada un color diseñado sobre crimson al color de énfasis actual.
+    function tint(c) { return ThemeTokens.tint(c) }
 
     property color _alphaScratch: "transparent"
     function alpha(colorSpec, factor) {

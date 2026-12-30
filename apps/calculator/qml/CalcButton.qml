@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import ThemeTokens
 
 Button {
     id: root
@@ -24,7 +25,7 @@ Button {
             GradientStop { position: 0; color: Qt.lighter(root.bgColor, root.down ? 1.05 : root.hovered ? 1.5 : 1.25) }
             GradientStop { position: 1; color: root.bgColor }
         }
-        border.color: root.visualFocus ? "#ffacc0" : (root.dark ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(0, 0, 0, 0.12))
+        border.color: root.visualFocus ? ThemeTokens.tint("#ffacc0") : (root.dark ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(0, 0, 0, 0.12))
         border.width: root.visualFocus ? 2 : 1
         scale: root.down ? 0.96 : 1
         Behavior on scale { NumberAnimation { duration: 100 } }

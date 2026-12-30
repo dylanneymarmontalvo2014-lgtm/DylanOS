@@ -6,7 +6,7 @@ import { Page, StepFooter } from '../components/Page'
 import { keyLabel, shortcutCategories } from '../data/shortcuts'
 import type { LookupResult, ShortcutCategoryId, ShortcutDef, ShortcutSource } from '../data/types'
 import { useWelcome } from '../state/WelcomeContext'
-import { brand, usePress, useTheme } from '../theme/theme'
+import { accentA, brand, usePress, useTheme } from '../theme/theme'
 
 interface Resolved {
   def: ShortcutDef
@@ -118,7 +118,7 @@ export default function ShortcutsPage() {
 
       {practice && (
         <View dir="row" align="center" gap={16} minH={56} pad={[12, 16]} radius={14} m={[0, 0, 16, 0]}
-              borderW={1} borderColor={match ? 'rgba(220,20,60,0.6)' : t.borderStrong} bg={match ? 'rgba(220,20,60,0.1)' : 'rgba(0,0,0,0)'}>
+              borderW={1} borderColor={match ? accentA(0.6) : t.borderStrong} bg={match ? accentA(0.1) : 'rgba(0,0,0,0)'}>
           {pressed ? <Kbd keys={pressed.map(keyLabel)} /> : <Text size={13} italic color={t.dim}>Esperando una combinación…</Text>}
           <Text size={13} color={match ? t.text : t.dim} flex={1}>
             {match ? match.item.def.action : pressed ? 'Esa combinación no está en la guía.' : 'Las teclas que reserva el sistema (Meta, Alt+Tab) pueden no llegar a la ventana.'}
@@ -133,7 +133,7 @@ export default function ShortcutsPage() {
           {current.items.map((r) => {
             const hit = match?.item === r
             return (
-              <View key={r.def.action} dir="row" align="center" gap={16} minH={52} pad={[8, 12]} bg={hit ? 'rgba(220,20,60,0.14)' : 'rgba(0,0,0,0)'} transition={180}>
+              <View key={r.def.action} dir="row" align="center" gap={16} minH={52} pad={[8, 12]} bg={hit ? accentA(0.14) : 'rgba(0,0,0,0)'} transition={180}>
                 {hit && <View abs left={0} top={0} bottom={0} w={3} bg={brand.crimson} />}
                 <View abs left={0} right={0} bottom={0} h={1} bg={t.border} />
                 <View flex={1} dir="row" wrap align="center" gap={8}>

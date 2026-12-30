@@ -31,7 +31,7 @@ Popup {
             Rectangle {
                 Layout.preferredWidth: 40; Layout.preferredHeight: 40
                 radius: 12; color: Colors.alpha(Colors.crimson, 0.2)
-                Icon { anchors.centerIn: parent; name: root.iconName; size: 18; color: Colors.red300 }
+                Icon { anchors.centerIn: parent; name: root.iconName; size: 18; color: Colors.accent300 }
             }
             Txt { Layout.fillWidth: true; text: root.title; font.pixelSize: Typography.lg; font.weight: Font.DemiBold; wrapMode: Text.WordWrap }
         }

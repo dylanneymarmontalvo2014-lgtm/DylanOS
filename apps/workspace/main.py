@@ -10,6 +10,7 @@ from PySide6.QtGui import QGuiApplication, QIcon
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuickControls2 import QQuickStyle
 from backend import Backend
+import dylanos_accent
 
 
 def main():
@@ -26,6 +27,7 @@ def main():
     app.setDesktopFileName("org.dylanos." + args.page)
     app.setWindowIcon(QIcon.fromTheme("distributor-logo-dylanos"))
     engine = QQmlApplicationEngine()
+    dylanos_accent.install(engine)
     backend = Backend(page=args.page)
     engine.rootContext().setContextProperty("backend", backend)
     engine.rootContext().setContextProperty("initialPage", args.page)

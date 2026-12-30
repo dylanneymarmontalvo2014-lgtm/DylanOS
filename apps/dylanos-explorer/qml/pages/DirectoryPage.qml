@@ -55,8 +55,8 @@ Item {
         anchors { top: bar.bottom; left: parent.left; right: parent.right; margins: 14; topMargin: 10 }
         height: visible ? 46 : 0
         radius: 12
-        color: Qt.rgba(0.88, 0.13, 0.18, 0.1)
-        border.width: 1; border.color: Qt.rgba(0.9, 0.2, 0.25, 0.3)
+        color: Theme.tintAlpha("#E0212E", 0.1)
+        border.width: 1; border.color: Theme.tintAlpha("#E63340", 0.3)
         Icon { x: 14; anchors.verticalCenter: parent.verticalCenter; name: "trash"; size: 18; color: Theme.accentLabel }
         Txt { x: 44; width: parent.width - 200; anchors.verticalCenter: parent.verticalCenter; text: "Los elementos de la papelera se pueden restaurar o eliminar definitivamente." }
         DButton {

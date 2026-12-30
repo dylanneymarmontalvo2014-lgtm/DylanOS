@@ -20,7 +20,7 @@ Flickable {
     boundsBehavior: Flickable.StopAtBounds
     ScrollBar.vertical: ScrollBar {
         policy: ScrollBar.AsNeeded
-        contentItem: Rectangle { implicitWidth: 6; radius: 3; color: Colors.alpha("#3a2326", 1); opacity: parent.active ? 1 : 0.0 }
+        contentItem: Rectangle { implicitWidth: 6; radius: 3; color: Colors.tint("#3a2326"); opacity: parent.active ? 1 : 0.0 }
         background: null
     }
 

@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtQuick.Window
-import Theme
 
 ApplicationWindow {
     id: window
@@ -173,7 +172,7 @@ ApplicationWindow {
                             id: tabLabel
                             anchors.centerIn: parent
                             text: modelData
-                            color: active ? window.textPrimary : window.textSecondary
+                            color: active ? Theme.accentText : window.textSecondary
                             font.pixelSize: 12
                             font.weight: active ? Font.Medium : Font.Normal
                         }

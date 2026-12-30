@@ -288,6 +288,12 @@ class ColorTokenTest(unittest.TestCase):
                     continue
                 has_theme_tokens = "import ThemeTokens" in content
                 has_theme = "import Theme" in content or 'import "./Theme"' in content
+                # Importación implícita de directorio: un qmldir junto al .qml que
+                # declara el singleton Theme (Workspace y Spotlight; `import Theme`
+                # no resuelve porque no existe ese módulo en la ruta QML).
+                dir_qmldir = qml_file.parent / "qmldir"
+                if dir_qmldir.is_file() and "singleton Theme " in dir_qmldir.read_text(encoding="utf-8"):
+                    has_theme = True
                 has_theme_tokens_js = 'import "ThemeTokens.js"' in content or 'import "../lib/WidgetTokens.js"' in content or 'import "lib/WidgetTokens.js"' in content
                 has_org_dylanos_config = "import org.dylanos.configuration" in content
                 has_dylanos_explorer = "import DylanOS.Explorer" in content

@@ -5,7 +5,7 @@ import { shortcutCategories } from '../data/shortcuts'
 import { steps } from '../data/steps'
 import type { LookupResult, PackageChoice, PackageReal, RealApp, StepId, SystemReal } from '../data/types'
 import { core, windowCommand } from '../host/native'
-import { ThemeProvider, type Appearance } from '../theme/theme'
+import { ThemeProvider, applyAccent, type Appearance } from '../theme/theme'
 
 interface State {
   index: number
@@ -80,7 +80,13 @@ export function WelcomeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const fail = (what: string) => (e: Error) =>
       setData((d) => ({ ...d, errors: [...d.errors, `${what}: ${e.message}`] }))
-    core<SystemReal>('system').then((system) => setData((d) => ({ ...d, system }))).catch(fail('sistema'))
+    core<SystemReal>('system')
+      .then((system) => {
+        // El color de énfasis del sistema tiñe la paleta antes del siguiente render.
+        applyAccent(system.accent)
+        setData((d) => ({ ...d, system }))
+      })
+      .catch(fail('sistema'))
     core<RealApp[]>('apps', appNotes.map((n) => n.id).join(',')).then((apps) => setData((d) => ({ ...d, apps }))).catch(fail('apps'))
     core<LookupResult[]>('shortcuts', shortcutQueries).then((shortcuts) => setData((d) => ({ ...d, shortcuts }))).catch(fail('atajos'))
     core<{ show_at_login?: string }>('state').then((s) => {

@@ -34,12 +34,12 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             name: root.icon
             size: 16
-            color: root.variant === "outline" ? Theme.accentLabel : Theme.text
+            color: root.variant === "outline" ? Theme.accentLabel : root.variant === "primary" ? Theme.accentText : Theme.text
         }
         Txt {
             anchors.verticalCenter: parent.verticalCenter
             text: root.text
-            color: root.variant === "outline" ? Theme.accentLabel : Theme.text
+            color: root.variant === "outline" ? Theme.accentLabel : root.variant === "primary" ? Theme.accentText : Theme.text
             font.weight: Font.Medium
         }
     }

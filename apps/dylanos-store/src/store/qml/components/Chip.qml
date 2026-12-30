@@ -8,7 +8,7 @@ Rectangle {
     property string text: ""
     property string iconName: ""
     property bool spin: false
-    readonly property color fg: tone === "ok" ? Colors.ok : tone === "warn" ? Colors.warn : tone === "red" ? Colors.red300 : Colors.dim
+    readonly property color fg: tone === "ok" ? Colors.ok : tone === "warn" ? Colors.warn : tone === "red" ? Colors.accent300 : Colors.dim
     implicitHeight: 20
     implicitWidth: row.implicitWidth + 16
     radius: 6

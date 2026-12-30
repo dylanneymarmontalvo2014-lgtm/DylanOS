@@ -11,7 +11,7 @@ AbstractButton {
     property bool spinIcon: false
     property int minWidth: 0
 
-    readonly property color textColor: variant === "danger" ? Colors.red400 : variant === "primary" ? "white" : Colors.fg
+    readonly property color textColor: variant === "danger" ? Colors.red400 : variant === "primary" ? Colors.textOnCrimson : Colors.fg
     implicitHeight: small ? 32 : 40
     implicitWidth: Math.max(minWidth, row.implicitWidth + (small ? 24 : 40))
     opacity: enabled ? 1 : 0.4

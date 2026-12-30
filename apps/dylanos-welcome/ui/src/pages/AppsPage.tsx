@@ -6,7 +6,7 @@ import { Page, StepFooter } from '../components/Page'
 import { appNotes } from '../data/apps'
 import type { AppNotes, RealApp } from '../data/types'
 import { useWelcome } from '../state/WelcomeContext'
-import { brand, usePress, useTheme } from '../theme/theme'
+import { accentA, brand, usePress, useTheme } from '../theme/theme'
 
 interface Entry {
   notes: AppNotes
@@ -20,8 +20,8 @@ function Row({ e, selected, onClick }: { e: Entry; selected: boolean; onClick: (
   const p = usePress()
   return (
     <View
-      dir="row" align="center" gap={12} pad={[7, 10]} radius={10} borderW={selected ? 1 : 0} borderColor="rgba(220,20,60,0.5)"
-      bg={selected ? 'rgba(220,20,60,0.18)' : p.hover ? t.surfaceHover : 'rgba(0,0,0,0)'} transition={140} focusable onClick={onClick} {...p.bind}
+      dir="row" align="center" gap={12} pad={[7, 10]} radius={10} borderW={selected ? 1 : 0} borderColor={accentA(0.5)}
+      bg={selected ? accentA(0.18) : p.hover ? t.surfaceHover : 'rgba(0,0,0,0)'} transition={140} focusable onClick={onClick} {...p.bind}
     >
       <AppIcon app={e.app} notes={e.notes} size={34} />
       <View flex={1} minW={0}>

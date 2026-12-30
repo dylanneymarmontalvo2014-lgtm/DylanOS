@@ -6,13 +6,14 @@ DylanOS Spotlight Search Runner.
 from pathlib import Path
 import sys
 
-from PySide6.QtCore import QSize, QUrl, QTimer, Qt
+from PySide6.QtCore import QUrl, QTimer, Qt
 from PySide6.QtGui import QGuiApplication, QIcon, QImage
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuick import QQuickImageProvider
 from PySide6.QtQuickControls2 import QQuickStyle
 
 from backend import SpotlightBackend
+import dylanos_accent
 
 
 class IconProvider(QQuickImageProvider):
@@ -43,7 +44,8 @@ class IconProvider(QQuickImageProvider):
             image = QImage(target, target, QImage.Format_ARGB32_Premultiplied)
             image.fill(Qt.transparent)
 
-        return image, QSize(image.width(), image.height())
+        # PySide6 6.8 espera solo la QImage (una tupla deja el Image vacío).
+        return image
 
 
 def main():
@@ -56,6 +58,7 @@ def main():
     QIcon.setFallbackThemeName("breeze")
 
     engine = QQmlApplicationEngine()
+    dylanos_accent.install(engine)
     engine.addImageProvider("icons", IconProvider())
     backend = SpotlightBackend()
     engine.rootContext().setContextProperty("backend", backend)

@@ -40,12 +40,12 @@ ApplicationWindow {
             id: row
             spacing: 8
             leftPadding: 4
-            Txt { anchors.verticalCenter: parent.verticalCenter; text: tl.text; font.pixelSize: Typography.sm; color: tl.on ? Colors.red500 : tl.hovered ? Colors.red300 : Colors.fg }
+            Txt { anchors.verticalCenter: parent.verticalCenter; text: tl.text; font.pixelSize: Typography.sm; color: tl.on ? Colors.accent500 : tl.hovered ? Colors.accent300 : Colors.fg }
             Rectangle {
                 visible: tl.badge > 0
                 anchors.verticalCenter: parent.verticalCenter
                 width: 20; height: 20; radius: 10; color: Colors.crimson
-                Txt { anchors.centerIn: parent; text: tl.badge; font.pixelSize: Typography.xs; color: "white" }
+                Txt { anchors.centerIn: parent; text: tl.badge; font.pixelSize: Typography.xs; color: Colors.textOnCrimson }
             }
         }
     }
@@ -103,7 +103,7 @@ ApplicationWindow {
                 onClicked: Nav.go("settings")
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                 background: Rectangle { radius: Metrics.radiusControl; color: gear.hovered ? Colors.white(0.1) : "transparent"; border.width: 2; border.color: gear.visualFocus ? Colors.crimsonHi : "transparent" }
-                contentItem: Item { Icon { anchors.centerIn: parent; name: "Settings"; size: 19; color: Nav.view === "settings" ? Colors.red500 : Colors.dim } }
+                contentItem: Item { Icon { anchors.centerIn: parent; name: "Settings"; size: 19; color: Nav.view === "settings" ? Colors.accent500 : Colors.dim } }
             }
         }
     }

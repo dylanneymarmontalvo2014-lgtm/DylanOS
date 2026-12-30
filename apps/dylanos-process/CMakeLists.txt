@@ -123,7 +123,7 @@ target_link_libraries(dylanos_process_qml PUBLIC
 )
 
 # ── Ejecutable ──────────────────────────────────────────────────────────────
-qt_add_executable(dylanos-process src/main.cpp)
+qt_add_executable(dylanos-process src/main.cpp src/dylanosaccent.h)
 
 target_compile_definitions(dylanos-process PRIVATE
     DYLANOS_VERSION="${DYLANOS_RELEASE}"

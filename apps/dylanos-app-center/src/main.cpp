@@ -5,6 +5,7 @@
 #include <QIcon>
 #include "appmodel.h"
 #include "iconprovider.h"
+#include "dylanosaccent.h"
 
 int main(int argc, char *argv[])
 {
@@ -17,6 +18,7 @@ int main(int argc, char *argv[])
     AppModel appModel;
 
     QQmlApplicationEngine engine;
+    DylanosAccent::install(&engine);
     engine.addImageProvider("icon", new IconProvider());
     engine.rootContext()->setContextProperty("appModel", &appModel);
     engine.load(QUrl(QStringLiteral("qrc:/DylanOS/AppCenter/qml/Main.qml")));

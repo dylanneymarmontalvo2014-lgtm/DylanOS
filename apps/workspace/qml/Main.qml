@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtCore
-import Theme
 
 ApplicationWindow {
     id: win
@@ -107,7 +106,7 @@ ApplicationWindow {
 
             Rectangle {
                 Layout.leftMargin: 8; width: 42; height: 42; radius: 14
-                color: win.dark ? "#46232f" : "#f8dfe6"; border.color: win.dark ? "#69404d" : "#edc5d0"
+                color: Theme.tint(win.dark ? "#46232f" : "#f8dfe6"); border.color: Theme.tint(win.dark ? "#69404d" : "#edc5d0")
                 Label { anchors.centerIn: parent; text: win.symbols[win.page]; color: win.dark ? Theme.accentStrong : Theme.accent; font.pixelSize: 24 }
             }
             ColumnLayout {
@@ -147,7 +146,7 @@ ApplicationWindow {
         id: toast
         x: Math.max(16, (win.width - width) / 2); y: win.height - height - 115
         width: Math.min(650, win.width - 40); padding: 16
-        background: Rectangle { color: win.palette.button; border.color: Theme.semantic.border; radius: Theme.radiusCard }
+        background: Rectangle { color: win.palette.button; border.color: Theme.tokens.semantic.border; radius: Theme.radiusCard }
         contentItem: Label { id: toastLabel; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage; color: win.palette.text }
     }
     Timer { id: toastTimer; interval: 6500; onTriggered: toast.close() }

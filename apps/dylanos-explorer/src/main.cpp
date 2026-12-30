@@ -8,6 +8,7 @@
 #include <QTimer>
 #include <QUrl>
 
+#include "dylanosaccent.h"
 #include "services/DylanIcon.h"
 #include "services/ExplorerController.h"
 
@@ -45,6 +46,7 @@ int main(int argc, char *argv[])
     cli.process(app);
 
     QQmlApplicationEngine engine;
+    DylanosAccent::install(&engine);
     // Iconos dinámicos: los archivos, carpetas, lugares y unidades se
     // resuelven contra el icon theme activo (kdeglobals [Icons] Theme).
     const QString startDir = cli.value(start);

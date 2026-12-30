@@ -38,7 +38,7 @@ RowLayout {
             width: cb.width
             height: 34
             highlighted: cb.highlightedIndex === index
-            contentItem: Txt { text: modelData; font.pixelSize: Typography.sm; color: highlighted ? "white" : Colors.fg; verticalAlignment: Text.AlignVCenter }
+            contentItem: Txt { text: modelData; font.pixelSize: Typography.sm; color: highlighted ? Colors.textOnCrimson : Colors.fg; verticalAlignment: Text.AlignVCenter }
             background: Rectangle { color: highlighted ? Colors.crimson : "transparent"; radius: 6 }
         }
         popup: Popup {

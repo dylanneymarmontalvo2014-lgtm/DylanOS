@@ -52,12 +52,16 @@ Rectangle {
                         height: 16
                         anchors.verticalCenter: parent.verticalCenter
                         antialiasing: true
+                        // El lienzo no se repinta solo: el color vive en una
+                        // propiedad para redibujar al cambiar pestaña o acento.
+                        readonly property color glyphColor: tab.active ? Theme.redText : (tabHover.hovered
+                                                                                ? Theme.textPrimary
+                                                                                : Theme.textSecondary)
+                        onGlyphColorChanged: requestPaint()
                         onPaint: {
                             var ctx = getContext("2d")
                             ctx.reset()
-                            var color = tab.active ? "#ffffff" : (tabHover.hovered
-                                                                  ? Theme.textPrimary
-                                                                  : Theme.textSecondary)
+                            var color = glyphColor
                             ctx.strokeStyle = color
                             ctx.fillStyle = color
                             ctx.lineWidth = 1.6
@@ -103,7 +107,7 @@ Rectangle {
 
                     Text {
                         text: tab.modelData.label
-                        color: tab.active ? "#ffffff" : (tabHover.hovered
+                        color: tab.active ? Theme.redText : (tabHover.hovered
                                                          ? Theme.textPrimary : Theme.textSecondary)
                         font.family: Theme.uiFont
                         font.pixelSize: 14

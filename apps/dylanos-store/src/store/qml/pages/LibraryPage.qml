@@ -32,7 +32,7 @@ PageScaffold {
                     onClicked: page.tab = modelData[0]
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                     background: Rectangle { radius: 8; color: page.tab === tb.modelData[0] ? Colors.crimson : "transparent" }
-                    contentItem: Txt { id: tl; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; text: tb.modelData[1]; font.pixelSize: Typography.sm; color: page.tab === tb.modelData[0] ? "white" : tb.hovered ? "white" : Colors.dim }
+                    contentItem: Txt { id: tl; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; text: tb.modelData[1]; font.pixelSize: Typography.sm; color: page.tab === tb.modelData[0] ? Colors.textOnCrimson : tb.hovered ? "white" : Colors.dim }
                 }
             }
         }

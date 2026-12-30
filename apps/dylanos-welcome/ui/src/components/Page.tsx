@@ -2,14 +2,14 @@ import type { ReactNode } from 'react'
 import { View } from '../host/primitives'
 import { steps } from '../data/steps'
 import { useWelcome } from '../state/WelcomeContext'
-import { brand, useTheme } from '../theme/theme'
+import { accentA, brand, useTheme } from '../theme/theme'
 import { Button } from './controls'
 
 function Dot({ current, done, onClick }: { current: boolean; done: boolean; onClick: () => void }) {
   const t = useTheme()
   return (
     <View
-      w={current ? 22 : 6} h={6} radius={3} bg={current ? brand.crimson : done ? 'rgba(220,20,60,0.55)' : t.track}
+      w={current ? 22 : 6} h={6} radius={3} bg={current ? brand.crimson : done ? accentA(0.55) : t.track}
       transition={250} onClick={onClick}
     />
   )

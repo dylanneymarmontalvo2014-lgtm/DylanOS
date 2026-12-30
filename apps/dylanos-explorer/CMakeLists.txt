@@ -26,7 +26,7 @@ target_include_directories(explorer_services PUBLIC src)
 target_link_libraries(explorer_services PUBLIC Qt6::Core)
 
 # --- Application --------------------------------------------------------------
-qt_add_executable(dylanos-explorer src/main.cpp)
+qt_add_executable(dylanos-explorer src/main.cpp src/dylanosaccent.h)
 
 set_source_files_properties(qml/theme/Theme.qml qml/theme/Icons.qml
     PROPERTIES QT_QML_SINGLETON_TYPE TRUE)

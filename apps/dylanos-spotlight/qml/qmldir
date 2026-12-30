@@ -1,0 +1,3 @@
+# Importación implícita de directorio: los .qml de esta carpeta ven el
+# singleton Theme sin `import Theme` (ese módulo no existe en la ruta QML).
+singleton Theme 1.0 Theme.qml

@@ -112,6 +112,7 @@ export interface SystemReal {
   session: string | null
   live: boolean
   colorScheme: string | null
+  accent: string | null
   appearance: 'dark' | 'light' | null
   crimsonGlass: boolean
 }

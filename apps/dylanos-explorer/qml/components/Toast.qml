@@ -13,7 +13,7 @@ Rectangle {
     width: Math.min(560, row.implicitWidth + 40)
     height: 46
     radius: 14
-    color: "#241517"
+    color: Theme.tint("#241517")
     border.width: 1
     border.color: Qt.rgba(tint.r, tint.g, tint.b, 0.5)
     opacity: shown ? 1 : 0

@@ -21,6 +21,7 @@ endif()
 
 qt_add_executable(dylanos-configuration
     src/main.cpp
+    src/dylanosaccent.h
     src/services/CrimsonGlassService.cpp
     src/services/LoginManagerService.cpp
     src/services/SystemService.cpp

@@ -28,7 +28,7 @@ PageScaffold {
             id: gcol
             x: 16; y: 16; width: parent.width - 32
             spacing: 0
-            Txt { text: grp.title; color: Colors.red300; font.pixelSize: Typography.sm; font.weight: Font.DemiBold; Layout.bottomMargin: 4 }
+            Txt { text: grp.title; color: Colors.accent300; font.pixelSize: Typography.sm; font.weight: Font.DemiBold; Layout.bottomMargin: 4 }
         }
     }
     component SRow: Item {
@@ -79,7 +79,7 @@ PageScaffold {
                                 Accessible.role: Accessible.RadioButton
                                 Accessible.name: modelData[1]
                                 Accessible.checked: page.draft.theme === modelData[0]
-                                Txt { id: sl; anchors.centerIn: parent; text: seg1.modelData[1]; font.pixelSize: Typography.sm; color: page.draft.theme === seg1.modelData[0] ? "white" : Colors.dim }
+                                Txt { id: sl; anchors.centerIn: parent; text: seg1.modelData[1]; font.pixelSize: Typography.sm; color: page.draft.theme === seg1.modelData[0] ? Colors.textOnCrimson : Colors.dim }
                                 TapHandler { onTapped: page.set("theme", seg1.modelData[0]) }
                                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                             }

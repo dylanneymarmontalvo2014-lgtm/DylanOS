@@ -13,6 +13,7 @@ find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2)
 
 qt_add_executable(dylanos-widgets
     src/main.cpp
+    src/dylanosaccent.h
 )
 
 set_source_files_properties(qml/WidgetCatalog.js PROPERTIES QT_RESOURCE_ALIAS WidgetCatalog.js)

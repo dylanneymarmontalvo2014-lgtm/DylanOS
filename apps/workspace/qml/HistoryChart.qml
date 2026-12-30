@@ -3,7 +3,8 @@ import QtQuick
 Canvas {
     id: chart
     property var samples: []
-    property color lineColor: "#DC143C"
+    property color lineColor: Theme.accent
+    onLineColorChanged: requestPaint()
     property color gridColor: "#243c3b44"
     onSamplesChanged: requestPaint()
     onWidthChanged: requestPaint()

@@ -38,6 +38,18 @@ técnica viva: `docs/architecture.md`. Este archivo es el índice operativo de r
   archivo `0640` y grupo `sddm`, nunca lectura `0644`.
 - **NUNCA mostrar "Discover/plasma-discover" al usuario**: la tienda es `dylanos-store`.
 - **KWallet se mantiene** (plasma-nm guarda credenciales Wi-Fi con él).
+- **Las apps DylanOS siguen el color de énfasis** (`kdeglobals [General] AccentColor`,
+  que escribe Configuration → Personalización; crimson de fábrica). Hosts C++ incluyen
+  `dylanosaccent.h` y llaman `DylanosAccent::install(&engine)` antes de cargar QML; hosts
+  PySide6 usan `dylanos_accent.install(engine)`. Copias canónicas en `scripts/theme-tokens/`
+  (`test_accent.py` exige que no diverjan). El singleton `ThemeTokens` lee `dylanosAccent`
+  y deriva tonos con `tint("#color-crimson-del-diseño")`: con el acento de fábrica el
+  resultado es idéntico. No escribir el acento como literal en temas de apps; el rojo de
+  peligro (borrar, errores) NO se tiñe. `accentText` da texto legible sobre el acento.
+  Nunca nombrar propiedades `on<Mayúscula>` (Qt las toma por manejadores y valen negro).
+  Workspace y Spotlight usan un `qmldir` de directorio (`singleton Theme 1.0 Theme.qml`):
+  `import Theme` NO resuelve. QA: `DYLANOS_ACCENT=#2f7be8` fuerza un acento.
+  Welcome/Centro de Control (React) aplican el mismo `tint` desde su núcleo Rust.
 - **Crimson Glass** se configura solo desde Personalización en DylanOS
   Configuration. Usa KWin/Plasma/Aurorae/GTK, genera el tema de usuario bajo
   `~/.local/share` y respalda por clave en

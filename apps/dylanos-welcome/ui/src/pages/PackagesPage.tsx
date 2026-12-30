@@ -5,7 +5,7 @@ import { Page, StepFooter } from '../components/Page'
 import { packageDefs } from '../data/packages'
 import type { PackageDef, PackageReal } from '../data/types'
 import { useWelcome } from '../state/WelcomeContext'
-import { brand, usePress, useTheme } from '../theme/theme'
+import { accentA, brand, usePress, useTheme } from '../theme/theme'
 
 function Check({ on, size = 22 }: { on: boolean; size?: number }) {
   const t = useTheme()
@@ -34,13 +34,13 @@ function Card({ def, selected, real, onClick }: { def: PackageDef; selected: boo
   const sum = realSummary(real)
   return (
     <View
-      flex={1} minW={200} gap={4} pad={20} radius={18} bg={selected ? 'rgba(220,20,60,0.16)' : p.hover ? t.surfaceHover : t.surface}
+      flex={1} minW={200} gap={4} pad={20} radius={18} bg={selected ? accentA(0.16) : p.hover ? t.surfaceHover : t.surface}
       borderW={selected ? 2 : 1} borderColor={selected ? brand.crimson : p.hover ? t.borderStrong : t.border}
-      shadowBlur={selected ? 18 : 0} shadowY={8} shadowColor="rgba(220,20,60,0.25)" ty={p.hover && !selected ? -2 : 0}
+      shadowBlur={selected ? 18 : 0} shadowY={8} shadowColor={accentA(0.25)} ty={p.hover && !selected ? -2 : 0}
       transition={180} focusable onClick={onClick} {...p.bind}
     >
       <View abs right={16} top={16}><Check on={selected} /></View>
-      <View w={52} h={52} radius={14} align="center" justify="center" m={[0, 0, 10, 0]} bg="rgba(220,20,60,0.5)" bg2="#0a0a0a" grad="radial" glowY={0} glowR={1} borderW={1} borderColor="#2e2736">
+      <View w={52} h={52} radius={14} align="center" justify="center" m={[0, 0, 10, 0]} bg={accentA(0.5)} bg2="#0a0a0a" grad="radial" glowY={0} glowR={1} borderW={1} borderColor="#2e2736">
         <Icon name={def.icon} size={28} color="#fff" />
       </View>
       <Text size={16} weight={680} color={t.text}>{def.name}</Text>
@@ -90,7 +90,7 @@ export default function PackagesPage() {
 
       <View
         dir="row" align="center" gap={14} m={[12, 0, 0, 0]} pad={[14, 52, 14, 18]} radius={14}
-        borderW={1} borderColor={none ? brand.crimson : t.borderStrong} bg={none ? 'rgba(220,20,60,0.08)' : pn.hover ? t.surface : 'rgba(0,0,0,0)'}
+        borderW={1} borderColor={none ? brand.crimson : t.borderStrong} bg={none ? accentA(0.08) : pn.hover ? t.surface : 'rgba(0,0,0,0)'}
         transition={180} focusable onClick={() => choosePackage(none ? null : 'none')} {...pn.bind}
       >
         <Icon name="ban" size={18} color={t.dim} />

@@ -7,6 +7,7 @@ import QtQuick.Controls
 import "lib"
 import "lib/WidgetTokens.js" as Tokens
 import "WidgetCatalog.js" as Catalog
+import ThemeTokens
 
 /*
  * Galería de DylanOS Widgets.
@@ -149,7 +150,7 @@ ApplicationWindow {
                 radius: Tokens.radiusControl
                 color: window.dark ? Qt.rgba(1, 1, 1, 0.05) : Qt.rgba(0, 0, 0, 0.04)
                 border.width: 1
-                border.color: searchField.activeFocus ? Tokens.crimson
+                border.color: searchField.activeFocus ? ThemeTokens.accent
                                                       : (window.dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.12))
 
                 QQC2.TextField {

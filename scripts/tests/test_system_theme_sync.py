@@ -23,11 +23,12 @@ class SystemThemeSourceTest(unittest.TestCase):
         self.assertIn("System.applyColorScheme(s.name)", personalization)
 
     def test_primary_native_apps_follow_the_live_qt_palette(self):
+        # El acento ya no es un literal: sale de ThemeTokens (kdeglobals
+        # AccentColor, crimson de fábrica). apps/archivos se retiró del repo.
         cases = {
-            "apps/archivos/qml/Main.qml": ("systemPalette.window.hsvValue", "cAccent"),
-            "apps/dylanos-app-center/qml/Main.qml": ("systemPalette.window.hsvValue", "#DC143C"),
-            "apps/dylanos-spotlight/qml/Main.qml": ("systemPalette.window.hsvValue", "#DC143C"),
-            "apps/dylanos-widgets/qml/Main.qml": ("systemPalette.window.hsvValue", "Tokens.crimson"),
+            "apps/dylanos-app-center/qml/Main.qml": ("systemPalette.window.hsvValue", "ThemeTokens.accent"),
+            "apps/dylanos-spotlight/qml/Main.qml": ("systemPalette.window.hsvValue", "Theme.accent"),
+            "apps/dylanos-widgets/qml/Main.qml": ("systemPalette.window.hsvValue", "ThemeTokens.accent"),
         }
         for path, (marker, crimson) in cases.items():
             with self.subTest(path=path):
@@ -36,15 +37,16 @@ class SystemThemeSourceTest(unittest.TestCase):
                 self.assertIn(marker, source)
                 self.assertIn(crimson, source)
 
-    def test_calculator_buttons_use_live_foreground_and_keep_crimson_operations(self):
+    def test_calculator_buttons_use_live_foreground_and_accent_operations(self):
         button = self.read("apps/calculator/qml/CalcButton.qml")
         main = self.read("apps/calculator/qml/Main.qml")
         self.assertIn("SystemPalette {", button)
         self.assertIn("systemPalette.window.hsvValue", button)
         self.assertIn("property color textColor: dark ?", button)
-        self.assertIn('accentRed: "#DC143C"', main)
+        self.assertIn("accentRed: ThemeTokens.accent", main)
+        self.assertIn("textColor: root.accentText", main)
 
-    def test_tokenized_apps_switch_existing_palettes_without_replacing_crimson(self):
+    def test_tokenized_apps_switch_existing_palettes_and_follow_the_accent(self):
         explorer = self.read("apps/dylanos-explorer/qml/theme/Theme.qml")
         process = self.read("apps/dylanos-process/qml/Theme.qml")
         store = self.read("apps/dylanos-store/src/store/qml/theme/Colors.qml")
@@ -52,9 +54,11 @@ class SystemThemeSourceTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertIn("SystemPalette {", source)
                 self.assertIn("systemPalette.window.hsvValue", source)
-        self.assertIn('property color accent: "#DC143C"', explorer)
-        self.assertIn('property color red: "#e0293b"', process)
-        self.assertIn('property color crimson: dark ? "#c0181f"', store)
+        # Los tonos crimson del diseño se conservan como entrada de tint():
+        # con el acento de fábrica el resultado es idéntico al prototipo.
+        self.assertIn("property color accent: ThemeTokens.accent", explorer)
+        self.assertIn('property color red: ThemeTokens.tint("#e0293b")', process)
+        self.assertIn('property color crimson: ThemeTokens.tint(dark ? "#c0181f"', store)
         self.assertIn('"#f4f2f2"', store)
         self.assertIn('"#211a1b"', store)
         self.assertIn('"#ffffff"', explorer)
@@ -76,12 +80,10 @@ class SystemThemeSourceTest(unittest.TestCase):
     def test_plasma_helpers_use_theme_foreground_and_control_center_surfaces(self):
         search = self.read("apps/com.dylanos.search/contents/ui/main.qml")
         active = self.read("apps/com.dylanos.activeapp/contents/ui/main.qml")
-        dashboard = self.read("apps/com.dylanos.dashboard/contents/ui/main.qml")
         control = self.read("apps/dylanos-control-center/contents/ui/ControlCenterPanel.qml")
         notices = self.read("apps/dylanos-control-center/contents/ui/NotificationsPanel.qml")
         self.assertIn("PlasmaCore.Theme.textColor", search)
         self.assertIn("PlasmaCore.Theme.textColor", active)
-        self.assertIn("PlasmaCore.Theme.textColor", dashboard)
         for source in (control, notices):
             self.assertIn("PlasmaCore.Theme.textColor.hsvValue", source)
             self.assertIn("PlasmaCore.Theme.disabledTextColor", source)

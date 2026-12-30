@@ -8,6 +8,7 @@
 #include <QTimer>
 #include <cstdio>
 
+#include "dylanosaccent.h"
 #include "services/AvatarProvider.h"
 #include "services/LucideProvider.h"
 #include "services/CrimsonGlassService.h"
@@ -92,6 +93,7 @@ int main(int argc, char *argv[])
     auto *loginService = new LoginManagerService(&app);
 
     QQmlApplicationEngine engine;
+    DylanosAccent::install(&engine);
     engine.rootContext()->setContextProperty(QStringLiteral("System"), service);
     engine.rootContext()->setContextProperty(QStringLiteral("CrimsonGlass"), glassService);
     engine.rootContext()->setContextProperty(QStringLiteral("Gaming"), gamingService);

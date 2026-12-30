@@ -3,7 +3,7 @@ import { assetPath } from '../host/native'
 import { Button } from '../components/controls'
 import { steps } from '../data/steps'
 import { useWelcome } from '../state/WelcomeContext'
-import { useTheme } from '../theme/theme'
+import { accentA, useTheme } from '../theme/theme'
 
 export default function WelcomePage() {
   const t = useTheme()
@@ -14,9 +14,9 @@ export default function WelcomePage() {
     <View flex={1} minH={0} overflow="scroll" justify="center" align="center" pad={[24, 32]}>
       <View maxW={560} align="center" gap={0}>
         <View w={168} h={168} align="center" justify="center" m={[0, 0, 24, 0]}>
-          <View abs left={22} top={22} right={22} bottom={22} radius={62} borderW={1} borderColor="rgba(220,20,60,0.35)"
+          <View abs left={22} top={22} right={22} bottom={22} radius={62} borderW={1} borderColor={accentA(0.35)}
                 anim={{ scale: [1, 1.06], opacity: [1, 0.45], loop: true, dur: 1800, ease: 'inout' }} />
-          <View abs left={0} top={0} right={0} bottom={0} radius={84} borderW={1} borderColor="rgba(220,20,60,0.16)"
+          <View abs left={0} top={0} right={0} bottom={0} radius={84} borderW={1} borderColor={accentA(0.16)}
                 anim={{ scale: [1, 1.05], opacity: [0.9, 0.3], loop: true, dur: 1800, delay: 600, ease: 'inout' }} />
           <Img src={assetPath('logo.png')} w={96} h={96} fit="contain" anim={{ opacity: [0, 1], scale: [0.85, 1], dur: 600 }} />
         </View>

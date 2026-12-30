@@ -6,7 +6,7 @@ import { Page, StepFooter } from '../components/Page'
 import { tourTopics } from '../data/tour'
 import type { TourId } from '../data/types'
 import { useWelcome } from '../state/WelcomeContext'
-import { brand, usePress, useTheme } from '../theme/theme'
+import { accentA, brand, usePress, useTheme } from '../theme/theme'
 
 function Tab({ icon, title, active, onClick }: { icon: (typeof tourTopics)[number]['icon']; title: string; active: boolean; onClick: () => void }) {
   const t = useTheme()
@@ -16,7 +16,7 @@ function Tab({ icon, title, active, onClick }: { icon: (typeof tourTopics)[numbe
       align="center" gap={6} pad={[10, 6, 9, 6]} radius={10} bg={active ? t.surfaceStrong : p.hover ? t.surface : 'rgba(0,0,0,0)'}
       borderW={active ? 1 : 0} borderColor={brand.crimson} transition={140} focusable onClick={onClick} {...p.bind}
     >
-      <View w={32} h={32} radius={9} align="center" justify="center" bg={active ? 'rgba(220,20,60,0.22)' : t.surfaceStrong} transition={180}>
+      <View w={32} h={32} radius={9} align="center" justify="center" bg={active ? accentA(0.22) : t.surfaceStrong} transition={180}>
         <Icon name={icon} size={18} color={active ? t.accentText : t.dim} />
       </View>
       <Text size={12} weight={550} color={active ? t.text : t.dim} textAlign="center">{title}</Text>

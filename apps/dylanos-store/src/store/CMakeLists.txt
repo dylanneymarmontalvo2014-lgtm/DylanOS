@@ -24,7 +24,7 @@ set(CORE_SOURCES
 file(COPY_FILE ${CMAKE_CURRENT_SOURCE_DIR}/../../catalog/store.db ${CMAKE_CURRENT_BINARY_DIR}/store-seed.db)
 set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/store-seed.db PROPERTIES QT_RESOURCE_ALIAS "data/store-seed.db")
 
-qt_add_executable(dylanos-store main.cpp ${CORE_SOURCES})
+qt_add_executable(dylanos-store main.cpp dylanosaccent.h ${CORE_SOURCES})
 target_include_directories(dylanos-store PRIVATE models services)
 target_compile_definitions(dylanos-store PRIVATE DYLANOS_STORE_VERSION="${PROJECT_VERSION}")
 

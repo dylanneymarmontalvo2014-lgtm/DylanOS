@@ -13,8 +13,10 @@ QtObject {
     // Colores de ventana/superficie
     readonly property color cardDark: "#f00e0d11"
     readonly property color cardLight: "#f7f5f5f6"
-    readonly property color border: "#44DC143C"
-    readonly property color highlight: "#DC143C"
+    // Siguen el color de énfasis del sistema (ThemeTokens lee dylanosAccent).
+    readonly property color border: ThemeTokens.tint("#44DC143C")
+    readonly property color highlight: ThemeTokens.accent
+    readonly property color accentText: ThemeTokens.accentText
 
     // Texto
     readonly property color textPrimaryDark: "#f5f5f5"
@@ -55,5 +57,5 @@ QtObject {
     readonly property int durationNormal: ThemeTokens.durationNormal
 
     // Acceso directo a ThemeTokens para casos especiales
-    readonly property var Tokens: ThemeTokens
+    readonly property var tokens: ThemeTokens
 }

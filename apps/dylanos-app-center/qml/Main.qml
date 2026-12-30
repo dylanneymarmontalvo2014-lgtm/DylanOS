@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtQuick.Window
+import ThemeTokens
 
 ApplicationWindow {
     id: window
@@ -26,7 +27,9 @@ ApplicationWindow {
     font.family: "Inter"
 
     readonly property bool maximized: visibility === Window.Maximized || visibility === Window.FullScreen
-    readonly property color accent: "#DC143C"
+    // Color de énfasis del sistema (Configuration → Personalización); los
+    // tonos crimson del diseño se trasladan a su familia con ThemeTokens.tint().
+    readonly property color accent: ThemeTokens.accent
     // Cuadrícula adaptable: en ventanas pequeñas caben menos columnas y filas,
     // así que cada página muestra menos aplicaciones y el resto se desplaza.
     readonly property int columns: width >= 1600 ? 8 : (width >= 1200 ? 6 : 4)
@@ -112,8 +115,8 @@ ApplicationWindow {
         gradient: Gradient {
             orientation: Gradient.Vertical
             GradientStop { position: 0.0; color: (window.dark ? "#0d090d" : "#fffdfd") }
-            GradientStop { position: 0.35; color: (window.dark ? "#220912" : "#f4eeee") }
-            GradientStop { position: 0.65; color: (window.dark ? "#14050a" : "#eee8e9") }
+            GradientStop { position: 0.35; color: (window.dark ? ThemeTokens.tint("#220912") : "#f4eeee") }
+            GradientStop { position: 0.65; color: (window.dark ? ThemeTokens.tint("#14050a") : "#eee8e9") }
             GradientStop { position: 1.0; color: (window.dark ? "#080608" : "#f6f3f3") }
         }
     }
@@ -182,13 +185,13 @@ ApplicationWindow {
             contentItem: Rectangle {
                 implicitWidth: 6
                 radius: 3
-                color: verticalBar.pressed ? window.accent : "#8c2038"
+                color: verticalBar.pressed ? window.accent : ThemeTokens.tint("#8c2038")
             }
 
             background: Rectangle {
                 implicitWidth: 6
                 radius: 3
-                color: (window.dark ? "#1f1016" : "#e9e3e4")
+                color: (window.dark ? ThemeTokens.tint("#1f1016") : "#e9e3e4")
             }
         }
 
@@ -205,8 +208,8 @@ ApplicationWindow {
                 implicitWidth: 380
                 implicitHeight: 42
                 radius: 21
-                color: "#d01c0f16"
-                border.color: searchField.activeFocus ? "#DC143C" : "#722533"
+                color: ThemeTokens.tint("#d01c0f16")
+                border.color: searchField.activeFocus ? window.accent : ThemeTokens.tint("#722533")
                 border.width: 1
 
                 RowLayout {
@@ -217,7 +220,7 @@ ApplicationWindow {
 
                     Text {
                         text: "⌕"
-                        color: "#DC143C"
+                        color: window.accent
                         font.pixelSize: 18
                         font.bold: true
                     }
@@ -272,7 +275,7 @@ ApplicationWindow {
                     background: Rectangle {
                         radius: 16
                         color: tile.hovered || (grid.activeFocus && grid.currentIndex === tile.index) ? "#28ffffff" : "transparent"
-                        border.color: grid.activeFocus && grid.currentIndex === tile.index ? "#DC143C" : "transparent"
+                        border.color: grid.activeFocus && grid.currentIndex === tile.index ? window.accent : "transparent"
                     }
 
                     contentItem: ColumnLayout {
@@ -372,7 +375,7 @@ ApplicationWindow {
                         width: isCurrent ? 18 : 6
                         height: 6
                         radius: 3
-                        color: isCurrent ? "#DC143C" : "#55202c"
+                        color: isCurrent ? window.accent : ThemeTokens.tint("#55202c")
 
                         Behavior on width { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                         Behavior on color { ColorAnimation { duration: 180 } }
@@ -395,7 +398,7 @@ ApplicationWindow {
         anchors.centerIn: parent
         width: Math.min(480, window.width - 60)
         padding: 24
-        background: Rectangle { color: (window.dark ? "#29222d" : "#ffffff"); radius: 20; border.color: (window.dark ? "#eb607e" : "#d19ca5") }
+        background: Rectangle { color: (window.dark ? "#29222d" : "#ffffff"); radius: 20; border.color: (window.dark ? ThemeTokens.tint("#eb607e") : ThemeTokens.tint("#d19ca5")) }
         contentItem: Label { id: errorLabel; color: "white"; wrapMode: Text.Wrap }
     }
 }

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import ThemeTokens
 
 ApplicationWindow {
     id: root
@@ -22,7 +23,9 @@ ApplicationWindow {
 
     // Tema simple sin SystemPalette binding (evita reevaluación por frame)
     readonly property bool dark: Qt.application.styleHints.colorScheme === Qt.Dark
-    readonly property color accentRed: "#DC143C"
+    // Color de énfasis del sistema (Configuration → Personalización).
+    readonly property color accentRed: ThemeTokens.accent
+    readonly property color accentText: ThemeTokens.accentText
     readonly property color keyDark: dark ? "#1c1c1c" : "#e6e1e2"
     readonly property color foreground: dark ? "#f0dde6" : "#201a1b"
     readonly property color secondaryText: dark ? "#b9acbf" : "#655b5d"
@@ -213,18 +216,18 @@ ApplicationWindow {
 
                 CalcButton { label: "AC"; bgColor: root.keyDark; onClicked: root.clearAll() }
                 CalcButton { label: "%"; bgColor: root.keyDark; onClicked: root.applyPercent() }
-                CalcButton { label: "÷"; bgColor: root.accentRed; onClicked: root.setOperator("÷") }
-                CalcButton { label: "×"; bgColor: root.accentRed; onClicked: root.setOperator("×") }
+                CalcButton { label: "÷"; bgColor: root.accentRed; textColor: root.accentText; onClicked: root.setOperator("÷") }
+                CalcButton { label: "×"; bgColor: root.accentRed; textColor: root.accentText; onClicked: root.setOperator("×") }
 
                 CalcButton { label: "7"; onClicked: root.inputDigit("7") }
                 CalcButton { label: "8"; onClicked: root.inputDigit("8") }
                 CalcButton { label: "9"; onClicked: root.inputDigit("9") }
-                CalcButton { label: "-"; bgColor: root.accentRed; onClicked: root.setOperator("-") }
+                CalcButton { label: "-"; bgColor: root.accentRed; textColor: root.accentText; onClicked: root.setOperator("-") }
 
                 CalcButton { label: "4"; onClicked: root.inputDigit("4") }
                 CalcButton { label: "5"; onClicked: root.inputDigit("5") }
                 CalcButton { label: "6"; onClicked: root.inputDigit("6") }
-                CalcButton { label: "+"; bgColor: root.accentRed; onClicked: root.setOperator("+") }
+                CalcButton { label: "+"; bgColor: root.accentRed; textColor: root.accentText; onClicked: root.setOperator("+") }
 
                 CalcButton { label: "1"; onClicked: root.inputDigit("1") }
                 CalcButton { label: "2"; onClicked: root.inputDigit("2") }
@@ -232,6 +235,7 @@ ApplicationWindow {
                 CalcButton {
                     label: "="
                     bgColor: root.accentRed
+                    textColor: root.accentText
                     Layout.rowSpan: 2
                     Layout.preferredHeight: 132
                     onClicked: root.compute()

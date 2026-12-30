@@ -14,7 +14,7 @@ Button {
     contentItem: Text {
         text: control.text
         font: control.font
-        color: control.enabled ? (control.primary ? "#ffffff" : control.palette.buttonText) : control.palette.placeholderText
+        color: control.enabled ? (control.primary ? Theme.highlightText : control.palette.buttonText) : control.palette.placeholderText
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
@@ -43,7 +43,7 @@ Button {
         }
         border.width: control.visualFocus ? 2 : 1
         border.color: control.visualFocus
-                      ? "#DC143C"
+                      ? Theme.accent
                       : control.primary
                       ? Qt.lighter(control.palette.highlight, 1.3)
                       : control.hovered

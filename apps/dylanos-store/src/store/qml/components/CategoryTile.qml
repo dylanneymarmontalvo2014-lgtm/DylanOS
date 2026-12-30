@@ -21,7 +21,7 @@ Card {
             Layout.preferredWidth: compact ? 36 : 44; Layout.preferredHeight: compact ? 36 : 44
             radius: compact ? 8 : 12
             color: Colors.alpha(Colors.crimson, 0.15)
-            Icon { anchors.centerIn: parent; name: modelData.icon; size: compact ? 18 : 22; color: Colors.red300 }
+            Icon { anchors.centerIn: parent; name: modelData.icon; size: compact ? 18 : 22; color: Colors.accent300 }
         }
         ColumnLayout {
             id: tcol
