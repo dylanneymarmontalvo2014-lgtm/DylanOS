@@ -23,6 +23,9 @@ fi
 check_applet() {
     local applet="$1"
     local source="$ROOT/apps/$applet"
+    if [[ "$applet" == com.dylanos.controlcenter ]]; then
+        source="$ROOT/apps/dylanos-control-center"
+    fi
     local output
     local status
 
@@ -76,3 +79,5 @@ check_applet() {
 check_applet com.dylanos.activeapp
 check_applet com.dylanos.topclock
 check_applet com.dylanos.dock
+
+check_applet com.dylanos.controlcenter

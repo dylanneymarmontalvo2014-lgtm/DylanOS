@@ -2,6 +2,10 @@
 
 Widget Plasma 6 que abre el panel de notificaciones y controles del escritorio. Versión del applet: 0.4.0.
 
+Desde el rediseño Crimson, su icono lanza el **Centro de Control nativo**
+(`dylanos-control-center`, ver [apps/dylanos-control-center-app](../dylanos-control-center-app/README.md));
+el desplegable QML descrito abajo queda como respaldo si ese binario no está instalado.
+
 ## Funciones conectadas
 
 - **Notificaciones**: modelo de notificaciones real de Plasma, contador del total visible (no es un contador garantizado de no leídas) y cierre de entradas. «Borrar todo» cierra las notificaciones actualmente expuestas por el modelo.

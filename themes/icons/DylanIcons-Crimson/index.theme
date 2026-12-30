@@ -18,7 +18,7 @@ DialogDefault=32
 DialogSizes=16,22,32,48,64,128,256
 FollowsColorScheme=true
 KDE-Extensions=.svg
-Directories=places/scalable,mimes/scalable,mimes/symbolic,devices/scalable
+Directories=places/scalable,mimes/scalable,mimes/symbolic,devices/scalable,status/symbolic
 Hidden=false
 
 [places/scalable]
@@ -48,3 +48,10 @@ MinSize=16
 MaxSize=512
 Type=Scalable
 Context=Devices
+
+[status/symbolic]
+Size=22
+MinSize=16
+MaxSize=512
+Type=Scalable
+Context=Status

@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Centro de control
+GenericName=Controles rápidos
+Comment=Wi-Fi, Bluetooth, sonido, brillo, No molestar y reproducción
+Exec=dylanos-control-center
+TryExec=dylanos-control-center
+Icon=org.dylanos.controlcenter
+Terminal=false
+Categories=Settings;
+Keywords=wifi;bluetooth;volumen;brillo;no molestar;control;
+NoDisplay=true
+StartupNotify=false
+StartupWMClass=dylanos-control-center

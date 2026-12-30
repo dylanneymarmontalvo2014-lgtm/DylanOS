@@ -36,7 +36,7 @@
 - `themes/gtk/DylanOS-Crimson/`: tema GTK instalable para GTK 3 y GTK 4.
 - `configs/plasma/skel/gtk-3.0/settings.ini` y `gtk-4.0/settings.ini`: selección inicial del tema GTK.
 - `themes/colors/DylanOSDark.colors` y `DylanOSLight.colors`: esquemas KDE con acento Crimson.
-- `themes/sddm/DylanOS-Tahoe/Main.qml`: corrección sintáctica del campo de contraseña.
+- `themes/sddm/DylanOS-Crimson/Main.qml`: corrección sintáctica del campo de contraseña.
 - `apps/calculator/qml/Main.qml` y `icons/com.dylanos.calculator.svg`: acento Crimson de Calculadora.
 - `apps/com.dylanos.dock/contents/ui/DockItemDelegate.qml`: acento Crimson del dock.
 - `apps/workspace/qml/{ActionButton.qml,Main.qml,SettingsPage.qml}`: acentos principales compartidos.
@@ -527,7 +527,7 @@ No modificar el prototipo histórico de Archivos ni archivos bajo
 
 - [ ] **Step 6: Corregir sintaxis QML de SDDM**
 
-En `themes/sddm/DylanOS-Tahoe/Main.qml`, cambiar:
+En `themes/sddm/DylanOS-Crimson/Main.qml`, cambiar:
 
 ```qml
 selectionColor: #DC143C

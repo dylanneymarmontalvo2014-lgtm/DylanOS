@@ -69,7 +69,12 @@ en el chroot.
 - `ui/src/host/primitives.tsx` — `View`, `Text`, `Img`, `Glyph`, `Input` con layout flex
   (`dir`, `gap`, `pad`, `flex`, `grid`, `wrap`, `abs`…), estilos y eventos.
 - `shell/scenewidget.cpp` — layout flex, pintado (degradados, sombras, borde, especular),
-  animaciones (`anim`, `transition`), scroll, foco con Tab, teclado y ratón.
+  animaciones (`anim`, `transition`), scroll, foco con Tab, teclado y ratón. Arrastre
+  (`onDrag`/`onDragEnd`, deslizadores), iconos con relleno sólido (`fill`) y el tamaño
+  preferido del árbol (`preferredSize()`) los usa el Centro de Control, que compila este
+  mismo archivo desde `apps/dylanos-control-center-app/` (no lo copia). El filo especular
+  crimson de cada superficie de vidrio admite `specularMid` (color opcional por nodo); sin
+  esa prop sigue siendo el crimson de marca, como en Welcome.
 - `core/src/lib.rs` — única puerta C (`dw_call`) que devuelve JSON; la capa Qt la llama en un
   hilo y entrega el resultado a React.
 

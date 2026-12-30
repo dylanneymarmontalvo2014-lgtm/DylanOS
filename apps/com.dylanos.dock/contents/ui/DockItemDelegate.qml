@@ -45,7 +45,7 @@ Item {
         focused: delegateRoot.activeFocus
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 16
+        anchors.bottomMargin: dockRow.iconBottomMargin
     }
 
     // Conteo de ventanas opcional: número junto al icono cuando la app

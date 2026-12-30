@@ -28,11 +28,12 @@ class DylanIconsThemeTest(unittest.TestCase):
                 inexistente, heredados,
                 f"{inexistente} no existe en la imagen y rompe la herencia de iconos",
             )
-        self.assertIn("Directories=places/scalable,mimes/scalable,mimes/symbolic,devices/scalable",
+        self.assertIn("Directories=places/scalable,mimes/scalable,mimes/symbolic,devices/scalable,status/symbolic",
                       index_theme)
         self.assertIn("[places/scalable]", index_theme)
         self.assertIn("[mimes/scalable]", index_theme)
         self.assertIn("[devices/scalable]", index_theme)
+        self.assertIn("[status/symbolic]", index_theme)
 
     def test_explorer_icon_set_is_complete(self):
         required = [
@@ -44,6 +45,7 @@ class DylanIconsThemeTest(unittest.TestCase):
             "places/scalable/inode-directory.svg",
             # favoritos de navegación
             "places/scalable/user-home.svg",
+            "places/scalable/folder-home.svg",
             "places/scalable/user-desktop.svg",
             "places/scalable/folder-documents.svg",
             "places/scalable/folder-download.svg",

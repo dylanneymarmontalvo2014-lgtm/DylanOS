@@ -39,7 +39,7 @@ class BrowserSourceContractTest(unittest.TestCase):
         self.assertEqual(source_lock["source_archive"], "unpublished")
         self.assertEqual(source_lock["sha256"], "unpublished")
 
-    def test_release_requires_the_official_browser_and_retains_firefox(self):
+    def test_release_uses_firefox_until_browser_has_a_verified_candidate(self):
         packages = {
             line.strip()
             for line in (ROOT / "packages" / "default" / "packages.list")
@@ -52,7 +52,7 @@ class BrowserSourceContractTest(unittest.TestCase):
         defaults = (ROOT / "configs" / "default-apps.conf").read_text(
             encoding="utf-8"
         )
-        self.assertIn("[Browser]\ndylanos-browser\n", defaults)
+        self.assertIn("[Browser]\nfirefox-esr\n", defaults)
         build = (ROOT / "scripts" / "build.sh").read_text(encoding="utf-8")
         self.assertIn("dpkg-buildpackage", build)
         self.assertIn("dylanos-browser_*_amd64.deb", build)
@@ -60,11 +60,10 @@ class BrowserSourceContractTest(unittest.TestCase):
         self.assertIn('browser_desktop="$CHROOT/usr/share/applications/org.dylanos.browser.desktop"', build)
         self.assertIn('rm -rf -- "$CHROOT/tmp/dylanos-src/dylanos-browser"', build)
         self.assertLess(build.index('browser_runtime="$CHROOT/usr/lib/dylanos-browser/dylanos-browser"'), build.index('python3 "$ROOT/scripts/stage.py"'))
-        self.assertNotIn('if [[ -d "${BROWSER_ARTIFACT:-}" ]]', build)
-        self.assertIn('[[ -d "$BROWSER_ARTIFACT" ]] || {', build)
-        self.assertNotIn("BROWSER_ARGS", build)
+        self.assertIn('if [[ -d "$BROWSER_ARTIFACT" ]]; then', build)
+        self.assertIn('if [[ -n "$BROWSER_ARTIFACT" ]]; then', build)
+        self.assertIn("apt-get -y purge dolphin dolphin-plugins kcalc konsole", build)
         self.assertNotIn("purge dolphin dolphin-plugins kcalc konsole firefox-esr", build)
-        self.assertIn("purge dolphin dolphin-plugins kcalc konsole", build)
 
     def test_resumed_build_resets_browser_packaging_workspace(self):
         build = (ROOT / "scripts" / "build.sh").read_text(encoding="utf-8")
@@ -79,7 +78,7 @@ class BrowserSourceContractTest(unittest.TestCase):
             'BROWSER_ARTIFACT="$(cd -- "$BROWSER_ARTIFACT" && pwd -P)"',
             build,
         )
-        self.assertNotIn("apt-get -y purge dolphin dolphin-plugins kcalc konsole firefox-esr", build)
+        self.assertIn("apt-get -y purge dolphin dolphin-plugins kcalc konsole", build)
 
 
 if __name__ == "__main__":

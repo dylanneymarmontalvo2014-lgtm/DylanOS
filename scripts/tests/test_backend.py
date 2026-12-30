@@ -71,7 +71,7 @@ class BackendTest(unittest.TestCase):
             isolated.openApp("invalid")
             self.assertEqual(launch.call_count, 1)
             isolated.action("browser")
-            self.assertEqual(launch.call_args.args[0], ["dylanos-browser"])
+            self.assertEqual(launch.call_args.args[0], ["firefox-esr"])
             isolated.action("monitor")
             self.assertEqual(launch.call_args.args[0], ["dylanos-process"])
         self.backend.pauseMonitor(True)

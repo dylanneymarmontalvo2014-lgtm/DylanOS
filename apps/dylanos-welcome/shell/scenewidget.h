@@ -33,6 +33,8 @@ public:
 
     qint64 now() const { return clock_.elapsed(); }
     QSize sceneSize() const { return size(); }
+    // Tamaño que pide el árbol para un ancho dado (ventanas que se ajustan al contenido).
+    QSizeF preferredSize(double width);
 
 signals:
     void windowMoveRequested();
@@ -82,11 +84,13 @@ private:
     bool handleInputKey(Node *n, QKeyEvent *e);
     void click(Node *n);
     Node *scrollableAt(Node *n) const;
+    void fireDrag(QPointF pos);
 
     QHash<int, std::shared_ptr<Node>> nodes_;
     Node *root_ = nullptr;
     Node *hover_ = nullptr;
     Node *pressTarget_ = nullptr;
+    Node *drag_ = nullptr;
     Node *focus_ = nullptr;
     Dispatch dispatch_;
     QElapsedTimer clock_;

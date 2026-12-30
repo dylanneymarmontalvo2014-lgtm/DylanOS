@@ -235,7 +235,7 @@ apps/dylanos-widgets-lib/
 
 - Colores **solo** desde tokens: `#DC143C`, `#0A0A0A`, `#FFFFFF`, `#1A1A1A`, `#B3B3B3` y los
   gradientes oficiales. Prohibido cualquier valor hex fuera de `WidgetTheme`. Es la no conformidad
-  que ya detectó `docs/auditoria-diseno-tahoe-crimson.md` (deriva cromática a `#e11d2e`/`#ff4d5a`).
+  que ya detectó `docs/auditoria-diseno-crimson.md` (deriva cromática a `#e11d2e`/`#ff4d5a`).
 - Alpha en formato Qt `#AARRGGBB`, **nunca** `#RRGGBBAA` (lección documentada en `docs/architecture.md`).
 - Espaciado en múltiplos de 4; radios desde tokens; sin radios inventados.
 - Material: el widget consume el estado de Crimson Glass. No reimplementa detección de GPU ni

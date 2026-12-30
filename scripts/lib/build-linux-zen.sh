@@ -22,7 +22,7 @@ fi
 base_config="$(find /boot -maxdepth 1 -type f -name 'config-*-amd64' -print | sort -V | tail -1)"
 [[ -s "$base_config" ]] || { echo 'Falta la configuración Debian amd64.' >&2; exit 1; }
 
-deps=(git bc bison flex libssl-dev libelf-dev cpio kmod rsync fakeroot dpkg-dev zstd openssl)
+deps=(git bc bison flex libssl-dev libelf-dev libdw-dev cpio kmod rsync fakeroot dpkg-dev zstd openssl)
 new_deps=()
 for pkg in "${deps[@]}"; do
     if [[ "$(dpkg-query -W -f='${db:Status-Status}' "$pkg" 2>/dev/null || true)" != installed ]]; then

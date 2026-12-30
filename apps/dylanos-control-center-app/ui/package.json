@@ -1,0 +1,20 @@
+{
+  "name": "dylanos-control-center-ui",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Interfaz React del Centro de Control de DylanOS. Se ejecuta en el motor JS de Qt con un reconciliador nativo: sin navegador.",
+  "scripts": {
+    "build": "tsc --noEmit && node build.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "^19.1.0",
+    "react-reconciler": "0.32.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.0",
+    "@types/react-reconciler": "^0.32.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.7.0"
+  }
+}

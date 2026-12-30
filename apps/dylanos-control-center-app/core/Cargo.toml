@@ -1,0 +1,27 @@
+[package]
+name = "dylanos-control-center-core"
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.75"
+license = "GPL-3.0-only"
+description = "Núcleo de datos reales del Centro de Control de DylanOS"
+publish = false
+
+[lib]
+name = "dylanos_control_center_core"
+crate-type = ["staticlib", "rlib"]
+
+[[bin]]
+name = "dylanos-control-center-probe"
+path = "src/bin/probe.rs"
+
+# Sin dependencias, como DylanOS Welcome y Process: el ISO compila con
+# `cargo build --offline` dentro del chroot.
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"

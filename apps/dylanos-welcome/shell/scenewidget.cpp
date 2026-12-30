@@ -1,5 +1,7 @@
 #include "scenewidget.h"
 
+#include <algorithm>
+
 #include <QApplication>
 #include <QCursor>
 #include <QFontMetricsF>
@@ -199,6 +201,8 @@ void SceneWidget::destroyNode(int id)
         focus_ = nullptr;
     if (pressTarget_ == n)
         pressTarget_ = nullptr;
+    if (drag_ == n)
+        drag_ = nullptr;
     if (root_ == n)
         root_ = nullptr;
     for (Node *k : n->kids)
@@ -722,8 +726,9 @@ void SceneWidget::paintIcon(QPainter &p, Node *n, const QRectF &box)
         const double len = path.length();
         pen.setDashPattern({std::max(0.0, dash) * len / sw + 0.001, len / sw + 10});
     }
-    p.setPen(pen);
-    p.setBrush(Qt::NoBrush);
+    // `fill` rellena el trazado (iconos sólidos); strokeW 0 omite el contorno.
+    p.setPen(sw > 0 ? pen : QPen(Qt::NoPen));
+    p.setBrush(n->has("fill") ? QBrush(n->color("fill", QColor("#f4f1f1"), now())) : QBrush(Qt::NoBrush));
     p.setRenderHint(QPainter::Antialiasing);
     p.drawPath(path);
     p.restore();
@@ -807,7 +812,9 @@ void SceneWidget::paintNode(QPainter &p, Node *n, QPointF origin, double opacity
             QLinearGradient sg(local.topLeft(), local.topRight());
             sg.setColorAt(0, QColor(255, 255, 255, 0));
             sg.setColorAt(0.2, parseColor(n->props.value("specularColor"), QColor(255, 255, 255, 60)));
-            sg.setColorAt(0.5, QColor(220, 20, 60, 140));
+            // El filo crimson de en medio es la marca "Crimson Glass" (AGENTS.md); una
+            // app puede pasar `specularMid` para tintarlo con su propio color de acento.
+            sg.setColorAt(0.5, n->color("specularMid", QColor(220, 20, 60, 140), t));
             sg.setColorAt(0.8, parseColor(n->props.value("specularColor"), QColor(255, 255, 255, 60)));
             sg.setColorAt(1, QColor(255, 255, 255, 0));
             p.setPen(QPen(QBrush(sg), 1));
@@ -1024,8 +1031,29 @@ void SceneWidget::mouseMoveEvent(QMouseEvent *e)
 {
     if (!root_)
         return;
+    if (drag_ && (e->buttons() & Qt::LeftButton))
+        fireDrag(e->position());
     setHover(hitTest(root_, e->position(), QPointF(0, 0)));
     update();
+}
+
+QSizeF SceneWidget::preferredSize(double width)
+{
+    return root_ ? measure(root_, width) : QSizeF();
+}
+
+// Arrastre (deslizadores): posición relativa 0..1 dentro del nodo con onDrag.
+void SceneWidget::fireDrag(QPointF pos)
+{
+    if (!drag_)
+        return;
+    const QPointF o = originOf(drag_) + drag_->rect.topLeft();
+    const double w = std::max(1.0, drag_->rect.width());
+    const double h = std::max(1.0, drag_->rect.height());
+    fire(drag_, "onDrag", {{"x", std::clamp((pos.x() - o.x()) / w, 0.0, 1.0)},
+                           {"y", std::clamp((pos.y() - o.y()) / h, 0.0, 1.0)},
+                           {"w", w},
+                           {"h", h}});
 }
 
 void SceneWidget::leaveEvent(QEvent *)
@@ -1082,7 +1110,9 @@ void SceneWidget::mousePressEvent(QMouseEvent *e)
         f->caret = best;
     }
     fire(ancestorWith(target, "onDown"), "onDown");
-    if (target && !ancestorWith(target, "onClick") && !(f && f->type == "input")) {
+    drag_ = ancestorWith(target, "onDrag");
+    fireDrag(e->position());
+    if (target && !ancestorWith(target, "onClick") && !drag_ && !(f && f->type == "input")) {
         for (Node *p = target; p; p = p->parent)
             if (p->flag("dragWindow")) {
                 emit windowMoveRequested();
@@ -1107,6 +1137,10 @@ void SceneWidget::mouseReleaseEvent(QMouseEvent *e)
     for (Node *p = start; p; p = p->parent)
         p->pressed = false;
     pressTarget_ = nullptr;
+    if (drag_) {
+        fire(drag_, "onDragEnd");
+        drag_ = nullptr;
+    }
     fire(ancestorWith(target, "onUp"), "onUp");
     if (target && start) {
         Node *h = ancestorWith(start, "onClick");

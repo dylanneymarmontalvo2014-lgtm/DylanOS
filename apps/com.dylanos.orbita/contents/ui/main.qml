@@ -36,9 +36,9 @@ PlasmoidItem {
 
     // Paleta oficial de DylanOS (branding/colors/dylanos.conf) y su versión clara.
     readonly property bool oscuro: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
-    readonly property color fondo: oscuro ? Qt.rgba(10 / 255, 10 / 255, 10 / 255, 0.84) : Qt.rgba(1, 1, 1, 0.86)
-    readonly property color borde: oscuro ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.08)
-    readonly property color pista: oscuro ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.10)
+    readonly property color fondo: oscuro ? Qt.rgba(10 / 255, 10 / 255, 10 / 255, 0.78) : Qt.rgba(1, 1, 1, 0.82)
+    readonly property color borde: oscuro ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.10)
+    readonly property color pista: oscuro ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.12)
     readonly property color texto: oscuro ? "#FFFFFF" : "#141414"
     readonly property color suave: oscuro ? "#B3B3B3" : "#5A5A5A"
     readonly property color carmesi: oscuro ? "#DC143C" : "#C8102E"

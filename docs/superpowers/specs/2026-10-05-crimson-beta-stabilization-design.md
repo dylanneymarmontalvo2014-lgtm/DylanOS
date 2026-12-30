@@ -64,7 +64,7 @@ literal de color válido. Los acentos principales equivalentes se centralizarán
 en `#DC143C` o en tokens existentes; no se cambiarán colores que expresen
 estados, tipos de archivo o etiquetas con significado independiente.
 
-Los identificadores técnicos Tahoe de Plasma, Aurorae, SDDM y Look-and-Feel no
+Los identificadores técnicos Crimson de Plasma, Aurorae, SDDM y Look-and-Feel no
 se renombrarán masivamente porque forman parte de rutas, metadatos y
 configuración KDE. La documentación explicará que pertenecen a la base visual
 heredada de la edición Crimson.

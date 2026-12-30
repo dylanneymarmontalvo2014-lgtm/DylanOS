@@ -9,7 +9,7 @@ El perfil de Plasma se aplica a perfiles nuevos mediante el layout de `themes/lo
 - **Escritorio limpio**: DylanOS no añade el antiguo muro `com.dylanos.dashboard` a perfiles nuevos y staging lo borra de chroots reutilizados. Permanecen únicamente los paneles funcionales del shell y los accesos del escritorio live.
 - **Centro de Control DylanOS** (`com.dylanos.controlcenter`, versión 0.4.0): notificaciones reales de Plasma, Wi-Fi y Bluetooth cuando sus servicios están disponibles, No molestar mediante NotificationManager, controles de brillo, volumen de salida y volumen/silencio del micrófono predeterminado, además de reproducción MPRIS si hay un reproductor compatible. Los controles de audio usan `pactl`; micrófono y salida requieren fuentes presentes mediante PulseAudio o PipeWire Pulse. El selector oscuro/claro aplica los esquemas `DylanOSDark` y `DylanOSLight`. Los sondeos (audio/brillo cada 5 s; Wi-Fi, tema y reproducción cada 15 s) se pausan mientras el popover está cerrado y se reanudan con una lectura inmediata al abrirlo; indicador y panel comparten una sola instancia del modelo de notificaciones. No todos los equipos ofrecen brillo, audio, Bluetooth o reproductor. El panel exterior usa translucidez moderada; el blur real depende de KWin y del compositor.
 - **Barra superior**: lanzador, nombre real de la aplicación activa, acciones universales de ventana, menú global cuando la aplicación lo exporta, bandeja, búsqueda, Centro de Control y reloj.
-- **Dock inferior**: dock propio `com.dylanos.dock` con superficie Crimson Glass —cristal oscuro, reflejo fino, borde perlado y acento carmesí—, iconos sobre placas translúcidas al acercar el cursor, ampliación suave estilo macOS e indicadores reales de aplicaciones abiertas; conserva la papelera al final. El tamaño de celda siempre reserva el mayor entre tamaño base y tamaño de hover, por lo que no se recortan ni solapan iconos si el tamaño base es mayor. Se aplica a perfiles nuevos y no reemplaza el panel de perfiles existentes. La translucidez depende del compositor de KWin.
+- **Dock inferior**. Barra flotante Crimson Glass con los lanzadores de Explorer, Firefox ESR, VS Code, Console, App Center, Store, Configuration y Calculator. El cursor agranda el icono bajo el puntero y sus vecinos con una transición de entrada y salida. La papelera está a la derecha del separador y se abre en Explorer. Los perfiles nuevos reciben este layout y los existentes conservan sus paneles.
 - **Búsqueda**: abre Spotlight con `Ctrl+Espacio` o con el icono de lupa. Escape la cierra.
 
 El orden exacto y los tipos de panel se definen en el [layout del escritorio](../themes/lookandfeel/org.dylanos.crimson/contents/layouts/org.kde.plasma.desktop-layout.js). La carga de los plasmoides se valida con Plasma real dentro del chroot; la captura visual final requiere una sesión gráfica o VM.
@@ -27,11 +27,11 @@ El orden exacto y los tipos de panel se definen en el [layout del escritorio](..
 | DylanOS Configuration (`dylanos-configuration`) | Preferencias DylanOS y módulos nativos de KDE | Menú o `dylanos-configuration`; secciones mediante `--page` |
 | DylanOS Spotlight (`dylanos-spotlight`) | Lanzador/búsqueda rápida | `Ctrl+Espacio`, lupa o `dylanos-spotlight` |
 | DylanOS Console (`dylanos-console`) | Terminal Kitty con configuración Crimson | Menú o `dylanos-console [--directory ruta]` |
-| DylanOS Browser (`dylanos-browser`) | Navegador web propio basado en Gecko | `dylanos-browser [URL]`; **navegador predeterminado obligatorio en release** |
+| Firefox ESR (`firefox-esr`) | Navegador web predeterminado temporal | Dock, menú o `firefox-esr [URL]` |
 | DylanOS Process (`dylanos-process`) | Monitor real de procesos y recursos del sistema | Menú o `dylanos-process` |
 | `about` | Agradece a las personas listadas como mantenedoras | Terminal: `about` |
 | `neofetch` / `sistema` | Resumen del equipo con logo gráfico; `sistema` es alias Bash | Terminal interactiva |
-| `dylanos-installer` | Asistente para instalar DylanOS | Acceso «Instalar DylanOS» en la sesión live o menú |
+| `dylanos-installer` | Asistente para instalar DylanOS | Menú de aplicaciones en la sesión live o `dylanos-installer` |
 
 `dylanos` acepta `--page` con las seis claves indicadas arriba. También ofrece opciones de QA `--smoke`, `--screenshot archivo` y `--appearance dark|light`; estas opciones no son necesarias para el uso cotidiano. `dylanos-configuration --page <sección>` abre una sección del panel (por ejemplo, `network`, `sound`, `display`, `power`, `accounts` o `personalization`).
 

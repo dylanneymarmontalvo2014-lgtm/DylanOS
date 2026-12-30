@@ -38,7 +38,7 @@ class DocumentationTest(unittest.TestCase):
                 self.assertTrue((ROOT / relative.rstrip("/")).exists(), relative)
         self.assertIn("apps/calculator/", agents)
         self.assertNotIn("apps/dylanos-calculator/", agents)
-        self.assertIn("DylanOS Browser predeterminado", agents)
+        self.assertIn("Firefox ESR es el navegador predeterminado temporal", agents)
         self.assertIn("payload-manifest.json", agents)
         self.assertIn("org.dylanos.browser.desktop", agents)
 

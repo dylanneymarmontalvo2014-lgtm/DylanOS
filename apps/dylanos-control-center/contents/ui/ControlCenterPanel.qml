@@ -26,6 +26,14 @@ Rectangle {
     border.width: 1
     onActiveChanged: if (active) { MockData.refreshGaming(); MockData.refreshIoT() }
 
+    // Inicializar monitores DBus solo tras interacción real del usuario (hover/click)
+    MouseArea {
+        anchors.fill: parent
+        hoverEnabled: true
+        onEntered: SystemStatus.onUserInteraction()
+        onClicked: SystemStatus.onUserInteraction()
+    }
+
     layer.enabled: root.active && root.visible
     layer.effect: MultiEffect {
         shadowEnabled: true

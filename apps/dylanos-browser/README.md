@@ -6,12 +6,13 @@
 
 # DylanOS Browser
 
-DylanOS Browser es el navegador de DylanOS Crimson, construido sobre Gecko a partir de
+DylanOS Browser es el navegador en desarrollo de DylanOS Crimson, construido sobre Gecko a partir de
 un fork mantenible de Zen Browser. Este árbol vive dentro de
 `DylanOS/apps/dylanos-browser` y contiene el producto, sus parches, pruebas y
 empaquetado Debian; la distribución principal aporta el staging y la integración ISO.
 
-La ISO 1.1 pre-beta integra el candidato Linux como navegador predeterminado. El
+Firefox ESR es el navegador predeterminado actual. La ISO puede integrar un candidato
+Linux verificado de DylanOS Browser, cuando exista. El
 artefacto sigue siendo local: no existe todavía una URL pública autorizada y el contrato
 `source.lock.json` lo declara honestamente como `unpublished`.
 

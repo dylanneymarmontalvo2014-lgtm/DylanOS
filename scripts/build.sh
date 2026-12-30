@@ -352,6 +352,32 @@ chroot "$CHROOT" cmake --build /tmp/dylanos-src/dylanos-welcome/build --parallel
 chroot "$CHROOT" env QT_QPA_PLATFORM=offscreen \
     ctest --test-dir /tmp/dylanos-src/dylanos-welcome/build --output-on-failure
 chroot "$CHROOT" cmake --install /tmp/dylanos-src/dylanos-welcome/build
+
+# ── Centro de Control ───────────────────────────────────────────────────────
+# Emergente nativa del icono de la barra superior: React (QJSEngine) pintado con
+# el SceneWidget de Welcome, núcleo Rust con datos reales (nmcli, bluetoothctl,
+# pactl, PowerDevil, playerctl, plasmanotifyrc). LayerShellQt la ancla arriba a
+# la derecha en Wayland y KF6WindowSystem pide el blur a KWin; sus -dev solo
+# existen durante el build.
+(cd "$ROOT/apps/dylanos-control-center-app/ui" && npm ci --no-audit --no-fund && npm run build)
+rm -rf "$CHROOT/tmp/dylanos-src/dylanos-control-center-app"
+mkdir -p "$CHROOT/tmp/dylanos-src/dylanos-control-center-app"
+cp -a "$ROOT/apps/dylanos-control-center-app/." "$CHROOT/tmp/dylanos-src/dylanos-control-center-app/"
+rm -rf "$CHROOT/tmp/dylanos-src/dylanos-control-center-app/core/target" \
+       "$CHROOT/tmp/dylanos-src/dylanos-control-center-app/ui/node_modules" \
+       "$CHROOT/tmp/dylanos-src/dylanos-control-center-app/prototipos"
+chroot "$CHROOT" /bin/bash -c 'set -euo pipefail
+    apt-get -y install --no-install-recommends liblayershellqtinterface-dev libkf6windowsystem-dev
+    cd /tmp/dylanos-src/dylanos-control-center-app/core
+    cargo test --release --offline --locked
+'
+chroot "$CHROOT" cmake -S /tmp/dylanos-src/dylanos-control-center-app -B /tmp/dylanos-src/dylanos-control-center-app/build -GNinja \
+    -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
+    -DDYLANOS_RENDERER_DIR=/tmp/dylanos-src/dylanos-welcome/shell
+chroot "$CHROOT" cmake --build /tmp/dylanos-src/dylanos-control-center-app/build --parallel "$BUILD_JOBS"
+chroot "$CHROOT" env QT_QPA_PLATFORM=offscreen \
+    ctest --test-dir /tmp/dylanos-src/dylanos-control-center-app/build --output-on-failure
+chroot "$CHROOT" cmake --install /tmp/dylanos-src/dylanos-control-center-app/build
 chroot "$CHROOT" /bin/bash <<'CHROOT_SCRIPT'
 set -euo pipefail
 plymouth-set-default-theme dylanos
@@ -364,6 +390,7 @@ apt-get -y purge desktop-file-utils
 # no se envía una cadena de herramientas de Rust dentro del ISO. El autoremove
 # posterior retira las dependencias que hayan traído.
 apt-get -y purge rustc cargo
+apt-get -y purge liblayershellqtinterface-dev libkf6windowsystem-dev
 # Los -dev exclusivos de la DylanOS Store no se envían en el ISO.
 apt-get -y purge libflatpak-dev libostree-dev libappstreamqt-dev libpackagekitqt6-dev \
     qcoro-qt6-dev kirigami-addons-dev libkirigami-dev libkf6xmlgui-dev \

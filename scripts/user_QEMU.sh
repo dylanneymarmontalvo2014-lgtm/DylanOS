@@ -368,7 +368,7 @@ install_system() {
 
     # Configuración para el instalador oficial; el JSON se escribe con permisos
     # 0600 porque contiene la contraseña de la cuenta.
-    CONFIG_FILE="$(mktemp /tmp/dylanos-user-config.XXXXXX.json)"
+    CONFIG_FILE="$(mktemp "${TMPDIR:-/tmp}/dylanos-user-config.XXXXXX.json")"
     chmod 600 "$CONFIG_FILE"
     DYLANOS_VM_PASSWORD="$VM_PASSWORD" python3 - "$CONFIG_FILE" "$NBD_DEV" \
         "$VM_USERNAME" "$VM_FULLNAME" "$VM_HOSTNAME" "$VM_LANGUAGE" "$VM_KEYBOARD" <<'PY'
@@ -456,7 +456,7 @@ finish_install() {
     root_dev=$(sudo lsblk -nlo PATH,LABEL "$NBD_DEV" 2>/dev/null | awk '$2 == "DylanOS" {print $1; exit}' || true)
     [[ -n "$root_dev" ]] || die "No se encontró la partición raíz del sistema instalado (LABEL=DylanOS)."
 
-    mnt="$(mktemp -d /tmp/dylanos-user-root.XXXXXX)"
+    mnt="$(mktemp -d "${TMPDIR:-/tmp}/dylanos-user-root.XXXXXX")"
     TMP_ROOT="$mnt"
     sudo mount "$root_dev" "$mnt"
 
@@ -484,8 +484,8 @@ finish_install() {
         sddm_gid=$(awk -F: '$1 == "sddm" {print $3; exit}' "$mnt/etc/group")
         sudo install -d -m 0755 -o root -g root "$iconos"
         sudo install -m 0644 -o root -g root "$AVATAR" "$iconos/$VM_USERNAME"
-        sudo install -d -m 0755 -o root -g root "$fotos"
-        sudo install -m 0644 -o root -g "${sddm_gid:-root}" "$AVATAR" "$fotos/$VM_USERNAME"
+        sudo install -d -m 0750 -o root -g "${sddm_gid:-root}" "$fotos"
+        sudo install -m 0640 -o root -g "${sddm_gid:-root}" "$AVATAR" "$fotos/$VM_USERNAME"
         echo "[+] Foto publicada para el login: $iconos/$VM_USERNAME"
     else
         echo "[!] No se encontró $AVATAR; la cuenta queda sin foto." >&2

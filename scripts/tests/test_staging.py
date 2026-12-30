@@ -15,6 +15,22 @@ spec.loader.exec_module(module)
 
 
 class StagingTest(unittest.TestCase):
+    def test_live_desktop_removes_legacy_installer_shortcuts(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for base in ("etc/skel", "home/dylan"):
+                for carpeta in ("Desktop", "Escritorio"):
+                    shortcut = root / base / carpeta / "instalar-dylanos.desktop"
+                    shortcut.parent.mkdir(parents=True, exist_ok=True)
+                    shortcut.write_text("[Desktop Entry]\n", encoding="utf-8")
+
+            module.stage(root)
+
+            for base in ("etc/skel", "home/dylan"):
+                for carpeta in ("Desktop", "Escritorio"):
+                    self.assertFalse((root / base / carpeta / "instalar-dylanos.desktop").exists())
+            self.assertTrue((root / "usr/share/applications/dylanos-installer.desktop").is_file())
+
     def test_browser_defaults_preserve_existing_user_preferences(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -30,13 +46,9 @@ class StagingTest(unittest.TestCase):
             module.stage(root)
 
             self.assertEqual(user_mimeapps.read_bytes(), original)
-            # El navegador oficial es obligatorio: el staging instala siempre su
-            # lanzador e icono, y el binario se valida en el build de release.
-            self.assertTrue(
-                (root / "usr/share/applications/org.dylanos.browser.desktop").is_file()
-            )
-            self.assertTrue(
-                (root / "usr/share/icons/hicolor/scalable/apps/dylanos-browser.svg").is_file()
+            # Un staging sin runtime de Browser no publica un lanzador roto.
+            self.assertFalse(
+                (root / "usr/share/applications/org.dylanos.browser.desktop").exists()
             )
             self.assertFalse(
                 (root / "usr/share/applications/firefox-esr.desktop").exists()
@@ -47,15 +59,27 @@ class StagingTest(unittest.TestCase):
             ):
                 mimeapps = (root / relative).read_text(encoding="utf-8")
                 self.assertIn(
-                    "text/html=org.dylanos.browser.desktop;", mimeapps
+                    "text/html=firefox-esr.desktop;", mimeapps
                 )
                 self.assertIn(
-                    "x-scheme-handler/http=org.dylanos.browser.desktop;", mimeapps
+                    "x-scheme-handler/http=firefox-esr.desktop;", mimeapps
                 )
                 self.assertIn(
-                    "x-scheme-handler/https=org.dylanos.browser.desktop;", mimeapps
+                    "x-scheme-handler/https=firefox-esr.desktop;", mimeapps
                 )
-                self.assertNotIn("firefox-esr.desktop", mimeapps)
+                self.assertNotIn("org.dylanos.browser.desktop", mimeapps)
+
+    def test_browser_launcher_requires_installed_runtime(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            runtime = root / "usr/lib/dylanos-browser/dylanos-browser"
+            runtime.parent.mkdir(parents=True)
+            runtime.write_text("runtime", encoding="utf-8")
+            module.stage(root)
+            self.assertTrue((root / "usr/share/applications/org.dylanos.browser.desktop").is_file())
+            runtime.unlink()
+            module.stage(root)
+            self.assertFalse((root / "usr/share/applications/org.dylanos.browser.desktop").exists())
 
     def test_about_command_uses_the_maintainers_file(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -150,8 +174,6 @@ class StagingTest(unittest.TestCase):
                      "usr/share/icons/hicolor/scalable/apps/dylanos-console.svg",
                      "etc/skel/.bashrc",
                      "usr/share/applications/dylanos-installer.desktop",
-                     "etc/skel/Desktop/instalar-dylanos.desktop",
-                     "etc/skel/Escritorio/instalar-dylanos.desktop",
                      "usr/share/wallpapers/DylanOS/DylanOS-Light.png",
                      "usr/share/sddm/themes/DylanOS-Crimson/Main.qml",
                      "usr/share/grub/themes/dylanos/theme.txt",
@@ -198,27 +220,10 @@ class StagingTest(unittest.TestCase):
             desktop = (root / "usr/share/applications/dylanos-installer.desktop").read_text()
             self.assertIn("Exec=/usr/bin/dylanos-installer", desktop)
             self.assertIn("StartupWMClass=dylanos-installer", desktop)
-            # El instalador debe aparecer como icono de escritorio en la sesión live:
-            # el archivo de escritorio en skel/Desktop/ con permisos de ejecución
-            # hace que Plasma lo trate como lanzador de confianza (doble clic directo).
-            desktop_shortcut_path = root / "etc/skel/Desktop/instalar-dylanos.desktop"
-            self.assertTrue(desktop_shortcut_path.is_file(),
-                            "Falta el acceso directo del instalador en el escritorio live")
-            desktop_shortcut = desktop_shortcut_path.read_text()
-            self.assertIn("Exec=/usr/bin/dylanos-installer", desktop_shortcut)
-            self.assertIn("Icon=distributor-logo-dylanos", desktop_shortcut)
-            self.assertIn("StartupWMClass=dylanos-installer", desktop_shortcut)
-            # Permisos 0o755: Plasma solo muestra el icono sin diálogo si el
-            # archivo es ejecutable.
-            mode = desktop_shortcut_path.stat().st_mode & 0o777
-            self.assertEqual(mode, 0o755,
-                             f"El acceso directo del instalador debe ser 0o755, tiene {oct(mode)}")
-            # El escritorio se traduce según el locale (xdg-user-dirs), así que
-            # el lanzador debe existir también en ~/Escritorio para el live es_ES.
-            localized_shortcut = root / "etc/skel/Escritorio/instalar-dylanos.desktop"
-            self.assertTrue(localized_shortcut.is_file(),
-                            "Falta el acceso directo del instalador en ~/Escritorio")
-            self.assertEqual(localized_shortcut.read_text(), desktop_shortcut_path.read_text())
+            # El instalador sigue en el menú, pero el escritorio live no muestra lanzadores.
+            for base in ("etc/skel", "home/dylan"):
+                for carpeta in ("Desktop", "Escritorio"):
+                    self.assertFalse((root / base / carpeta / "instalar-dylanos.desktop").exists())
             # La sesión live es un escritorio de vista previa: el instalador NO
             # debe autoejecutarse al iniciar sesión (nada de /etc/xdg/autostart).
             self.assertFalse((root / "etc/xdg/autostart/dylanos-installer.desktop").exists(),
@@ -267,11 +272,11 @@ class StagingTest(unittest.TestCase):
             self.assertIn("org.kde.plasma.kicker", shell_layout)
             self.assertNotIn("com.dylanos.dashboard", shell_layout)
             self.assertIn("com.dylanos.controlcenter", shell_layout)
-            self.assertIn("org.kde.plasma.trash", shell_layout)
+            self.assertIn("com.dylanos.dock", shell_layout)
             # La barra superior centra la fecha y la hora en un único panel.
             self.assertIn("com.dylanos.topclock", shell_layout)
             self.assertNotIn('addWidget("com.dylanos.isla")', shell_layout)
-            self.assertIn("com.dylanos.desktop-shortcuts", shell_layout)
+            self.assertNotIn('addWidget("com.dylanos.desktop-shortcuts")', shell_layout)
             for applet in ("com.dylanos.topclock", "com.dylanos.desktop-shortcuts"):
                 staged = root / "usr/share/plasma/plasmoids" / applet
                 self.assertTrue((staged / "metadata.json").is_file(), applet)
@@ -496,10 +501,9 @@ class StagingTest(unittest.TestCase):
             self.assertFalse(stale_kwalletrc.exists(),
                              "KWallet debe seguir disponible como backend para plasma-nm y KIO")
             self.assertEqual((root / "etc/skel/.config/kdeglobals").read_text(), original)
-            # 10 entradas originales + galería Widgets + navegador oficial.
+            # 10 entradas originales + galería Widgets; Firefox viene de APT.
             entries = sorted(p.name for p in (root / "usr/share/applications").glob("org.dylanos.*.desktop"))
-            self.assertEqual(len(entries), 12, entries)
-            self.assertIn("org.dylanos.browser.desktop", entries)
+            self.assertEqual(len(entries), 11, entries)
             self.assertIn("org.dylanos.widgets.desktop", entries)
             self.assertFalse(list(root.rglob("*.otf")))
 

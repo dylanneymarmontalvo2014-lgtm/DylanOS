@@ -7,6 +7,7 @@ Row {
     required property real iconSize
     required property real hoverSize
     required property real slotWidth
+    property real iconBottomMargin: 16
     property bool motionEnabled: true
     readonly property real pitch: slotWidth + spacing
     property real pointerX: 0

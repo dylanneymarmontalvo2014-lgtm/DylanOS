@@ -3,8 +3,8 @@
     "KPlugin": {
         "Id": "org.dylanos.crimson",
         "Name": "DylanOS Crimson",
-        "Description": "DylanOS 1.0 Beta · un espacio para tus ideas",
-        "Version": "1.0.0",
+        "Description": "DylanOS 1.1 · estilo Crimson: vidrio líquido, esquinas redondeadas y acento crimson",
+        "Version": "1.1.0",
         "License": "GPL-3.0-or-later",
         "Authors": [{"Name": "DylanOS"}]
     }

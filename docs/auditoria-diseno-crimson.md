@@ -1,5 +1,5 @@
 # Auditoría de Diseño: Shell de Sistema DylanOS Crimson
-## Evaluación de Estilo macOS Tahoe 26, Fidelidad de Branding y Eliminación de Elementos Ficticios
+## Evaluación de Estilo Crimson, Fidelidad de Branding y Eliminación de Elementos Ficticios
 
 **Fecha:** 2026-10-09  
 **Objetivo Auditado:** Componentes del Shell de Sistema (`apps/dylanos-control-center`, `apps/com.dylanos.dock`, integración con `themes/aurorae` y `themes/gtk`).  
@@ -11,24 +11,24 @@
 
 ## 1. Resumen Ejecutivo
 
-La presente auditoría evalúa la conformidad estilística, ergonómica y cromática del **Shell de Sistema de DylanOS** frente al referente de experiencia de usuario de **macOS Tahoe 26**, exigiendo la aplicación rigurosa de los colores oficiales del branding y la eliminación total de cualquier elemento ficticio, mockups huérfanos o suplantaciones del logotipo de la marca.
+La presente auditoría evalúa la conformidad estilística, ergonómica y cromática del **Shell de Sistema de DylanOS** frente al referente de experiencia de usuario de **Crimson**, exigiendo la aplicación rigurosa de los colores oficiales del branding y la eliminación total de cualquier elemento ficticio, mockups huérfanos o suplantaciones del logotipo de la marca.
 
 ### Veredicto Global
 | Criterio | Calificación | Diagnóstico |
 |---|:---:|---|
-| **Alineación Estética macOS Tahoe 26** | **8.5 / 10** | Excelente trabajo en la morfología (bordes squircle 16–22px, sliders tipo píldora, controles semáforo a la izquierda y microinteracciones fluidas). Requiere refinar la consistencia de desenfoque y capas de elevación translúcidas. |
+| **Alineación Estética Crimson** | **8.5 / 10** | Excelente trabajo en la morfología (bordes squircle 16–22px, sliders tipo píldora, controles semáforo a la izquierda y microinteracciones fluidas). Requiere refinar la consistencia de desenfoque y capas de elevación translúcidas. |
 | **Fidelidad al Branding Oficial** | **6.0 / 10** | **Discrepancia detectada.** Se encontraron colores no autorizados heredados (`#e11d2e`, `#ff4d5a`, `#1a1414`, `#2a1618`) en lugar de los tokens oficiales de DylanOS (`#DC143C`, `#0A0A0A`, `#1A1A1A`). |
 | **Autenticidad y Cero Ficción** | **5.5 / 10** | **Crítico.** Presencia de referencias ficticias heredadas de Apple (`airdrop` en `MockData.qml`) y omisión del logotipo real `branding/logo.png` en módulos donde se utilizaron caracteres de texto de sustitución como `"D"`. |
 
 ---
 
-## 2. Benchmark de Diseño: macOS Tahoe 26
+## 2. Benchmark de Diseño: Crimson
 
-El lenguaje visual de macOS Tahoe 26 se distingue por cuatro pilares fundamentales de diseño de interfaz de usuario:
+El lenguaje visual de Crimson se distingue por cuatro pilares fundamentales de diseño de interfaz de usuario:
 
 ```
         ┌────────────────────────────────────────────────────────┐
-        │                 macOS Tahoe 26 Design                  │
+        │                 Crimson Design                  │
         ├──────────────────────────┬─────────────────────────────┤
         │  Morfología y Materiales │  Translucidez y Vidrio      │
         │  • Radios Squircle 16-22px│  • Opacidad 55% - 75%       │
@@ -58,7 +58,7 @@ El lenguaje visual de macOS Tahoe 26 se distingue por cuatro pilares fundamental
 
 ### 3.1. Centro de Control (`apps/dylanos-control-center`)
 
-El Centro de Control ([apps/dylanos-control-center/contents/ui/ControlCenterPanel.qml](file:///home/dylan/DylanOS/apps/dylanos-control-center/contents/ui/ControlCenterPanel.qml)) constituye el corazón visual estilo Tahoe del sistema operativo.
+El Centro de Control ([apps/dylanos-control-center/contents/ui/ControlCenterPanel.qml](file:///home/dylan/DylanOS/apps/dylanos-control-center/contents/ui/ControlCenterPanel.qml)) constituye el corazón visual estilo Crimson del sistema operativo.
 
 #### Hallazgos y No Conformidades:
 1. **Deriva Cromática (Colores No Autorizados):**
@@ -75,13 +75,13 @@ El Centro de Control ([apps/dylanos-control-center/contents/ui/ControlCenterPane
    - **Líneas 16–17:** Botones estáticos sin asignación a la API de KDE/D-Bus (`project` y `powersave`). Deben enlazarse al backend de KScreen y UPower / PowerDevil.
 
 3. **Sliders de Brillo y Volumen:**
-   - La implementación actual usa tracks delgados de 6px con una manija circular (estilo Android clásico). En macOS Tahoe 26, el slider es una cápsula gruesa e integrada con el icono incrustado en el propio riel.
+   - La implementación actual usa tracks delgados de 6px con una manija circular (estilo Android clásico). En Crimson, el slider es una cápsula gruesa e integrada con el icono incrustado en el propio riel.
 
 ---
 
 ### 3.2. Dock Flotante (`apps/com.dylanos.dock`)
 
-El Dock ([apps/com.dylanos.dock/contents/ui/main.qml](file:///home/dylan/DylanOS/apps/com.dylanos.dock/contents/ui/main.qml)) presenta una ejecución muy cercana a la visión de Tahoe:
+El Dock ([apps/com.dylanos.dock/contents/ui/main.qml](file:///home/dylan/DylanOS/apps/com.dylanos.dock/contents/ui/main.qml)) presenta una ejecución muy cercana a la visión de Crimson:
 
 #### Aspectos Positivos:
 - **Radio y Translucidez:** `radius: 22`, fondo `#0A0A0A` con opacidad `0.55` y borde blanco al `0.08` de opacidad ([main.qml#L57-L70](file:///home/dylan/DylanOS/apps/com.dylanos.dock/contents/ui/main.qml#L57-L70)).
@@ -100,7 +100,7 @@ El Dock ([apps/com.dylanos.dock/contents/ui/main.qml](file:///home/dylan/DylanOS
 
 Tanto el tema Aurorae ([themes/aurorae/DylanOS-Crimson/DylanOS-Crimsonrc](file:///home/dylan/DylanOS/themes/aurorae/DylanOS-Crimson/DylanOS-Crimsonrc)) como el tema GTK ([themes/gtk/DylanOS-Crimson/gtk-3.0/gtk.css](file:///home/dylan/DylanOS/themes/gtk/DylanOS-Crimson/gtk-3.0/gtk.css)):
 - Cumplen a la perfección con la colocación de controles a la izquierda (`close,minimize,maximize:menu`).
-- Emplean la paleta semáforo de Tahoe: `#FF5F57` (cerrar), `#FEBC2E` (minimizar), `#28C840` (maximizar).
+- Emplean la paleta semáforo de Crimson: `#FF5F57` (cerrar), `#FEBC2E` (minimizar), `#28C840` (maximizar).
 - Emplean `#0A0A0A` y acento `#DC143C`.
 - Poseen esquinas redondeadas en decoraciones de ventana con sombras volumétricas profundas (`box-shadow: 0 18px 44px alpha(#000000, 0.55)`).
 
@@ -140,7 +140,7 @@ Rectangle {
 
 ## 5. Especificación y Propuesta de Refactorización QML
 
-A continuación se detalla la reimplementación del bloque central de tarjetas y controles para [apps/dylanos-control-center/contents/ui/ControlCenterPanel.qml](file:///home/dylan/DylanOS/apps/dylanos-control-center/contents/ui/ControlCenterPanel.qml), aplicando el 100% de la estética Tahoe 26 combinada con los tokens de DylanOS Crimson:
+A continuación se detalla la reimplementación del bloque central de tarjetas y controles para [apps/dylanos-control-center/contents/ui/ControlCenterPanel.qml](file:///home/dylan/DylanOS/apps/dylanos-control-center/contents/ui/ControlCenterPanel.qml), aplicando el 100% de la estética Crimson combinada con los tokens de DylanOS Crimson:
 
 ### 5.1. Bloque de Tokens Estilísticos de Marca
 
@@ -154,10 +154,10 @@ readonly property color cLightGray:  "#B3B3B3"
 readonly property color cCardBorder: Qt.rgba(1, 1, 1, 0.08)
 ```
 
-### 5.2. Tarjeta de Activación Tahoe (Wi-Fi / Bluetooth)
+### 5.2. Tarjeta de Activación Crimson (Wi-Fi / Bluetooth)
 
 ```qml
-// Módulo de alternancia rápida estilo Tahoe 26
+// Módulo de alternancia rápida estilo Crimson
 Rectangle {
     Layout.fillWidth: true
     Layout.preferredHeight: 88
@@ -208,12 +208,12 @@ Rectangle {
 }
 ```
 
-### 5.3. Slider de Volumen / Brillo estilo Cápsula Tahoe 26
+### 5.3. Slider de Volumen / Brillo estilo Cápsula Crimson
 
 En lugar de un riel esquelético de 6px, se especifica la cápsula interactiva de 42px de alto con icono embebido:
 
 ```qml
-// Slider tipo cápsula interactiva Tahoe 26
+// Slider tipo cápsula interactiva Crimson
 QQC2.Slider {
     id: volumeSlider
     Layout.fillWidth: true

@@ -1,4 +1,4 @@
-# Diseño: DylanOS Tahoe
+# Diseño: DylanOS Crimson
 
 **Fecha:** 2026-10-03  
 **Estado:** propuesta para revisión  
@@ -6,7 +6,7 @@
 
 ## 1. Objetivo
 
-Crear una identidad visual propia para DylanOS inspirada en la experiencia visual de macOS Tahoe, sin copiar assets propietarios de Apple. La primera versión cubrirá escritorio KDE Plasma, aplicaciones GTK, decoración de ventanas, pantalla de inicio de sesión SDDM, GRUB y Plymouth.
+Crear una identidad visual propia para DylanOS inspirada en la experiencia visual de Crimson, sin copiar assets propietarios de Apple. La primera versión cubrirá escritorio KDE Plasma, aplicaciones GTK, decoración de ventanas, pantalla de inicio de sesión SDDM, GRUB y Plymouth.
 
 El resultado debe conservar la identidad de DylanOS, ser instalable desde la ISO, construible offline una vez que los assets libres estén vendoreados y mantener separadas las responsabilidades de branding, temas, configuración y construcción.
 
@@ -23,13 +23,13 @@ El resultado debe conservar la identidad de DylanOS, ser instalable desde la ISO
 
 ```text
 themes/
-├── plasma/DylanOS-Tahoe/        # Plasma desktop theme y SVGs
-├── aurorae/DylanOS-Tahoe/       # decoración de ventanas
-├── lookandfeel/DylanOS-Tahoe/   # paquete que integra la experiencia Plasma
+├── plasma/DylanOS-Crimson/        # Plasma desktop theme y SVGs
+├── aurorae/DylanOS-Crimson/       # decoración de ventanas
+├── lookandfeel/DylanOS-Crimson/   # paquete que integra la experiencia Plasma
 ├── colors/                      # esquemas Light y Dark
 ├── icons/WhiteSur-Dark/         # asset libre vendoreado + licencia
 ├── cursors/McMojave-Dark/       # asset libre vendoreado + licencia
-├── gtk/DylanOS-Tahoe/           # configuración GTK
+├── gtk/DylanOS-Crimson/           # configuración GTK
 ├── grub/DylanOS-Grub/           # tema de arranque GRUB
 ├── plymouth/DylanOS-Plymouth/   # splash Plymouth
 └── sddm/DylanOS-SDDM/           # evolución del tema existente

@@ -6,7 +6,7 @@
             }
         ],
         "Category": "Windows and Tasks",
-        "Description": "Muestra el nombre de la aplicación activa en la barra superior estilo macOS Tahoe",
+        "Description": "Muestra el nombre de la aplicación activa en la barra superior estilo Crimson",
         "Icon": "preferences-desktop-display",
         "Id": "com.dylanos.activeapp",
         "Name": "DylanOS Active App Title",

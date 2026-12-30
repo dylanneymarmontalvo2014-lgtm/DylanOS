@@ -10,7 +10,7 @@
  * ningún mecanismo nuevo.
  *
  * Ningún widget debe declarar un color literal: la auditoría
- * docs/auditoria-diseno-tahoe-crimson.md documentó la deriva cromática que
+ * docs/auditoria-diseno-crimson.md documentó la deriva cromática que
  * provoca tener valores sueltos (#e11d2e, #ff4d5a…) en lugar de los
  * oficiales de branding/colors/dylanos.conf.
  *

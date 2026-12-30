@@ -1,4 +1,5 @@
 import QtQuick
+import org.kde.plasma.core as PlasmaCore
 import "WidgetTokens.js" as Tokens
 
 /*
@@ -10,12 +11,11 @@ import "WidgetTokens.js" as Tokens
  */
 Item {
     id: header
-    SystemPalette { id: systemPalette; colorGroup: SystemPalette.Active }
 
     property string title: ""
     property string secondaryText: ""
-    property color textColor: systemPalette.text
-    property color secondaryColor: systemPalette.mid
+    property color textColor: PlasmaCore.Theme.textColor
+    property color secondaryColor: PlasmaCore.Theme.disabledTextColor
     property string actionIcon: ""
     property string actionTooltip: ""
 

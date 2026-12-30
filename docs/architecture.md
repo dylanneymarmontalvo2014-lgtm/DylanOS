@@ -13,27 +13,33 @@ la arquitectura **real** del repositorio tras la iteración de ingeniería de 20
    `dylanos-configuration` (centro de configuración único), `dylanos-app-center`,
    `dylanos-calculator`, `dylanos-spotlight`, `dylanos-installer`, `dylanos-process`
    (monitor real de procesos y recursos, con núcleo Rust y UI Qt6/QML propia) y
-   `dylanos-browser`, fork Gecko/Zen empaquetado
-   como navegador predeterminado a partir de un candidato local verificado.
-3. **Shell del escritorio (diseño Órbita)**: paneles Plasma generados por el layout del
-   look-and-feel (`org.dylanos.crimson`). Arriba no hay una barra sino islas sueltas: el
-   botón redondo del menú, la isla negra `com.dylanos.isla` (hora y música por MPRIS) y una
-   píldora a la derecha con `com.dylanos.search`, red, volumen, batería y
-   `com.dylanos.controlcenter`. Abajo, `com.dylanos.dock` como dock con zoom suave, la
-   papelera y la bandeja. El layout inicial solo añade el reloj en anillo
-   `com.dylanos.orbita` a la derecha del escritorio; el antiguo `com.dylanos.dashboard` permanece como fuente histórica,
-   pero staging lo elimina de la imagen. **DylanOS Widgets** añade widgets nativos
-   (`com.dylanos.widgets.{clock,calendar,weather}`) solo en sistema instalado: la
-   sesión live queda sin ninguno y, en el primer inicio de sesión de cada usuario,
-   `scripts/dylanos-widget-layout` crea una única vez Reloj y Calendario arriba y
-   Clima debajo a doble ancho. La decisión no puede vivir en `layout.js` (se ejecuta
-   también en live) ni en la imagen (el squashfs es el mismo). Ver [Widgets](widgets.md).
+   `dylanos-browser`, fork Gecko/Zen en desarrollo que puede empaquetarse
+   a partir de un candidato local verificado. Firefox ESR es el navegador predeterminado.
+3. **Shell del escritorio (diseño Crimson)**: paneles Plasma generados por el layout del
+   look-and-feel (`org.dylanos.crimson`). Arriba hay una barra continua con menú,
+   aplicación activa con Atajos, reloj compacto (`Mié, 25 de Dic · 21:42`) y bandeja.
+   La barra mide 26 px; a la derecha van batería, Bluetooth, red, volumen,
+   notificaciones y Centro de Control, en ese orden. Abajo,
+   `com.dylanos.dock` reúne las apps fijadas, un separador y la papelera con zoom suave.
+   El layout no añade accesos al escritorio. El antiguo `com.dylanos.dashboard`
+   permanece como fuente histórica, pero staging lo elimina de la imagen.
+   `scripts/dylanos-widget-layout` detecta el medio live y deja allí el escritorio
+   sin lanzadores; en el sistema instalado añade una vez por usuario los accesos
+   `com.dylanos.desktop-shortcuts`. La decisión ocurre al iniciar sesión porque
+   live e instalado comparten el mismo squashfs. Ver [Widgets](widgets.md).
    El Centro de Control integra notificaciones,
    interruptores y audio con datos locales/de Plasma. Ver [DylanOS Shell](dylanos-shell.md)
    y la [guía de uso](guia-de-uso.md) para disponibilidad y límites.
 4. **Identidad visual**: `branding/` + `themes/` (aurorae, SDDM, Plymouth, GRUB, GTK,
    color-schemes, look-and-feel) y **Crimson Glass**, coordinado sin daemon por
    DylanOS Configuration. Ver [Crimson Glass](crimson-glass.md).
+
+   Desde la versión 1.1, la identidad visual sigue el estilo **DylanOS Crimson**:
+   vidrio líquido con relleno translúcido, línea especular superior blanca
+   translúcida + filo crimson, esquinas grandes (20-26 px), botones semáforo
+   de 22 px y paneles más translúcidos (opacidad 0.88/0.72). Los assets se
+   regeneran con `python3 scripts/lib/generate-theme.py` y
+   `python3 scripts/gen-panel-background.py`.
 
 ## 2. Ventanas y KWin (ciclo de vida)
 
@@ -80,7 +86,7 @@ la arquitectura **real** del repositorio tras la iteración de ingeniería de 20
   (68 px) para que quede redondo; la isla del centro y la píldora se ajustan al contenido. El fondo en píldora sale de
   `scripts/gen-panel-background.py` (estilos DylanOS-Crimson y Crimson-Glass); Crimson
   Glass lo copia a la carpeta del usuario y solo cambia la opacidad del relleno.
-- **Dock inferior**: panel flotante `dodgewindows` centrado con el plasmoid `com.dylanos.dock`, la papelera y la bandeja del sistema (solo su flecha y los íconos de las apps; lo que ya está en la píldora de arriba va escondido). El applet usa `TaskManager.TasksModel`; al pasar el cursor agranda el icono enfocado y escala suavemente los dos vecinos a cada lado.
+- **Dock inferior**. Panel flotante centrado con ocultamiento inteligente y superficie Crimson Glass de Plasma. `com.dylanos.dock` usa `TaskManager.TasksModel` para agrupar ventanas, conserva los lanzadores fijados y cierra la fila con un separador y la papelera. El cursor amplía el icono centrado y sus vecinos sobre celdas de tamaño fijo. La bandeja del sistema se encuentra en la barra superior.
 
 ## 3. DylanOS Explorer (apps/dylanos-explorer)
 
@@ -228,16 +234,15 @@ de una sola app dejan el staging anterior desactualizado).
 procedencia del fork de Zen, sus parches y avisos MPL-2.0. El build de Gecko sigue
 siendo una fase explícita: `npm run build:linux -- candidate` crea
 `artifacts/phase-2/package` con un manifiesto determinista de identidad, commit y hashes.
-El build de la ISO no recompila Gecko dentro del chroot: exige ese candidato, verifica
+El build de la ISO no recompila Gecko dentro del chroot: si hay un candidato, verifica
 todos sus archivos, construye el paquete Debian con Debhelper y lo instala mediante APT.
 
 La selección inicial se expresa en dos niveles XDG: skel para cuentas nuevas y
 `/usr/share/applications/mimeapps.list` como default del sistema. Ambos asignan
 `text/html`, `x-scheme-handler/http` y `x-scheme-handler/https` a
-`org.dylanos.browser.desktop`. El staging no recorre hogares existentes ni ejecuta
-`xdg-settings`, por lo que una elección previa del usuario prevalece. Firefox ESR se
-elimina de la lista base y de chroots reanudados; continúa disponible para instalación
-voluntaria, pero no forma parte de la imagen.
+`firefox-esr.desktop`. El staging no recorre hogares existentes ni ejecuta
+`xdg-settings`, por lo que una elección previa del usuario prevalece. Firefox ESR
+forma parte de la imagen mientras DylanOS Browser siga en desarrollo.
 
 Para un checkout de trabajo ligero con Git partial clone, excluye ese árbol así:
 

@@ -25,15 +25,13 @@ técnica viva: `docs/architecture.md`. Este archivo es el índice operativo de r
   efímero y lo entrega al backend por un canal heredado; toda operación POST exige
   `Authorization: Bearer <token>`. No habilitar endpoints mutantes sin este canal ni
   reutilizar un backend ajeno que ya ocupe el puerto 8088.
-- **DylanOS Browser es obligatorio para toda ISO/release**: `scripts/build.sh` falla
-  si falta el payload candidate verificado; CI/release deben generar ese payload,
-  instalarlo desde el paquete `.deb` y purgar Firefox ESR. Los defaults de sistema
-  y skel usan siempre `org.dylanos.browser.desktop`.
+- **Firefox ESR es el navegador predeterminado temporal**: se instala en la ISO y los
+  defaults de sistema y skel usan `firefox-esr.desktop`. DylanOS Browser sigue en
+  desarrollo; si hay un payload candidate, `scripts/build.sh` lo verifica y empaqueta.
 - **Una sola app por función**: sin kcalc (la oficial es `calculator`), sin
   VSCodium (el editor es Visual Studio Code, paquete `code`, repo apt oficial de Microsoft),
   sin Konsole (la terminal oficial es `dylanos-console`, basada en Kitty) y sin
-  `plasma-systemmonitor` (el monitor oficial es `dylanos-process`). El navegador
-  oficial es `dylanos-browser`; Firefox ESR no se envía en la ISO 1.1 pre-beta.
+  `plasma-systemmonitor` (el monitor oficial es `dylanos-process`).
 - **El Login Manager publica datos personales con acceso mínimo**: el catálogo
   instalado vive en `/usr/share/dylanos/login-manager/catalog/catalogo.json`.
 - **Las fotos publicadas por Login Manager no son públicas**: usan directorio `0750`,
@@ -62,6 +60,20 @@ técnica viva: `docs/architecture.md`. Este archivo es el índice operativo de r
 - DYLANOS_RED=#DC143C · BLACK=#0A0A0A · WHITE=#FFFFFF · GRAY=#1A1A1A · LIGHT_GRAY=#B3B3B3
 - Gradientes UI: primary `#e81740→#ad0a2a`, hover `#ff2a54→#c90e33`, down `#9c0b28→#7a051d`.
 - "Liquid glass": bordes `#ff5274`/`#2e2736`, línea especular superior blanca translúcida.
+
+## Estilo Crimson (modernización 1.1)
+
+El escritorio DylanOS ha sido modernizado con inspiración en macOS:
+- **Vidrio líquido**: paneles, dock y decoración de ventanas con relleno translúcido, línea especular superior blanca translúcida + filo crimson, bordes finos en crimson (#DC143C) y blur de compositor (Crimson Glass).
+- **Esquinas grandes**: radio 20-26 px en marcos de ventana y paneles (era 12-18 px).
+- **Botones semáforo Crimson**: círculos de 22 px (era 18 px), colores suaves, trazos más gruesos al pulsar.
+- **Paneles más translúcidos**: opacidad 0.88/0.72 (era 0.96/0.82), sombra más suave (0.22 vs 0.30).
+- **Dock**: degradado oscuro translúcido, borde blanco translúcido, doble línea especular (blanco + crimson) en el borde superior.
+- **Esquema de color**: negros más profundos (18,18,22 / 26,26,30), vínculo azul más vivo (130,180,255), hover de acento #FF2A54.
+- **GTK**: ventanas 16 px de radio, headerbars 52 px con radio superior, botones 34 px y radio 10 px, entradas 10 px, popovers 16 px, pestañas 10 px, scrollbars más grandes.
+- **Diseño Órbita**: islas superiores de 52 px (era 48 px), dock inferior de 124 px (era 118 px), gridUnit por defecto 20.
+- **Wallpapers**: capas de colinas translúcidas con acento crimson tenue en la parte superior.
+- **Plasmoids**: isla y orbita con bordes más definidos y fondos más translúcidos.
 
 ## Reglas de ventanas y QML (lecciones de la 1.0 beta)
 
@@ -112,9 +124,8 @@ técnica viva: `docs/architecture.md`. Este archivo es el índice operativo de r
   todavía. QA: `scripts/tests/test_welcome.py`; detalles en su README.
 - `apps/dylanos-browser/` — **DylanOS Browser en desarrollo**: fork vendorizado de
   Zen/Gecko. `npm run build:linux -- candidate` genera un payload ignorado con inventario
-  SHA-256; `scripts/build.sh` lo exige, vuelve a verificarlo, construye el `.deb` dentro
-  del chroot y lo instala. Desktop ID `org.dylanos.browser.desktop`; HTTP/HTTPS/HTML
-  apuntan a él solo en defaults de sistema/skel, nunca sobre preferencias existentes.
+  SHA-256; cuando está presente, `scripts/build.sh` lo verifica, construye el `.deb`
+  dentro del chroot y lo instala. Desktop ID `org.dylanos.browser.desktop`.
 - `apps/dylanos-process/` — monitor nativo de procesos/recursos, integrado en build y staging.
 - `apps/com.dylanos.dashboard/` — plasmoid histórico; staging lo elimina y no se incluye en el layout actual.
 - `apps/com.dylanos.dock/`, `apps/com.dylanos.activeapp/`, `apps/com.dylanos.search/`,
@@ -136,13 +147,12 @@ técnica viva: `docs/architecture.md`. Este archivo es el índice operativo de r
   `apps/dylanos-widgets-disk/`, `apps/dylanos-widgets-updates/`,
   `apps/dylanos-widgets-info/`, `apps/dylanos-widgets-nextevent/`
   — **DylanOS Widgets**: los 20 plasmoides del escritorio
-  (`com.dylanos.widgets.*`). Reloj, Calendario y Clima son los tres del layout
-  inicial. Cada uno es autocontenido y lleva su copia de
+  (`com.dylanos.widgets.*`). Cada uno es autocontenido y lleva su copia de
   `apps/dylanos-widgets-lib/` (tokens, datos, calculadora, `WidgetCard`,
   `WidgetHeader`, `WidgetShell`, `WidgetMeter`); `test_widgets.py` exige que las
   copias no diverjan y que ningún widget declare colores fuera de los tokens. El
-  layout por defecto NO se crea desde `layout.js`: lo aplica una sola vez
-  `scripts/dylanos-widget-layout` en sistema instalado (en live no pone nada).
+  layout por defecto NO se crea desde `layout.js`: `scripts/dylanos-widget-layout`
+  añade los accesos del escritorio una vez por usuario instalado; en live no pone nada.
   `apps/dylanos-widgets-lib/` — librería común (JS `pragma library`, mismo patrón
   que `PomodoroClock.js`; un singleton QML exigiría import path real).
   `apps/dylanos-widgets/` — **Galería de Widgets** (`dylanos-widgets`), app QML
@@ -152,6 +162,17 @@ técnica viva: `docs/architecture.md`. Este archivo es el índice operativo de r
   Límites declarados en el widget, nunca datos simulados: Clima sin proveedor -
   Portapapeles sin historial (xclip va en el perfil) y Próximo evento leyendo un
   `.ics` local (la imagen no trae calendario de sistema).
+- `apps/dylanos-control-center-app/` — **Centro de Control nativo** (`dylanos-control-center`,
+  `org.dylanos.controlcenter`): emergente del icono de la barra. React en `QJSEngine` pintado
+  con el `SceneWidget` de Welcome (CMake compila `apps/dylanos-welcome/shell/`, NO se copia)
+  + núcleo Rust sin dependencias con datos y acciones reales (nmcli, bluetoothctl, pactl,
+  PowerDevil/brightnessctl, playerctl, plasmanotifyrc). Instancia única: relanzarlo la cierra;
+  el plasmoid `com.dylanos.controlcenter` lo lanza y solo usa su desplegable QML si falta el
+  binario. Ajustes siempre vía `dylanos-configuration --page …`. Su paleta sigue el color de
+  énfasis de `kdeglobals [General] AccentColor` (el mismo que System.accent en
+  Personalización; crimson de fábrica si no existe); los botones circulares usan una capa
+  base casi transparente para que se note el blur detrás. `prototipos/` son maquetas
+  HTML con datos simulados y no se instalan. QA: `test_control_center.py`; detalles en su README.
 - `apps/dylanos-explorer/` — **DylanOS Explorer**: KIO real (KDirLister, KFilePlacesModel,
   FileUndoManager, OpenUrlJob) + operaciones reales en FileOperations (crear archivo y
   carpeta, renombrar, copiar/mover con progreso, papelera/restore/vaciar). Tests reales
@@ -288,12 +309,13 @@ DYLANOS_PYTHON=/tmp/opencode/venv/bin/python bash scripts/check.sh
 
 ## Empaquetado
 
-- DylanOS Browser: producir primero el candidato real con
-  `cd apps/dylanos-browser && npm run build:linux -- candidate`. El build ISO valida
+- DylanOS Browser: si se genera un candidato real con
+  `cd apps/dylanos-browser && npm run build:linux -- candidate`, el build ISO valida
   `artifacts/phase-2/package/payload-manifest.json`, copia el payload al chroot,
   ejecuta `dpkg-buildpackage` y lo instala por APT. Puede usarse otro payload mediante
-  `DYLANOS_BROWSER_ARTIFACT=/ruta/package`; si falta o cambia un hash, el build falla
-  antes del frontend del instalador. `source.lock.json` conserva `unpublished` hasta
+  `DYLANOS_BROWSER_ARTIFACT=/ruta/package`; si se solicita explícitamente y falta, o
+  si cambia un hash, el build falla antes del frontend del instalador. Firefox ESR
+  permanece instalado y predeterminado. `source.lock.json` conserva `unpublished` hasta
   que exista una URL fuente pública autorizada; no inventarla para builds locales.
 - Visual Studio Code: paquete `code` del repo oficial `packages.microsoft.com/repos/vscode`
   (`packages/development/setup-repos.sh`, idempotente, borra restos de VSCodium). El
@@ -302,7 +324,7 @@ DYLANOS_PYTHON=/tmp/opencode/venv/bin/python bash scripts/check.sh
   paquete NO es el nombre del .desktop) y fijarlo deja el icono del dock roto.
   Licencia del binario: la de Microsoft; documentada en `docs/licenses/assets.md`.
 - build.sh purga al final: `-dev` exclusivos, `dolphin`, `dolphin-plugins`, `kcalc`,
-  `konsole`, `firefox-esr`, `codium` (chroots reutilizados). KF5/KWallet quedan según
+  `konsole`, `codium` (chroots reutilizados). KF5/KWallet quedan según
   dependencias reales.
 - Ejecutar `./scripts/build.sh` sin `sudo`: compila el frontend como el usuario actual y
   eleva privilegios internamente para el chroot. Si `work/chroot` existe, usar `--resume`.

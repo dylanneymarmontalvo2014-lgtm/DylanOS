@@ -4,7 +4,7 @@ El instalador se distribuye como una ventana Qt WebEngine propia que carga el fr
 
 ## Iniciar y compilar el frontend
 
-En el ISO, inicia el acceso «Instalar DylanOS» o ejecuta:
+En el ISO, inicia «Instalar DylanOS» desde el menú de aplicaciones o ejecuta:
 
 ```sh
 dylanos-installer

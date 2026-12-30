@@ -16,10 +16,11 @@ Este directorio reúne la documentación activa y útil del proyecto DylanOS Cri
 - [apps/dylanos-app-center/README.md](../apps/dylanos-app-center/README.md): enumeración y lanzamiento de aplicaciones.
 - [apps/dylanos-store/README.md](../apps/dylanos-store/README.md): uso vigente de la tienda y dependencias de sus operaciones.
 - [apps/calculator/README.md](../apps/calculator/README.md): uso y punto de entrada de Calculator.
-- [apps/dylanos-browser/README.md](../apps/dylanos-browser/README.md): procedencia, empaquetado y estado de DylanOS Browser (obligatorio en release, integrado al build/ISO).
+- [apps/dylanos-browser/README.md](../apps/dylanos-browser/README.md): procedencia y empaquetado opcional del candidato de DylanOS Browser.
 - [apps/dylanos-process/README.dylanos.md](../apps/dylanos-process/README.dylanos.md): integración y seguridad de DylanOS Process.
 - [apps/com.dylanos.dashboard/README.md](../archive/com.dylanos.dashboard/README.md): tarjetas de reloj, métricas, medios, calendario, recordatorios y enfoque del widget. (Histórico, no se envía en el ISO)
 - [apps/dylanos-control-center/README.md](../apps/dylanos-control-center/README.md): funciones, servicios requeridos y QA del centro de control.
+- [apps/dylanos-control-center-app/README.md](../apps/dylanos-control-center-app/README.md): centro de control nativo (React + Rust + Qt), datos reales y QA.
 - [apps/com.dylanos.activeapp/README.md](../apps/com.dylanos.activeapp/README.md): plasmoid de aplicación activa.
 - [apps/com.dylanos.search/README.md](../apps/com.dylanos.search/README.md): botón de búsqueda de Spotlight.
 - [apps/com.dylanos.dock/README.md](../apps/com.dylanos.dock/README.md): configuración y zoom progresivo del dock predeterminado.
@@ -56,7 +57,7 @@ históricos completos.
 - [roadmap.md](roadmap.md): hoja de ruta y evolución del sistema.
 - [contributing.md](contributing.md): flujo de colaboración y estándares.
 - [auditoria-boot-hang-initramfs.md](auditoria-boot-hang-initramfs.md): informe histórico de boot y initramfs.
-- [auditoria-diseno-tahoe-crimson.md](auditoria-diseno-tahoe-crimson.md): referencia histórica de diseño.
+- [auditoria-diseno-crimson.md](auditoria-diseno-crimson.md): referencia histórica de diseño.
 - [auditoria-escritorio-2026-10-11.md](auditoria-escritorio-2026-10-11.md): informe de escritorio y ajustes visuales.
 - [solucion-boot-hang-y-grub.md](solucion-boot-hang-y-grub.md): documentación técnica sobre arranque y GRUB.
 - [correcciones-live-x11-instalador-appcenter-2026-10-13.md](correcciones-live-x11-instalador-appcenter-2026-10-13.md): correcciones y ajustes de la live session.

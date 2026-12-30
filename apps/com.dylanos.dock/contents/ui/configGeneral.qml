@@ -88,9 +88,16 @@ Kirigami.FormLayout {
         to: 64
     }
 
+    QQC2.Label {
+        Kirigami.FormData.label: "Material del panel:"
+        text: "En el dock inferior, el vidrio nativo se configura en Personalización → Crimson Glass."
+        wrapMode: Text.Wrap
+        Layout.fillWidth: true
+    }
+
     QQC2.Slider {
         id: opacityField
-        Kirigami.FormData.label: "Opacidad del fondo:"
+        Kirigami.FormData.label: "Opacidad del widget independiente:"
         from: 0.0
         to: 1.0
         stepSize: 0.05
@@ -98,7 +105,7 @@ Kirigami.FormLayout {
 
     QQC2.SpinBox {
         id: radiusField
-        Kirigami.FormData.label: "Radio de esquina:"
+        Kirigami.FormData.label: "Radio del widget independiente:"
         from: 0
         to: 48
     }

@@ -25,7 +25,7 @@ Item {
         focused: trash.activeFocus
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 16
+        anchors.bottomMargin: dockRow.iconBottomMargin
     }
 
     PlasmaComponents3.ToolTip {

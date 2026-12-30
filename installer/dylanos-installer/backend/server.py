@@ -1246,7 +1246,7 @@ def target_iot_profile_enabled(target=Path("/target")):
 
 
 def remove_live_installer_shortcuts(username, target=Path("/target")):
-    """Retira el acceso al instalador que el escritorio live deja en skel.
+    """Retira accesos al instalador heredados de imágenes anteriores.
 
     El lanzador «Instalar DylanOS» solo tiene sentido en la sesión live. En el
     sistema instalado confundiría (la instalación ya está hecha) y podría

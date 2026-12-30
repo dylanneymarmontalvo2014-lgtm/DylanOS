@@ -77,6 +77,8 @@ PlasmoidItem {
             anchors.rightMargin: -12
             radius: height / 2
             color: root.fondo
+            border.color: Qt.rgba(1, 1, 1, 0.10)
+            border.width: 1
         }
 
         RowLayout {

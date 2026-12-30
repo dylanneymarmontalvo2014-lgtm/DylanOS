@@ -4,6 +4,7 @@ import org.kde.plasma.plasmoid
 import org.kde.kirigami as Kirigami
 import QtQuick.Controls as QQC2
 import org.kde.notificationmanager as NotificationManager
+import org.kde.plasma.plasma5support as P5Support
 
 /*
  * DylanOS Control Center — replicado del preview controlcenter_preview.png.
@@ -27,9 +28,34 @@ PlasmoidItem {
 
     preferredRepresentation: compactRepresentation
 
+    // El Centro de Control nativo (apps/dylanos-control-center-app) sustituye al
+    // desplegable QML cuando está instalado; una segunda pulsación lo cierra.
+    property bool nativeAvailable: false
+    readonly property string nativeProbe: "test -x /usr/bin/dylanos-control-center && echo si"
+    P5Support.DataSource {
+        id: launcher
+        engine: "executable"
+        connectedSources: []
+        onNewData: (sourceName, data) => {
+            disconnectSource(sourceName)
+            if (sourceName === root.nativeProbe)
+                root.nativeAvailable = (data.stdout || "").trim() === "si"
+        }
+    }
+    function activate() {
+        if (nativeAvailable)
+            // Fuente única por pulsación: la anterior sigue conectada mientras la ventana vive.
+            launcher.connectSource("dylanos-control-center # " + Date.now())
+        else
+            root.expanded = !root.expanded
+    }
+
     // Do not poll audio/network/appearance while the popover is closed.
     onExpandedChanged: SystemStatus.setMonitoringActive(root.expanded)
-    Component.onCompleted: SystemStatus.setMonitoringActive(root.expanded)
+    Component.onCompleted: {
+        SystemStatus.setMonitoringActive(root.expanded)
+        launcher.connectSource(nativeProbe)
+    }
 
     compactRepresentation: Item {
         // Mismo paso que los iconos de la bandeja (referencia: 30 px).
@@ -83,7 +109,7 @@ PlasmoidItem {
             cursorShape: Qt.PointingHandCursor
             Accessible.role: Accessible.Button
             Accessible.name: root.notificationCount > 0 ? "Centro de control, " + root.notificationCount + " notificaciones" : "Abrir centro de control"
-            onClicked: root.expanded = !root.expanded
+            onClicked: root.activate()
         }
     }
 
