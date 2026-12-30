@@ -2,7 +2,9 @@
 """Actualiza una vez por usuario el escritorio a la columna Crimson.
 
 Conserva los widgets personales y añade las tres tarjetas a la derecha.
-La sesión live no recibe este layout.
+La sesión live no recibe widgets ni accesos normales: en su lugar, en el
+mismo sitio donde vive el widget de accesos (la papelera incluida), se
+coloca un único acceso que abre el instalador de DylanOS.
 """
 import argparse
 import json
@@ -189,6 +191,66 @@ guardarCajas();
 """.replace("DEFAULTS",defaults).replace("FALLBACK_HEIGHT",fallback_height).replace("REMOVE_OLD",remove_old)
 
 
+def build_live_script(screen_height):
+    """Escritorio live: sin widgets ni accesos normales, solo el instalador.
+
+    Coloca `com.dylanos.desktop-shortcuts` en la misma caja que usa el
+    escritorio instalado (donde vive la papelera) pero con `modoLive=true`,
+    config que el propio QML lee para mostrar únicamente el acceso al
+    instalador en lugar de los cuatro accesos habituales.
+    """
+    fallback_height = str(int(screen_height))
+    return """var d=desktops();
+var desk=null;
+for(var i=0; i<d.length; i++) {
+  if(d[i].screen===0) { desk=d[i]; break; }
+}
+if(!desk && d.length) desk=d[0];
+if(!desk) throw new Error('Escritorio no disponible');
+var geometry=screenGeometry(desk.screen<0?0:desk.screen);
+var sw=Math.max(320,geometry.width||1366);
+var sh=Math.max(420,geometry.height||FALLBACK_HEIGHT);
+var celda=16, origenY=0;
+var ps=(typeof panels==='function')?panels():[];
+for(var q=0;q<ps.length;q++)
+  if(ps[q].location==='top') origenY=Math.max(origenY,ps[q].height);
+var cajas=[];
+function colocar(tipo,x,y,w,h){
+  var ry=y-origenY;
+  var ax=Math.round(x/celda)*celda, ay=Math.round(ry/celda)*celda;
+  var aw=Math.max(celda,Math.round((x+w)/celda)*celda-ax);
+  var ah=Math.max(celda,Math.round((ry+h)/celda)*celda-ay);
+  var widget=desk.addWidget(tipo,ax,ay,aw,ah);
+  if(!widget) throw new Error('No se pudo añadir '+tipo);
+  widget.currentConfigGroup=['General'];
+  if(typeof widget.writeConfig==='function')
+    widget.writeConfig('designRect',[x-ax,y-(ay+origenY),w,h,aw,ah].map(Math.round).join(','));
+  if(widget.id!==undefined) cajas.push('Applet-'+widget.id+':'+[ax,ay,aw,ah,0].join(','));
+  return widget;
+}
+function guardarCajas(){
+  if(!cajas.length || typeof desk.writeConfig!=='function') return;
+  desk.currentConfigGroup=[];
+  var claves=['ItemGeometries-'+sw+'x'+sh,'ItemGeometriesHorizontal'];
+  for(var c=0;c<claves.length;c++){
+    var nuevas=cajas.map(function(e){return e.split(':')[0];});
+    var previas=String(desk.readConfig(claves[c])||'').split(';').filter(function(e){
+      return e.length>0 && nuevas.indexOf(e.split(':')[0])<0;
+    });
+    desk.writeConfig(claves[c],previas.concat(cajas).join(';')+';');
+  }
+}
+var escala=Math.max(0.4,Math.min(2,Math.min(sw/1920,sh/1080)));
+function r(v){return Math.round(v*escala);}
+if(desk.widgets('com.dylanos.desktop-shortcuts').length===0){
+  var widget=colocar('com.dylanos.desktop-shortcuts',r(40),r(42),r(128),Math.min(r(472),sh-r(42)-r(120)));
+  widget.currentConfigGroup=['General'];
+  if(typeof widget.writeConfig==='function') widget.writeConfig('modoLive',true);
+}
+guardarCajas();
+""".replace("FALLBACK_HEIGHT",fallback_height)
+
+
 def state_dir():
     base = os.environ.get("XDG_STATE_HOME")
     if base:
@@ -211,13 +273,17 @@ def has_marker():
     return marker_version() == 3
 
 
-def write_marker(screen_height):
+def write_marker(screen_height, live=False):
     target = marker_path()
     target.parent.mkdir(parents=True, exist_ok=True)
+    widgets = ["com.dylanos.desktop-shortcuts"]
+    if not live:
+        widgets += [kind for kind, _ in DEFAULT_LAYOUT]
     target.write_text(json.dumps({
         "version": 3,
         "screenHeight": int(screen_height),
-        "widgets": ["com.dylanos.desktop-shortcuts"] + [kind for kind, _ in DEFAULT_LAYOUT],
+        "live": live,
+        "widgets": widgets,
     }, indent=2) + "\n", encoding="utf-8")
 
 
@@ -290,11 +356,19 @@ def main(argv=None):
     if not args.apply:
         parser.error("se requiere --apply o --print-layout")
 
-    if is_live_session():
-        return 0
-
     if has_marker():
         print("El layout ya se aplicó a este usuario; nada que hacer.",
+              file=sys.stderr)
+        return 0
+
+    if is_live_session():
+        ok, output = apply_when_ready(build_live_script(height))
+        if not ok:
+            print("No se pudo aplicar el acceso al instalador: %s" % output,
+                  file=sys.stderr)
+            return 2
+        write_marker(height, live=True)
+        print("Acceso al instalador aplicado en el escritorio live.",
               file=sys.stderr)
         return 0
 

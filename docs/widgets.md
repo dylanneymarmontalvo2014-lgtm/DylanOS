@@ -7,8 +7,11 @@ ni un proceso propio. La auditoría y las decisiones de arquitectura están en
 
 ## Regla de visibilidad: Live USB frente a sistema instalado
 
-- **Sesión live (USB, sin instalar): cero widgets.** El escritorio queda
-  limpio.
+- **Sesión live (USB, sin instalar): cero widgets y cero accesos normales**
+  (ni DylanOS Welcome arranca). En el lugar donde vive el widget de accesos
+  (`com.dylanos.desktop-shortcuts`, el mismo sitio que ocupa la papelera en
+  el sistema instalado) aparece un único acceso que abre el instalador de
+  DylanOS (`dylanos-installer`).
 - **Sistema instalado, primer inicio de sesión de cada usuario: exactamente
   tres widgets**, una sola vez:
 
@@ -31,13 +34,15 @@ el squashfs es el mismo en ambos casos, así que un marcador en la imagen
 tampoco serviría. La decisión se toma en tiempo de sesión, en
 `/usr/lib/dylanos/dylanos-widget-layout`:
 
-1. si existe el medio live (`/run/live/medium` o
-   `/lib/live/mount/medium`, las mismas rutas que usa el instalador) → sale
-   sin hacer nada;
-2. si el usuario ya tiene la marca en
+1. si el usuario ya tiene la marca en
    `~/.local/state/dylanos/widgets/layout-applied.json` → sale;
-3. si no, crea los tres widgets vía `org.kde.PlasmaShell.evaluateScript` con
-   `addWidget(tipo, x, y, w, h)` y escribe la marca.
+2. si existe el medio live (`/run/live/medium` o
+   `/lib/live/mount/medium`, las mismas rutas que usa el instalador) → coloca
+   solo `com.dylanos.desktop-shortcuts` con `modoLive=true` (el QML muestra
+   entonces únicamente el acceso al instalador) y escribe la marca;
+3. si no, crea los tres widgets y los accesos normales vía
+   `org.kde.PlasmaShell.evaluateScript` con `addWidget(tipo, x, y, w, h)` y
+   escribe la marca.
 
 El autostart `org.dylanos.widgets.desktop` lo ejecuta con
 `X-KDE-autostart-after=panel`. Si `plasmashell` no responde, **no** se escribe

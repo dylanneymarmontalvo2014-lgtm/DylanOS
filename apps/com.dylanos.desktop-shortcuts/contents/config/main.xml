@@ -13,5 +13,10 @@
         <entry name="designRect" type="String">
             <default></default>
         </entry>
+        <!-- Escritorio live: oculta los accesos normales y muestra solo el
+             acceso al instalador, escrito por dylanos-widget-layout. -->
+        <entry name="modoLive" type="Bool">
+            <default>false</default>
+        </entry>
     </group>
 </kcfg>

@@ -23,10 +23,14 @@ la arquitectura **real** del repositorio tras la iteración de ingeniería de 20
    `com.dylanos.dock` reúne las apps fijadas, un separador y la papelera con zoom suave.
    El layout no añade accesos al escritorio. El antiguo `com.dylanos.dashboard`
    permanece como fuente histórica, pero staging lo elimina de la imagen.
-   `scripts/dylanos-widget-layout` detecta el medio live y deja allí el escritorio
-   sin lanzadores; en el sistema instalado añade una vez por usuario los accesos
-   `com.dylanos.desktop-shortcuts`. La decisión ocurre al iniciar sesión porque
-   live e instalado comparten el mismo squashfs. Ver [Widgets](widgets.md).
+   `scripts/dylanos-widget-layout` detecta el medio live: allí no añade widgets ni
+   los accesos normales (ni DylanOS Welcome arranca), y en el lugar donde vive
+   `com.dylanos.desktop-shortcuts` coloca ese mismo applet con `modoLive=true`,
+   que muestra solo el acceso «Instalar DylanOS» (`dylanos-installer`). En el
+   sistema instalado añade una vez por usuario los widgets y los accesos
+   normales (incluida la papelera), y no ofrece ese acceso al instalador. La
+   decisión ocurre al iniciar sesión porque live e instalado comparten el
+   mismo squashfs. Ver [Widgets](widgets.md).
    El Centro de Control integra notificaciones,
    interruptores y audio con datos locales/de Plasma. Ver [DylanOS Shell](dylanos-shell.md)
    y la [guía de uso](guia-de-uso.md) para disponibilidad y límites.

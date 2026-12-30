@@ -39,6 +39,11 @@ fn os_release(key: &str) -> Option<String> {
     })
 }
 
+/// True si la sesión arrancó desde el medio live (lo purga el instalador).
+pub fn is_live() -> bool {
+    std::path::Path::new("/run/live/medium").exists()
+}
+
 pub fn system_json() -> String {
     let kdeglobals = config_dir()
         .and_then(|c| std::fs::read_to_string(c.join("kdeglobals")).ok())
@@ -56,7 +61,7 @@ pub fn system_json() -> String {
         .with("user", Json::opt(user))
         .with("hostname", Json::opt(hostname))
         .with("session", Json::opt(std::env::var("XDG_SESSION_TYPE").ok()))
-        .with("live", Json::Bool(std::path::Path::new("/run/live/medium").exists()))
+        .with("live", Json::Bool(is_live()))
         .with("colorScheme", Json::opt(scheme.clone()))
         .with(
             "appearance",

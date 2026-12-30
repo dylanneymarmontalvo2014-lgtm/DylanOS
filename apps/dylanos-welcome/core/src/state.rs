@@ -4,7 +4,7 @@
 //! preferencias viven en `welcome.state` (clave=valor).
 
 use crate::json::Json;
-use crate::system::state_dir;
+use crate::system::{is_live, state_dir};
 use std::collections::BTreeMap;
 
 fn read_map() -> BTreeMap<String, String> {
@@ -49,8 +49,12 @@ pub fn mark_seen() -> Result<(), String> {
 }
 
 /// ¿Debe abrirse en el arranque de sesión? Una vez vista, solo si el usuario
-/// pidió mantenerla (`show_at_login=1`).
+/// pidió mantenerla (`show_at_login=1`). En la sesión live no se muestra
+/// nunca: el escritorio de vista previa no incluye Welcome.
 pub fn should_run_at_login() -> bool {
+    if is_live() {
+        return false;
+    }
     let seen = state_dir().map(|d| d.join("welcome-seen").exists()).unwrap_or(false);
     !seen || read_map().get("show_at_login").map(|v| v == "1").unwrap_or(false)
 }

@@ -10,6 +10,20 @@ PlasmoidItem {
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
     preferredRepresentation: fullRepresentation
 
+    // En la sesión live, dylanos-widget-layout escribe modoLive=true: el
+    // escritorio de vista previa no lleva accesos normales, solo el
+    // instalador, en el mismo lugar donde vive la papelera.
+    readonly property var elementos: Plasmoid.configuration.modoLive
+        ? [
+            { nombre: "Instalar\nDylanOS", icono: "distributor-logo-dylanos", comando: "dylanos-installer" }
+          ]
+        : [
+            { nombre: "Carpeta\npersonal", icono: "folder-home", comando: "dylanos-explorer" },
+            { nombre: "Papelera", icono: "user-trash", comando: "dylanos-explorer --path trash:/" },
+            { nombre: "Tienda\nDylanOS", icono: "dylanos-store", comando: "gtk-launch org.dylanos.store.desktop" },
+            { nombre: "Configuración", icono: "dylanos-configuration", comando: "dylanos-configuration" }
+          ]
+
     P5Support.DataSource {
         id: launcher
         engine: "executable"
@@ -46,12 +60,7 @@ PlasmoidItem {
                 transform: Translate { id: desplazamiento; x: -96 }
 
                 Repeater {
-                    model: [
-                        { nombre: "Carpeta\npersonal", icono: "folder-home", comando: "dylanos-explorer" },
-                        { nombre: "Papelera", icono: "user-trash", comando: "dylanos-explorer --path trash:/" },
-                        { nombre: "Tienda\nDylanOS", icono: "dylanos-store", comando: "gtk-launch org.dylanos.store.desktop" },
-                        { nombre: "Configuración", icono: "dylanos-configuration", comando: "dylanos-configuration" }
-                    ]
+                    model: root.elementos
                     delegate: Item {
                         required property var modelData
                         width: accesos.width

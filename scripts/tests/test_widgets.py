@@ -6,8 +6,9 @@ silencio:
   - el catálogo debe tener al menos 20 widgets con contrato completo;
   - la retícula debe producir el Clima con exactamente el doble de ancho y
     la misma altura que un widget normal;
-  - el layout por defecto solo puede aplicarse en sistema instalado, nunca
-    en la sesión live, y solo una vez por usuario.
+  - el layout por defecto (widgets + accesos normales) solo puede aplicarse
+    en sistema instalado, nunca en la sesión live, y solo una vez por
+    usuario; en live solo se coloca el acceso al instalador.
 
 La librería JS se ejecuta con `node` (mismo enfoque que test_desktop.py con
 el layout de Plasma) para no validar solo la sintaxis: se comprueba el
@@ -296,6 +297,46 @@ console.log(JSON.stringify(added[0]));
                 self.assertEqual((x, y, w), (r(40), r(42), r(128)))
                 self.assertEqual(h, min(r(472), height - y - r(120)))
 
+    def test_live_script_places_installer_shortcut_where_the_normal_ones_sit(self):
+        """El acceso al instalador en live va en la misma caja que los accesos normales."""
+        harness = """
+const [script, screenHeight] = process.argv.slice(1);
+const added = [];
+global.desktops = () => [{
+  screen: 0, widgets: () => [],
+  addWidget: (...args) => {
+    const entry = args.slice();
+    added.push(entry);
+    const configs = {};
+    return {
+      writeConfig: (key, value) => { configs[key] = value; entry.push([key, value]); },
+      get id() { return 1; },
+    };
+  }
+}];
+global.panels = () => [{location: 'top', height: 26}];
+global.screenGeometry = () => ({width: 1366, height: Number(screenHeight)});
+eval(script);
+console.log(JSON.stringify(added));
+"""
+        for height in (600, 768, 1080, 2160):
+            with self.subTest(height=height):
+                result = subprocess.run(
+                    ["node", "-e", harness, layout.build_live_script(height),
+                     str(height)], capture_output=True, text=True, check=True)
+                added = json.loads(result.stdout)
+                self.assertEqual(len(added), 1, "live solo añade el widget de accesos")
+                kind, ax, ay, aw, ah, design_pair, modo_pair = added[0]
+                self.assertEqual(kind, "com.dylanos.desktop-shortcuts")
+                self.assertEqual(design_pair[0], "designRect")
+                dx, dy, w, h = map(int, design_pair[1].split(",")[:4])
+                x, y = ax + dx, ay + 26 + dy
+                s = layout.reference_scale(1366, height)
+                r = lambda v: math.floor(v * s + 0.5)
+                self.assertEqual((x, y, w), (r(40), r(42), r(128)))
+                self.assertEqual(h, min(r(472), height - y - r(120)))
+                self.assertEqual(modo_pair, ["modoLive", True])
+
     def test_shortcuts_use_larger_icons_with_scaled_geometry(self):
         qml = (ROOT / "apps/com.dylanos.desktop-shortcuts/contents/ui/main.qml").read_text()
         self.assertIn("implicitWidth: 128", qml)
@@ -401,7 +442,7 @@ class LiveDetectionTest(unittest.TestCase):
 
 
 class DefaultLayoutApplicationTest(unittest.TestCase):
-    """El layout no debe aplicarse en live ni dos veces al mismo usuario."""
+    """El layout completo no se aplica en live, ni dos veces al mismo usuario."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -424,7 +465,8 @@ class DefaultLayoutApplicationTest(unittest.TestCase):
         self.assertNotIn("skel", str(marker))
         self.assertFalse(layout.has_marker())
 
-    def test_live_session_does_not_write_any_marker(self):
+    def test_live_session_only_applies_installer_shortcut(self):
+        """En live no debe haber widgets ni accesos normales, solo el instalador."""
         calls = []
 
         def fake_eval(script, timeout=10):
@@ -442,8 +484,14 @@ class DefaultLayoutApplicationTest(unittest.TestCase):
             layout.evaluate_in_plasma = original_eval
 
         self.assertEqual(status, 0)
-        self.assertEqual(calls, [], "en live no debe evaluarse ningún script")
-        self.assertFalse(layout.has_marker(), "en live no debe marcarse el layout")
+        self.assertEqual(len(calls), 1, "en live debe evaluarse el acceso al instalador")
+        script = calls[0]
+        self.assertIn("colocar('com.dylanos.desktop-shortcuts'", script)
+        self.assertIn("modoLive", script)
+        for widget_type, _ in layout.DEFAULT_LAYOUT:
+            self.assertNotIn(widget_type, script, "en live no deben añadirse widgets")
+        self.assertNotIn("com.dylanos.orbita", script, "en live no debe migrarse nada")
+        self.assertTrue(layout.has_marker(), "en live debe marcarse para no repetir")
 
     def test_installed_session_applies_once_and_respects_later_removals(self):
         calls = []
