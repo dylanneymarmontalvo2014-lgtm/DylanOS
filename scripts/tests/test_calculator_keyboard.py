@@ -16,6 +16,18 @@ except ImportError:
 ROOT = Path(__file__).resolve().parents[2]
 
 
+class CalculatorKeysPlacementTest(unittest.TestCase):
+    """`Keys` solo se adjunta a un Item: en el ApplicationWindow Qt lo ignora
+    («is not an Item») y la ISO 1.1.0-pre-beta no respondía al teclado. Se
+    comprueba sin Qt, para que no dependa de que PySide6 traiga QtTest."""
+
+    def test_keys_handler_lives_on_the_focused_frame(self):
+        qml = (ROOT / 'apps/calculator/qml/Main.qml').read_text(encoding='utf-8')
+        frame = qml.index('id: frame')
+        self.assertGreater(qml.index('Keys.onPressed'), frame)
+        self.assertIn('focus: true', qml[frame:qml.index('Keys.onPressed')])
+
+
 @unittest.skipUnless(HAS_QT, 'PySide6 needed')
 class CalculatorKeyboardTest(unittest.TestCase):
     def test_type_with_button_focused(self):

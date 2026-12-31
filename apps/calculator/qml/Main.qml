@@ -87,43 +87,6 @@ ApplicationWindow {
         resetOnNextDigit = true
     }
 
-    // Un solo handler Keys para todos los atajos (reemplaza Repeater + 11 Shortcuts)
-    Keys.onPressed: (event) => {
-        const key = event.key
-        const text = event.text
-        if (key >= Qt.Key_0 && key <= Qt.Key_9) {
-            inputDigit(text)
-            event.accepted = true
-        } else if (key === Qt.Key_Period || key === Qt.Key_Comma) {
-            inputDecimal()
-            event.accepted = true
-        } else if (key === Qt.Key_Plus) {
-            setOperator("+")
-            event.accepted = true
-        } else if (key === Qt.Key_Minus) {
-            setOperator("-")
-            event.accepted = true
-        } else if (key === Qt.Key_Asterisk) {
-            setOperator("×")
-            event.accepted = true
-        } else if (key === Qt.Key_Slash) {
-            setOperator("÷")
-            event.accepted = true
-        } else if (key === Qt.Key_Percent) {
-            applyPercent()
-            event.accepted = true
-        } else if (key === Qt.Key_Return || key === Qt.Key_Enter || key === Qt.Key_Equal) {
-            compute()
-            event.accepted = true
-        } else if (key === Qt.Key_Escape || key === Qt.Key_Delete) {
-            clearAll()
-            event.accepted = true
-        } else if (key === Qt.Key_Backspace) {
-            display.text = display.text.slice(0, -1) || "0"
-            event.accepted = true
-        }
-    }
-
     function compute() {
         if (pendingOperator === "") return
         var current = parseFloat(display.text)
@@ -151,6 +114,45 @@ ApplicationWindow {
         color: root.frameColor
         border.width: 1
         border.color: root.frameBorder
+        // Teclado: `Keys` solo funciona en un Item (en el ApplicationWindow se
+        // ignoraba y la calculadora no respondía a ninguna tecla). El marco
+        // tiene el foco y recibe también lo que no aceptan los botones.
+        focus: true
+        Keys.onPressed: (event) => {
+            const key = event.key
+            const text = event.text
+            if (key >= Qt.Key_0 && key <= Qt.Key_9) {
+                root.inputDigit(text)
+                event.accepted = true
+            } else if (key === Qt.Key_Period || key === Qt.Key_Comma) {
+                root.inputDecimal()
+                event.accepted = true
+            } else if (key === Qt.Key_Plus) {
+                root.setOperator("+")
+                event.accepted = true
+            } else if (key === Qt.Key_Minus) {
+                root.setOperator("-")
+                event.accepted = true
+            } else if (key === Qt.Key_Asterisk) {
+                root.setOperator("×")
+                event.accepted = true
+            } else if (key === Qt.Key_Slash) {
+                root.setOperator("÷")
+                event.accepted = true
+            } else if (key === Qt.Key_Percent) {
+                root.applyPercent()
+                event.accepted = true
+            } else if (key === Qt.Key_Return || key === Qt.Key_Enter || key === Qt.Key_Equal) {
+                root.compute()
+                event.accepted = true
+            } else if (key === Qt.Key_Escape || key === Qt.Key_Delete) {
+                root.clearAll()
+                event.accepted = true
+            } else if (key === Qt.Key_Backspace) {
+                display.text = display.text.slice(0, -1) || "0"
+                event.accepted = true
+            }
+        }
 
         MouseArea {
             anchors.fill: parent
