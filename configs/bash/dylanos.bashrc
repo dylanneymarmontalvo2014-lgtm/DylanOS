@@ -166,12 +166,24 @@ __dylanos_tip() {
         'Tab                        acepta la sugerencia en gris'
     )
     local idx=$((RANDOM % ${#tips[@]}))
-    printf '%b\342\224\200\342\224\200\342\224\200 Tip de DylanOS %b%s%b\n' "$_DYL_ROSE" "$_DYL_WHITE" "${tips[$idx]}" "$_DYL_OFF"
+    # La lista va en columnas para leerla aquí; en pantalla sale una sola, así
+    # que el relleno de espacios se cambia por un separador.
+    local tip="${tips[$idx]}"
+    local orden="${tip%%  *}" descripcion="${tip##*  }"
+    printf '%b\342\224\200\342\224\200\342\224\200 Tip de DylanOS  %b%s%b  \302\267  %s%b\n' \
+        "$_DYL_ROSE" "$_DYL_WHITE" "$orden" "$_DYL_OFF" "$descripcion" "$_DYL_OFF"
 }
 
 # neofetch en el primer shell interactivo gráfico de la sesión.
 if [ "${SHLVL}" -eq 1 ] && [ -z "${DYLANOS_NO_NEOFETCH:-}" ] && command -v neofetch >/dev/null 2>&1; then
+    # Sin eco mientras se dibuja: lo que se teclee al abrir la consola se
+    # pintaba encima del logo y entre las líneas. Readline lo muestra después
+    # en el prompt, no se pierde.
+    __dyl_tty="$(stty -g 2>/dev/null)"
+    stty -echo 2>/dev/null
     neofetch
+    [ -n "$__dyl_tty" ] && stty "$__dyl_tty" 2>/dev/null
+    unset __dyl_tty
     printf '\n'
     __dylanos_tip
     printf '\n'
