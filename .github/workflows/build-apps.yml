@@ -1,0 +1,98 @@
+name: Compilación de apps
+
+# Compila y prueba cada app nativa de DylanOS (CMake + Ninja, núcleos Rust y
+# paquetes React) contra la misma pila que el ISO: Debian 13, Qt 6.8 y KF6.
+# Replica los pasos de scripts/build.sh sin construir el chroot completo.
+
+on:
+  push:
+    branches: [development, main]
+    paths:
+      - 'apps/**'
+      - 'branding/logo.png'
+      - 'packages/build/**'
+      - 'packages/*/packages.list'
+      - 'scripts/theme-tokens/**'
+      - 'scripts/ci/**'
+      - '.github/workflows/build-apps.yml'
+  pull_request:
+    branches: [development, main]
+    paths:
+      - 'apps/**'
+      - 'branding/logo.png'
+      - 'packages/build/**'
+      - 'packages/*/packages.list'
+      - 'scripts/theme-tokens/**'
+      - 'scripts/ci/**'
+      - '.github/workflows/build-apps.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-apps-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  nativas:
+    name: ${{ matrix.app }}
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        app:
+          - calculator
+          - dylanos-app-center
+          - dylanos-configuration
+          - dylanos-control-center-app
+          - dylanos-explorer
+          - dylanos-process
+          - dylanos-session-reveal
+          - dylanos-store
+          - dylanos-welcome
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dependencias de compilación (packages/build)
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          grep -hEv '^[[:space:]]*(#|$)' packages/build/packages.list \
+            | xargs apt-get install -y --no-install-recommends
+          apt-get install -y --no-install-recommends \
+            ca-certificates git rustc cargo nodejs npm \
+            qt6-base-dev-tools liblayershellqtinterface-dev libkf6windowsystem-dev \
+            qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-templates \
+            qml6-module-qtquick-dialogs qml6-module-qtquick-layouts qml6-module-qtquick-window \
+            qml6-module-qtquick-shapes qml6-module-qtquick-effects qml6-module-qtqml-workerscript \
+            qml6-module-qt5compat-graphicaleffects qml6-module-qtcore qml6-module-qttest
+
+      - name: Compilar, probar e instalar en DESTDIR
+        env:
+          APP: ${{ matrix.app }}
+          DYLANOS_BUILD_JOBS: '4'
+        run: bash scripts/ci/build-app.sh "$APP" "$RUNNER_TEMP/build"
+
+  nucleos-rust:
+    name: Núcleo Rust · ${{ matrix.crate }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        crate:
+          - apps/dylanos-process/core
+          - apps/dylanos-welcome/core
+          - apps/dylanos-control-center-app/core
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pruebas con Rust estable (compatibilidad hacia adelante)
+        working-directory: ${{ matrix.crate }}
+        run: |
+          rustc --version
+          cargo test --locked

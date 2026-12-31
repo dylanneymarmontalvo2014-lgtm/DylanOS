@@ -1,0 +1,158 @@
+name: Crimson Glass
+
+# Compatibilidad del perfil visual Crimson Glass:
+#   - contratos de diseño (tokens, acento, Aurorae, Plasma, GTK, widgets);
+#   - el servicio real de DylanOS Configuration compilado contra Debian 13
+#     (Qt 6.8, referencia del ISO) y contra Debian testing (Qt/KF6 futuros),
+#     aplicando, reaplicando y recuperando el perfil en un HOME aislado.
+# El lunes se repite contra testing para detectar roturas antes de que lleguen.
+
+on:
+  push:
+    branches: [development, main]
+    paths:
+      - 'themes/**'
+      - 'branding/**'
+      - 'configs/**'
+      - 'apps/dylanos-configuration/**'
+      - 'apps/dylanos-widgets*/**'
+      - 'apps/com.dylanos.*/**'
+      - 'scripts/theme-tokens/**'
+      - 'scripts/lib/generate-theme.py'
+      - 'scripts/tests/**'
+      - 'scripts/ci/**'
+      - 'docs/design/crimson-glass.md'
+      - '.github/workflows/crimson-glass.yml'
+  pull_request:
+    branches: [development, main]
+    paths:
+      - 'themes/**'
+      - 'branding/**'
+      - 'configs/**'
+      - 'apps/dylanos-configuration/**'
+      - 'apps/dylanos-widgets*/**'
+      - 'apps/com.dylanos.*/**'
+      - 'scripts/theme-tokens/**'
+      - 'scripts/lib/generate-theme.py'
+      - 'scripts/tests/**'
+      - 'scripts/ci/**'
+      - 'docs/design/crimson-glass.md'
+      - '.github/workflows/crimson-glass.yml'
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crimson-glass-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contratos:
+    name: Contratos de diseño
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Dependencias de las pruebas
+        run: python -m pip install 'PyYAML>=6,<7' 'Pillow>=10,<13'
+
+      - name: Tokens, acento, temas y widgets
+        run: |
+          python -m unittest -v \
+            scripts.tests.test_theme \
+            scripts.tests.test_topbar_glass \
+            scripts.tests.test_color_tokens \
+            scripts.tests.test_accent \
+            scripts.tests.test_system_theme_sync \
+            scripts.tests.test_crimson_widget_snapshot \
+            scripts.tests.test_configuration \
+            scripts.tests.test_widgets \
+            scripts.tests.test_gtk_runtime \
+            scripts.tests.test_sddm_theme
+
+      - name: SVG y metadatos de los temas
+        run: |
+          python - <<'PY'
+          import json
+          import xml.etree.ElementTree as ET
+          from configparser import ConfigParser
+          from pathlib import Path
+
+          errors = []
+          for svg in sorted(Path("themes").rglob("*.svg")) + sorted(Path("branding").rglob("*.svg")):
+              try:
+                  ET.parse(svg)
+              except ET.ParseError as exc:
+                  errors.append(f"{svg}: {exc}")
+          for meta in Path("themes").rglob("metadata.json"):
+              try:
+                  json.loads(meta.read_text(encoding="utf-8"))
+              except ValueError as exc:
+                  errors.append(f"{meta}: {exc}")
+          for variant in ("DylanOS-Crimson-Glass", "DylanOS-Crimson-Glass-Light"):
+              base = Path("themes/aurorae") / variant
+              for name in ("decoration.svg", "close.svg", "maximize.svg", "minimize.svg",
+                           "restore.svg", "metadata.desktop", f"{variant}rc"):
+                  if not (base / name).is_file():
+                      errors.append(f"{base}: falta {name}")
+              meta = ConfigParser(interpolation=None, strict=False)
+              meta.read(base / "metadata.desktop", encoding="utf-8")
+              if not meta.has_section("Desktop Entry"):
+                  errors.append(f"{base}/metadata.desktop: sin [Desktop Entry]")
+          if not Path("themes/plasma/DylanOS-Crimson-Glass").is_dir():
+              errors.append("falta el tema Plasma DylanOS-Crimson-Glass")
+          if errors:
+              print("\n".join(errors))
+              raise SystemExit(1)
+          print("SVG, metadatos y variantes Aurorae de Crimson Glass: OK")
+          PY
+
+  servicio:
+    name: Servicio y página · Debian ${{ matrix.debian }}
+    runs-on: ubuntu-24.04
+    container: debian:${{ matrix.debian }}
+    timeout-minutes: 40
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Referencia del ISO: Debian 13 con Qt 6.8 y Plasma 6.
+          - debian: trixie
+            experimental: false
+          # Aviso temprano: Qt/KF6 de la próxima Debian.
+          - debian: testing
+            experimental: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dependencias Qt
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config python3 desktop-file-utils \
+            qt6-base-dev qt6-base-dev-tools qt6-declarative-dev qt6-svg-dev \
+            qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-templates \
+            qml6-module-qtquick-dialogs qml6-module-qtquick-layouts qml6-module-qtquick-window \
+            qml6-module-qtquick-shapes qml6-module-qtquick-effects qml6-module-qtqml-workerscript \
+            qml6-module-qt5compat-graphicaleffects qml6-module-qtcore
+          qtpaths6 --query QT_VERSION
+
+      - name: Compilar DylanOS Configuration y ejecutar tst_crimsonglass
+        run: bash scripts/ci/build-app.sh dylanos-configuration "$RUNNER_TEMP/build"
+
+      - name: Aplicar, reaplicar, cargar y recuperar Crimson Glass
+        run: bash scripts/ci/crimson-glass-smoke.sh "$RUNNER_TEMP/build/dylanos-configuration/dylanos-configuration"
+
+      - name: Validar el lanzador instalado
+        run: desktop-file-validate "$RUNNER_TEMP"/build/dylanos-configuration-install/usr/share/applications/*.desktop

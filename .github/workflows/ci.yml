@@ -1,0 +1,71 @@
+name: CI
+
+# Puerta principal de calidad: lint rápido y la QA completa del proyecto
+# (`make check`) en el mismo entorno que prepara init.sh para desarrolladores.
+
+on:
+  push:
+    branches: [development, main]
+  pull_request:
+    branches: [development, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint (Bash, Python, Make, workflows)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sintaxis Bash
+        run: |
+          bash -n init.sh
+          find scripts packages configs -name '*.sh' -type f -print0 | xargs -0 -n1 bash -n
+
+      - name: ShellCheck de los scripts de CI
+        run: shellcheck -x scripts/ci/*.sh
+
+      - name: Python compila
+        run: |
+          python3 -m compileall -q scripts apps/workspace \
+            apps/dylanos-configuration/helper apps/ozi-flappy
+
+      - name: Objetivos del Makefile
+        run: |
+          make --no-print-directory --dry-run help installer check build iso test-iso qemu-test >/dev/null
+          make --no-print-directory --dry-run build PROFILE=minimal RESUME=1 >/dev/null
+
+      - name: Workflows de GitHub Actions
+        uses: docker://rhysd/actionlint:1.7.7
+        with:
+          args: -color
+
+  qa:
+    name: QA completa (make check)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    needs: lint
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Caché de pip
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-${{ hashFiles('apps/workspace/requirements-dev.txt') }}
+
+      - name: Preparar el entorno de referencia (init.sh)
+        env:
+          DYLANOS_VENV: ${{ runner.temp }}/dylanos-venv
+        run: bash init.sh --yes
+
+      - name: Comprobaciones, pruebas y QA QML
+        run: make check PYTHON="$RUNNER_TEMP/dylanos-venv/bin/python"

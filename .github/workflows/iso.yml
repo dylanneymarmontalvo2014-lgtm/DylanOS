@@ -1,0 +1,132 @@
+name: ISO
+
+# Construye la ISO completa con scripts/build.sh + scripts/iso.sh, valida su
+# estructura y su checksum, y prueba el arranque live en QEMU hasta SDDM.
+# - Manual: elige perfil y kernel; la ISO queda como artefacto 7 días.
+# - Etiqueta v*: además publica una prerelease con la ISO y su SHA-256.
+
+on:
+  workflow_dispatch:
+    inputs:
+      perfil:
+        description: Perfil de paquetes
+        type: choice
+        default: development
+        options: [development, minimal, iot]
+      kernel:
+        description: Kernel (zen se compila y tarda bastante más)
+        type: choice
+        default: zen
+        options: [zen, debian]
+      arranque:
+        description: Probar el arranque live en QEMU
+        type: boolean
+        default: true
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iso-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  iso:
+    name: Construir y validar la ISO
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      PERFIL: ${{ inputs.perfil || 'development' }}
+      DYLANOS_KERNEL: ${{ inputs.kernel || 'zen' }}
+      ARRANQUE: ${{ github.event_name == 'push' || inputs.arranque }}
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Liberar espacio en disco
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo docker image prune --all --force >/dev/null
+          df -h /
+
+      - uses: actions/checkout@v4
+
+      - name: Versión del producto
+        id: version
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="$(sed -n 's/^VERSION="\${DYLANOS_VERSION:-\(.*\)}"$/\1/p' scripts/build.sh | head -n1)"
+          fi
+          [[ -n "$version" ]] || { echo 'No se pudo determinar la versión.' >&2; exit 1; }
+          echo "DYLANOS_VERSION=$version" >> "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Versión: $version · perfil: $PERFIL · kernel: $DYLANOS_KERNEL"
+
+      - name: Preparar el host (init.sh)
+        env:
+          DYLANOS_VENV: ${{ runner.temp }}/dylanos-venv
+        run: bash init.sh --yes
+
+      - name: Construir el sistema
+        run: |
+          args=(--jobs=4 "--kernel=$DYLANOS_KERNEL")
+          case "$PERFIL" in
+            minimal) args+=(--minimal) ;;
+            iot) args+=(--iot) ;;
+          esac
+          bash scripts/build.sh "${args[@]}"
+
+      - name: Generar la ISO
+        run: bash scripts/iso.sh "$DYLANOS_VERSION"
+
+      - name: Validar checksum y estructura
+        run: bash scripts/test.sh
+
+      - name: Arranque live en QEMU hasta SDDM
+        if: env.ARRANQUE == 'true'
+        env:
+          DYLANOS_QEMU_BOOT_TIMEOUT: '900'
+        run: bash scripts/test-boot-qemu.sh "DylanOS-${DYLANOS_VERSION}-amd64.iso"
+
+      - name: Subir la ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: DylanOS-${{ steps.version.outputs.version }}-${{ env.PERFIL }}-amd64
+          path: |
+            DylanOS-${{ steps.version.outputs.version }}-amd64.iso
+            DylanOS-${{ steps.version.outputs.version }}-amd64.iso.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  publicar:
+    name: Publicar prerelease
+    if: github.ref_type == 'tag'
+    needs: iso
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: DylanOS-${{ needs.iso.outputs.version }}-development-amd64
+
+      - name: Crear la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.iso.outputs.version }}
+        run: |
+          sha256sum -c "DylanOS-${VERSION}-amd64.iso.sha256"
+          gh release create "$GITHUB_REF_NAME" \
+            "DylanOS-${VERSION}-amd64.iso#DylanOS ${VERSION} amd64 ISO" \
+            "DylanOS-${VERSION}-amd64.iso.sha256#SHA-256" \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --prerelease \
+            --title "DylanOS ${VERSION}" \
+            --generate-notes

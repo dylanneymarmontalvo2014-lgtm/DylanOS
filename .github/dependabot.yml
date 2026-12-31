@@ -15,3 +15,17 @@ updates:
     schedule:
       interval: "weekly"
 
+  - package-ecosystem: "npm"
+    directories:
+      - "/apps/dylanos-welcome/ui"
+      - "/apps/dylanos-control-center-app/ui"
+    schedule:
+      interval: "weekly"
+
+  - package-ecosystem: "cargo"
+    directories:
+      - "/apps/dylanos-process/core"
+      - "/apps/dylanos-welcome/core"
+      - "/apps/dylanos-control-center-app/core"
+    schedule:
+      interval: "monthly"
