@@ -24,7 +24,7 @@
 </p>
 
 > [!NOTE]
-> Las capturas de este README son reales: se tomaron el 30 de diciembre de 2026 arrancando la ISO `DylanOS-1.1.0-pre-beta-amd64.iso` en QEMU/KVM (sesión live, 1920×1080). Los diseños objetivo, o planos, están en [`previews/`](previews/) e incluyen elementos que todavía no existen en la ISO, como los widgets del escritorio y la barra de menús.
+> Las capturas de este README son reales: se tomaron el 30 y el 31 de diciembre de 2026 arrancando la ISO `DylanOS-1.1.0-pre-beta-amd64.iso` en QEMU/KVM (sesión live, 1920×1080). Los diseños objetivo, o planos, están en [`previews/`](previews/) e incluyen elementos que todavía no existen en la ISO, como los widgets del escritorio y la barra de menús.
 
 ## La experiencia Crimson
 
@@ -70,7 +70,7 @@ El proyecto reúne aplicaciones y herramientas propias alrededor de tareas cotid
 	<img src="docs/assets/capturas/calculator.jpg" alt="Calculadora de DylanOS" width="49%">
 </p>
 
-En la ISO 1.1.0-pre-beta, DylanOS Store no arrancaba porque el build retiraba `libqcoro6core0t64` y `libflatpak0`. Su captura se tomó después de instalarlas en la sesión live; el build ya las conserva. La pantalla de acceso se capturó con los arreglos del calendario, los recordatorios y el panel «Sistema» aplicados, y DylanOS Console con el arreglo de Neofetch. Para conocer el estado de cada aplicación, consulta su código y la [guía de arquitectura](docs/architecture.md).
+La Store, la pantalla de acceso, DylanOS Console y la Calculadora se capturaron de nuevo con la ISO regenerada el 31 de diciembre, que ya incluye sus arreglos: la Store trae sus bibliotecas, la pantalla de acceso marca el día correcto sin recordatorios de ejemplo, Neofetch sale completo y la Calculadora responde al teclado. La primera vez que se abre la Store tras arrancar la sesión live, la ventana deja de responder y el catálogo queda vacío; al cerrarla y abrirla de nuevo carga con normalidad. Para conocer el estado de cada aplicación, consulta su código y la [guía de arquitectura](docs/architecture.md).
 
 ## Paleta oficial
 
