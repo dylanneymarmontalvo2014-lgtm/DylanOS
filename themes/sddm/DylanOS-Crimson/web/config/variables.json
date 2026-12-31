@@ -35,12 +35,7 @@
   "agenda": {
     "ics": ""
   },
-  "recordatorios": [
-    { "texto": "Estudiar para examen", "hecho": false },
-    { "texto": "Editar video de DylanTube", "hecho": true },
-    { "texto": "Revisar proyecto DylanOS", "hecho": false },
-    { "texto": "Entrenar", "hecho": false }
-  ],
+  "recordatorios": [],
   "reloj_mundial": {
     "zonas": []
   },

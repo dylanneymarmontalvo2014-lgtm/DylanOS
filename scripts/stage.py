@@ -1,12 +1,19 @@
 #!/usr/bin/env python3
 """Install DylanOS into an explicit staging root, never the host."""
 import argparse
+import json
 import os
 from pathlib import Path
 import shutil
 import re
 
 ROOT = Path(__file__).resolve().parent.parent
+RECORDATORIOS_DE_EJEMPLO = [
+    {"texto": "Estudiar para examen", "hecho": False},
+    {"texto": "Editar video de DylanTube", "hecho": True},
+    {"texto": "Revisar proyecto DylanOS", "hecho": False},
+    {"texto": "Entrenar", "hecho": False},
+]
 
 
 def install_login_manager(dest: Path, copy, write, remove) -> None:
@@ -93,6 +100,16 @@ lanzar_host "$@"
     plantilla = ROOT / "themes/sddm/DylanOS-Crimson/web/config/variables.json"
     if plantilla.is_file() and not ajustes.exists():
         shutil.copy2(plantilla, ajustes)
+    # Plantillas anteriores traían los recordatorios de ejemplo del prototipo y
+    # el login los mostraba como si fueran del usuario. Solo se vacía esa lista
+    # exacta: lo que haya escrito el usuario no se toca.
+    try:
+        configuracion = json.loads(ajustes.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        configuracion = None
+    if isinstance(configuracion, dict) and configuracion.get("recordatorios") == RECORDATORIOS_DE_EJEMPLO:
+        configuracion["recordatorios"] = []
+        ajustes.write_text(json.dumps(configuracion, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     ajustes.chmod(0o644)
 
     # Fotos de perfil publicadas para el greeter (no puede leer ~/.face).

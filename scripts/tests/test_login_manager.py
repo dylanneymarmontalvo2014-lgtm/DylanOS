@@ -188,6 +188,12 @@ class TestPlantilla(unittest.TestCase):
         self.assertEqual(len(datos["widgets"]["columna_izquierda"]), 4)
         self.assertEqual(len(datos["widgets"]["columna_derecha"]), 3)
 
+    def test_la_plantilla_no_trae_recordatorios_de_ejemplo(self):
+        # Un widget sin datos reales se oculta: la ISO mostraba los cuatro
+        # recordatorios del prototipo como si fueran del usuario.
+        datos = json.loads(PLANTILLA.read_text(encoding="utf-8"))
+        self.assertEqual(datos["recordatorios"], [])
+
     def test_el_fondo_predeterminado_es_el_del_prototipo(self):
         datos = json.loads(PLANTILLA.read_text(encoding="utf-8"))
         self.assertEqual(datos["apariencia"]["fondo_seleccionado"],
@@ -260,6 +266,26 @@ class TestDatosReales(unittest.TestCase):
         # El reloj siempre existe: es lo único que un login sabe seguro.
         self.assertIn("hora", estado["reloj"])
         self.assertIn("fecha", estado["reloj"])
+
+    def test_el_dia_de_hoy_cae_en_su_casilla(self):
+        """`hoy` es el índice en la rejilla, que empieza con días del mes anterior.
+
+        La ISO del 30 de diciembre de 2026 marcaba el 28: se enviaba día − 1
+        sin contar los dos huecos de noviembre.
+        """
+        import time as tiempo
+        sys.path.insert(0, str(ROOT / "apps/dylanos-login-manager/host"))
+        try:
+            import datos_sistema
+        finally:
+            sys.path.pop(0)
+        for anio, mes, dia in ((2026, 12, 30), (2026, 11, 1), (2026, 2, 28),
+                               (2025, 8, 4), (2027, 1, 31)):
+            with self.subTest(fecha=f"{anio}-{mes:02d}-{dia:02d}"):
+                momento = tiempo.mktime((anio, mes, dia, 12, 0, 0, 0, 0, -1))
+                reloj = datos_sistema.reloj(momento)
+                self.assertEqual(reloj["dias"][reloj["hoy"]], dia)
+                self.assertGreaterEqual(reloj["hoy"], reloj["dias"].index(1))
 
     def test_datos_para_tema_oculta_lo_que_no_existe(self):
         sys.path.insert(0, str(ROOT / "apps/dylanos-login-manager/host"))
@@ -384,6 +410,25 @@ class TestStaging(unittest.TestCase):
             self.assertTrue(fotos.is_dir())
             self.assertEqual(fotos.stat().st_mode & 0o777, 0o750)
 
+    def test_vacia_los_recordatorios_de_ejemplo_heredados(self):
+        """Un chroot reutilizado conserva /etc: se limpian solo los del prototipo."""
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("stage_mod", ROOT / "scripts/stage.py")
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+        propios = [{"texto": "Llamar a mamá", "hecho": False}]
+        for previos, esperados in ((modulo.RECORDATORIOS_DE_EJEMPLO, []), (propios, propios)):
+            with self.subTest(previos=previos), tempfile.TemporaryDirectory() as temporal:
+                ajustes = Path(temporal).resolve() / "root/etc/dylanos/login-manager.json"
+                ajustes.parent.mkdir(parents=True)
+                ajustes.write_text(json.dumps({"recordatorios": previos, "otro": 1}),
+                                   encoding="utf-8")
+                self._staging(Path(temporal))
+                datos = json.loads(ajustes.read_text(encoding="utf-8"))
+                self.assertEqual(datos["recordatorios"], esperados)
+                self.assertEqual(datos["otro"], 1)
+                self.assertEqual(ajustes.stat().st_mode & 0o777, 0o644)
+
     def test_el_catalogo_instalado_consume_la_ruta_canonica(self):
         sys.path.insert(0, str(ROOT / "apps/dylanos-login-manager/host"))
         try:
@@ -479,6 +524,67 @@ class TestServicioConfiguration(unittest.TestCase):
 
 
 @unittest.skipUnless(hay_playwright(), "Playwright/Chromium no disponible: se omiten los PNG")
+class TestPanelSistema(unittest.TestCase):
+    """Sin batería el panel «Sistema» sigue mostrando el disco (y al revés).
+
+    En la ISO 1.1.0-pre-beta, en un equipo sin batería, el panel salía con el
+    título y nada más: se ocultaba la fila entera, disco incluido.
+    """
+
+    def _visibles(self, bateria, almacenamiento) -> dict:
+        import importlib.util
+        from playwright.sync_api import sync_playwright
+
+        spec = importlib.util.spec_from_file_location("capturar", CAPTURADOR)
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+        perfil = modulo.cargar_perfil(None, None)
+        perfil["datos"]["Bateria"] = bateria
+        perfil["datos"]["Almacenamiento"] = almacenamiento
+        guion = "window.__PERFIL__ = " + json.dumps(perfil, ensure_ascii=False) + ";\n" + modulo.ARRANQUE
+        with sync_playwright() as playwright:
+            # Sin el Chromium que descarga Playwright, vale el del sistema.
+            propio = Path(playwright.chromium.executable_path).is_file()
+            navegador = playwright.chromium.launch(
+                executable_path=None if propio else shutil.which("chromium"))
+            pagina = navegador.new_page(viewport={"width": 1440, "height": 960})
+            pagina.add_init_script(guion)
+            pagina.goto((TEMA / "index.html").as_uri())
+            pagina.wait_for_function("document.documentElement.dataset.listo === '1'",
+                                     timeout=15000)
+            visibles = pagina.evaluate("""() => {
+              const ve = (n) => Boolean(n && n.getClientRects().length);
+              const anillo = document.getElementById('batteryGaugeCircle');
+              return {
+                panel: ve(document.getElementById('dylanos-widget-sistema')),
+                anillo: ve(anillo && anillo.closest('svg')),
+                bateria: ve(document.getElementById('batteryPctLabel')),
+                disco: ve(document.getElementById('storageFree')),
+                textoDisco: (document.getElementById('storageFree') || {}).textContent,
+              };
+            }""")
+            navegador.close()
+        return visibles
+
+    def setUp(self):
+        if not hay_playwright():
+            self.skipTest("Playwright/Chromium no está disponible")
+
+    def test_sin_bateria_muestra_el_disco(self):
+        visibles = self._visibles(None, "12 GB")
+        self.assertTrue(visibles["panel"])
+        self.assertFalse(visibles["anillo"])
+        self.assertFalse(visibles["bateria"])
+        self.assertTrue(visibles["disco"])
+        self.assertEqual(visibles["textoDisco"], "12 GB libres")
+
+    def test_sin_disco_muestra_la_bateria(self):
+        visibles = self._visibles({"porcentaje": 40, "restante": "", "cargando": False}, None)
+        self.assertTrue(visibles["anillo"])
+        self.assertTrue(visibles["bateria"])
+        self.assertFalse(visibles["disco"])
+
+
 class TestFidelidadYCapturas(unittest.TestCase):
     """Las capturas PNG y la prueba de fidelidad diff 0."""
 

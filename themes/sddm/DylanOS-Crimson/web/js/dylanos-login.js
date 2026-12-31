@@ -240,9 +240,23 @@
       return;
     }
     panel.removeAttribute('data-hidden');
-    // El anillo y la cifra: con batería real, o fuera.
+    // La fila del prototipo junta el anillo de batería y, a su derecha, los
+    // textos de batería y almacenamiento: cada parte se oculta por separado
+    // para que un equipo sin batería siga mostrando su disco.
+    const mostrar = (nodo, visible) => {
+      if (!nodo) return;
+      if (visible) nodo.removeAttribute('data-hidden');
+      else nodo.setAttribute('data-hidden', '');
+    };
     const anillo = $('batteryGaugeCircle');
     const bloqueBateria = anillo ? anillo.closest('.widget-row') : null;
+    const contenedorAnillo = anillo && anillo.closest('svg') ? anillo.closest('svg').parentElement : null;
+    const etiquetaBateria = $('batteryPctLabel') ? $('batteryPctLabel').parentElement : null;
+    const tituloBateria = etiquetaBateria ? etiquetaBateria.previousElementSibling : null;
+    mostrar(bloqueBateria, true);
+    mostrar(contenedorAnillo, Boolean(bateria));
+    mostrar(tituloBateria, Boolean(bateria));
+    mostrar(etiquetaBateria, Boolean(bateria));
     if (bateria) {
       const porcentaje = Math.max(0, Math.min(100, Number(bateria.porcentaje) || 0));
       ponerTexto('batteryPctTop', porcentaje + '%');
@@ -254,30 +268,26 @@
       if (anillo) anillo.setAttribute('stroke-dashoffset', Math.round(157 - (157 * porcentaje) / 100));
       ponerTexto('batteryRemaining', bateria.restante || '');
       const restante = $('batteryRemaining');
-      if (restante) restante.setAttribute('data-hidden', bateria.restante ? '' : '');
+      mostrar(restante, Boolean(bateria.restante));
       const botonBateria = $('btnBattery');
       if (botonBateria) botonBateria.removeAttribute('data-hidden');
     } else {
-      // Sin batería: no se pinta un 0 % falso, se quita la fila entera.
-      if (bloqueBateria) bloqueBateria.setAttribute('data-hidden', '');
+      // Sin batería: no se pinta un 0 % falso; el anillo y sus textos ya se
+      // ocultaron arriba y el almacenamiento queda en su sitio.
       const botonBateria = $('btnBattery');
       if (botonBateria) botonBateria.setAttribute('data-hidden', '');
       const panelBateria = $('panelBattery');
       if (panelBateria) panelBateria.setAttribute('data-hidden', '');
     }
-    // La fila del almacenamiento no lleva clase: es el bloque de texto a la
-    // derecha del anillo. Se localiza por su contenido (`storageFree`) para
-    // ocultarla entera cuando no hay disco (y no dejar un título suelto).
+    // El almacenamiento no lleva clase: son `storageFree` y su título justo
+    // encima. Sin disco se ocultan los dos (sin dejar un título suelto) y los
+    // textos de batería siguen visibles.
     const nodoDisco = $('storageFree');
     if (nodoDisco) {
-      const filaDisco = nodoDisco.parentElement;
-      if (disco) {
-        filaDisco.removeAttribute('data-hidden');
-        nodoDisco.removeAttribute('data-hidden');
-        ponerTexto('storageFree', disco + ' libres');
-      } else {
-        filaDisco.setAttribute('data-hidden', '');
-      }
+      mostrar(nodoDisco.parentElement, true);
+      mostrar(nodoDisco.previousElementSibling, Boolean(disco));
+      mostrar(nodoDisco, Boolean(disco));
+      if (disco) ponerTexto('storageFree', disco + ' libres');
     }
   }
 

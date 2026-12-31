@@ -166,6 +166,7 @@ def reloj(momento: float | None = None) -> dict:
     ahora = time.localtime(momento if momento is not None else time.time())
     hora24 = ahora.tm_hour
     hora12 = hora24 % 12 or 12
+    dias = _dias_del_mes(ahora.tm_year, ahora.tm_mon)
     return {
         "hora": "%02d" % hora12,
         "minuto": "%02d" % ahora.tm_min,
@@ -175,8 +176,10 @@ def reloj(momento: float | None = None) -> dict:
                                      MESES[ahora.tm_mon - 1]),
         "mes": "%s %d" % (MESES[ahora.tm_mon - 1].capitalize(), ahora.tm_year),
         "diasSemana": INICIALES,
-        "dias": _dias_del_mes(ahora.tm_year, ahora.tm_mon),
-        "hoy": ahora.tm_mday - 1,  # índice dentro de `dias` (empieza en 1)
+        "dias": dias,
+        # Índice dentro de `dias`: la rejilla empieza con los días del mes
+        # anterior que completan la primera semana.
+        "hoy": dias.index(1) + ahora.tm_mday - 1,
         "dia": ahora.tm_mday,
     }
 
