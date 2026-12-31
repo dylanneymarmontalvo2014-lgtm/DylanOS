@@ -294,6 +294,14 @@ El escritorio DylanOS ha sido modernizado con inspiración en macOS:
   `neowofetch` (fork compatible mantenido) y `/usr/bin/neofetch` es el wrapper estable de
   DylanOS. `configs/neofetch/config.conf` usa el backend gráfico `kitty` y la imagen real
   `branding/logo.png`, instalada como `/usr/share/dylanos/neofetch/logo.png`; no hay ASCII.
+- `configs/neofetch/config.conf` sustituye tres funciones de neowofetch y no se
+  debe volver al comportamiento original: `get_window_size` lee los píxeles con
+  `TIOCGWINSZ` (la consulta `\e[14t` leía stdin y mezclaba lo tecleado),
+  `display_image` escribe el protocolo gráfico de Kitty con `q=2` (`kitty +kitten
+  icat` activaba el protocolo de teclado: «6;;116u…» en el prompt) y
+  `make_thumbnail` escala el logo de 108 px con Lanczos (`-scale` lo pixelaba).
+  `dylanos.bashrc` apaga el eco mientras se dibuja. Los bloques de color van como
+  `█` en octal (neowofetch fuerza `LC_ALL=C`). QA: `test_console_neofetch.py`.
 - `configs/bash/dylanos-ghost.sh` completa desde historial o comandos y lo acepta con
   Tab o flecha derecha. No repinta la línea al teclear: los bindings por carácter
   encadenaban macros de Readline ("maximum macro execution nesting level exceeded") y
@@ -348,7 +356,11 @@ DYLANOS_PYTHON=/tmp/opencode/venv/bin/python bash scripts/check.sh
   Licencia del binario: la de Microsoft; documentada en `docs/licenses/assets.md`.
 - build.sh purga al final: `-dev` exclusivos, `dolphin`, `dolphin-plugins`, `kcalc`,
   `konsole`, `codium` (chroots reutilizados). KF5/KWallet quedan según
-  dependencias reales.
+  dependencias reales. Antes de purgar, `scripts/lib/runtime-libs.sh keep` marca
+  manuales las bibliotecas que enlazan los binarios compilados con CMake (dpkg no
+  las registra: sin esto el autoremove borró `libqcoro6core0t64`/`libflatpak0` y la
+  Store no arrancaba en la ISO 1.1.0-pre-beta); tras el autoremove, `verify` hace
+  fallar el build si a un binario propio le falta una biblioteca.
 - Ejecutar `./scripts/build.sh` sin `sudo`: compila el frontend como el usuario actual y
   eleva privilegios internamente para el chroot. Si `work/chroot` existe, usar `--resume`.
   La entrada externa como root se rechaza para no dejar `node_modules`/`dist` con dueño root.

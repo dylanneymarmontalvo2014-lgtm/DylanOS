@@ -20,19 +20,19 @@
 </p>
 
 <p align="center">
-	<img src="https://raw.githubusercontent.com/dylanneymarmontalvo2014-lgtm/DylanOS/development/previews/DylanOS%20shell/escritorio_preview.png" alt="Vista de referencia del escritorio DylanOS Crimson" width="100%">
+	<img src="docs/assets/capturas/desktop.jpg" alt="Escritorio de DylanOS Crimson en la sesión live" width="100%">
 </p>
 
 > [!NOTE]
-> Las imágenes de `previews/` muestran el objetivo visual del proyecto. Pueden incluir diseños en progreso y no representan por sí solas funciones verificadas en una ISO.
+> Las capturas de este README son reales: se tomaron el 30 de diciembre de 2026 arrancando la ISO `DylanOS-1.1.0-pre-beta-amd64.iso` en QEMU/KVM (sesión live, 1920×1080). Los diseños objetivo, o planos, están en [`previews/`](previews/) e incluyen elementos que todavía no existen en la ISO, como los widgets del escritorio y la barra de menús.
 
 ## La experiencia Crimson
 
 DylanOS combina la base de Debian con KDE Plasma y una capa visual propia. El rojo carmesí identifica acciones y detalles; los fondos negros y grises dan profundidad, mientras el blanco y el gris claro mantienen la interfaz legible.
 
 <p align="center">
-	<img src="https://raw.githubusercontent.com/dylanneymarmontalvo2014-lgtm/DylanOS/development/previews/DylanOS%20shell/controlcenter_preview.png" alt="Concepto visual del centro de control DylanOS" width="49%">
-	<img src="https://raw.githubusercontent.com/dylanneymarmontalvo2014-lgtm/DylanOS/development/previews/DylanOS%20shell/sddm_preview.png" alt="Concepto visual de la pantalla de inicio de sesión DylanOS" width="49%">
+	<img src="docs/assets/capturas/controlcenter.jpg" alt="Centro de Control de DylanOS abierto desde la barra superior" width="49%">
+	<img src="docs/assets/capturas/login.jpg" alt="Pantalla de acceso de DylanOS Login Manager" width="49%">
 </p>
 
 ## Aplicaciones DylanOS
@@ -51,11 +51,26 @@ El proyecto reúne aplicaciones y herramientas propias alrededor de tareas cotid
 - **DylanOS Process**: monitor real de procesos y recursos del sistema.
 
 <p align="center">
-	<img src="https://raw.githubusercontent.com/dylanneymarmontalvo2014-lgtm/DylanOS/development/previews/DylanOS%20explorer/explorer-home.png" alt="Pantalla de inicio de DylanOS Explorer" width="49%">
-	<img src="https://raw.githubusercontent.com/dylanneymarmontalvo2014-lgtm/DylanOS/development/previews/DylanOS%20store/preview_shop.png" alt="Vista de DylanOS Store" width="49%">
+	<img src="docs/assets/capturas/explorer.jpg" alt="DylanOS Explorer en la carpeta personal" width="49%">
+	<img src="docs/assets/capturas/store.jpg" alt="DylanOS Store en la página de inicio" width="49%">
+</p>
+<p align="center">
+	<img src="docs/assets/capturas/configuration.jpg" alt="DylanOS Configuration en la página Sistema" width="49%">
+	<img src="docs/assets/capturas/process.jpg" alt="DylanOS Process con la lista de procesos" width="49%">
+</p>
+<p align="center">
+	<img src="docs/assets/capturas/appcenter.jpg" alt="DylanOS App Center con las aplicaciones instaladas" width="49%">
+	<img src="docs/assets/capturas/spotlight.jpg" alt="DylanOS Spotlight buscando aplicaciones" width="49%">
+</p>
+<p align="center">
+	<img src="docs/assets/capturas/welcome.jpg" alt="DylanOS Welcome en su primera pantalla" width="49%">
+	<img src="docs/assets/capturas/console.jpg" alt="DylanOS Console con el resumen de Neofetch" width="49%">
+</p>
+<p align="center">
+	<img src="docs/assets/capturas/calculator.jpg" alt="Calculadora de DylanOS" width="49%">
 </p>
 
-Las capturas son referencias del aspecto visual de estas experiencias. Para conocer su estado actual, consulta el código de cada aplicación y la [guía de arquitectura](docs/architecture.md).
+En la ISO 1.1.0-pre-beta, DylanOS Store no arrancaba porque el build retiraba `libqcoro6core0t64` y `libflatpak0`. Su captura se tomó después de instalarlas en la sesión live; el build ya las conserva. La pantalla de acceso se capturó con los arreglos del calendario, los recordatorios y el panel «Sistema» aplicados, y DylanOS Console con el arreglo de Neofetch. Para conocer el estado de cada aplicación, consulta su código y la [guía de arquitectura](docs/architecture.md).
 
 ## Paleta oficial
 
