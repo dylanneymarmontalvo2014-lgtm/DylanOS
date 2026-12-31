@@ -378,6 +378,7 @@ chroot "$CHROOT" cmake --build /tmp/dylanos-src/dylanos-control-center-app/build
 chroot "$CHROOT" env QT_QPA_PLATFORM=offscreen \
     ctest --test-dir /tmp/dylanos-src/dylanos-control-center-app/build --output-on-failure
 chroot "$CHROOT" cmake --install /tmp/dylanos-src/dylanos-control-center-app/build
+install -m 0755 "$ROOT/scripts/lib/runtime-libs.sh" "$CHROOT/tmp/dylanos-src/runtime-libs.sh"
 chroot "$CHROOT" /bin/bash <<'CHROOT_SCRIPT'
 set -euo pipefail
 plymouth-set-default-theme dylanos
@@ -386,6 +387,10 @@ update-initramfs -u -k all
 apt-get -y install --no-install-recommends desktop-file-utils
 update-desktop-database /usr/share/applications
 apt-get -y purge desktop-file-utils
+# Lo compilado con CMake no lo registra dpkg: sin esto, purgar los -dev deja
+# huérfanas sus bibliotecas (libqcoro6core0t64, libflatpak0…) y el autoremove
+# las borra, con lo que la Store no arranca en la ISO.
+/tmp/dylanos-src/runtime-libs.sh keep
 # rustc y cargo solo se necesitan para compilar el núcleo de DylanOS Process:
 # no se envía una cadena de herramientas de Rust dentro del ISO. El autoremove
 # posterior retira las dependencias que hayan traído.
@@ -410,6 +415,7 @@ apt-get -y purge dolphin dolphin-plugins kcalc konsole
 apt-get -y purge plasma-welcome
 # Retira únicamente dependencias automáticas que APT confirme como huérfanas.
 apt-get -y autoremove --purge
+/tmp/dylanos-src/runtime-libs.sh verify
 apt-get clean
 # Store/libdiscover consulta AppStream para resolver componentes y mostrar apps.
 # Materializar la caché antes de borrar los índices APT: quitarlos sin cachear

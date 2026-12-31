@@ -186,6 +186,20 @@ assert_eq "APT elimina solo dependencias huérfanas después de las purgas" "si"
 assert_eq "APT limpia los índices descargados tras purgar paquetes" "si" \
     "$(grep -q 'rm -rf /var/lib/apt/lists/\*' "$build_script" && \
       [ "$(grep -n 'apt-get -y autoremove --purge' "$build_script" | cut -d: -f1)" -lt "$(grep -n 'rm -rf /var/lib/apt/lists/\*' "$build_script" | cut -d: -f1)" ] && echo si || echo no)"
+# Lo compilado con CMake no lo registra dpkg: sus bibliotecas (libqcoro6core0t64,
+# libflatpak0…) se marcan manuales antes de purgar los -dev y se verifican después.
+keep_line="$(grep -n 'runtime-libs.sh keep' "$build_script" | cut -d: -f1)"
+first_dev_purge_line="$(grep -n 'apt-get -y purge .*-dev' "$build_script" | head -1 | cut -d: -f1)"
+autoremove_line="$(grep -n 'apt-get -y autoremove --purge' "$build_script" | cut -d: -f1)"
+verify_line="$(grep -n 'runtime-libs.sh verify' "$build_script" | cut -d: -f1)"
+assert_eq "el build copia runtime-libs.sh al chroot" "si" \
+    "$(grep -q 'scripts/lib/runtime-libs.sh" "$CHROOT/tmp/dylanos-src/runtime-libs.sh"' "$build_script" && echo si || echo no)"
+assert_eq "las bibliotecas de ejecución se protegen antes de purgar los -dev" "si" \
+    "$([ -n "$keep_line" ] && [ -n "$first_dev_purge_line" ] && [ "$keep_line" -lt "$first_dev_purge_line" ] && echo si || echo no)"
+assert_eq "el build falla si a un binario propio le falta una biblioteca" "si" \
+    "$([ -n "$verify_line" ] && [ -n "$autoremove_line" ] && [ "$verify_line" -gt "$autoremove_line" ] && echo si || echo no)"
+assert_eq "runtime-libs.sh no usa sustitución de procesos (el chroot puede no tener /dev/fd)" "no" \
+    "$(grep -q '< <(' "$ROOT/scripts/lib/runtime-libs.sh" && echo si || echo no)"
 appstream_cache_line="$(grep -n 'appstreamcli refresh-cache --force' "$build_script" | cut -d: -f1)"
 apt_lists_cleanup_line="$(grep -n 'rm -rf /var/lib/apt/lists/\*' "$build_script" | cut -d: -f1)"
 assert_eq "AppStream crea su caché antes de borrar índices APT" "si" \
