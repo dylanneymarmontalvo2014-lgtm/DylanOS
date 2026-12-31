@@ -8,6 +8,7 @@
 
 #include <QAbstractListModel>
 #include <QString>
+#include <QVariantMap>
 #include <QVector>
 
 class ServiceModel : public QAbstractListModel
@@ -37,6 +38,8 @@ public:
     bool available() const { return m_available; }
     QString errorText() const { return m_errorText; }
 
+    // Fila como mapa {rol: valor} para QML; vacío si la fila no existe.
+    Q_INVOKABLE QVariantMap get(int row) const;
     // Relee las unidades del sistema.
     Q_INVOKABLE void reload();
     // Inicia o detiene una unidad; devuelve true si systemd lo aceptó.

@@ -51,6 +51,20 @@ QHash<int, QByteArray> ServiceModel::roleNames() const
     };
 }
 
+QVariantMap ServiceModel::get(int row) const
+{
+    QVariantMap map;
+    const QModelIndex idx = index(row, 0);
+    if (!idx.isValid()) {
+        return map;
+    }
+    const auto roles = roleNames();
+    for (auto it = roles.constBegin(); it != roles.constEnd(); ++it) {
+        map.insert(QString::fromUtf8(it.value()), data(idx, it.key()));
+    }
+    return map;
+}
+
 void ServiceModel::reload()
 {
     DpServiceList *list = dp_service_list();
