@@ -25,6 +25,10 @@ AJUSTES = Path("/etc/dylanos/login-manager.json")
 FOTOS = Path("/var/lib/dylanos/login-manager/fotos")
 CATALOGO = Path("/usr/share/dylanos/login-manager/catalog/catalogo.json")
 CACHE_CLIMA = Path("/var/cache/dylanos/login-manager/clima.json")
+# El daemon de SDDM guarda aquí el último usuario que entró ([Last] User=).
+# Es del usuario `sddm`, así que el greeter lo puede leer.
+ESTADO_SDDM = Path("/var/lib/sddm/state.conf")
+ICONOS_ACCOUNTS = Path("/var/lib/AccountsService/icons")
 
 
 # --- configuración -------------------------------------------------------
@@ -106,6 +110,28 @@ def cuentas_del_sistema() -> list[dict]:
     return usuarios
 
 
+def ultimo_usuario_de_sddm(ruta: Path | None = None) -> str:
+    """Último usuario que inició sesión, según el propio daemon de SDDM.
+
+    El greeter corre como `sddm` y no puede escribir en /etc: el único registro
+    fiable del último acceso es el `state.conf` que mantiene el daemon
+    (`[Last] User=`), el mismo que usa el greeter original de SDDM.
+    """
+    ruta = Path(os.environ.get("DYLANOS_LOGIN_ESTADO_SDDM") or ruta or ESTADO_SDDM)
+    try:
+        lineas = ruta.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError):
+        return ""
+    seccion = ""
+    for linea in lineas:
+        limpia = linea.strip()
+        if limpia.startswith("[") and limpia.endswith("]"):
+            seccion = limpia[1:-1]
+        elif seccion == "Last" and limpia.startswith("User="):
+            return limpia.split("=", 1)[1].strip()
+    return ""
+
+
 def usuario_predeterminado(ajustes: dict, cuentas: list[dict]) -> str:
     """Cuenta que el login deja escrita al arrancar.
 
@@ -115,9 +141,10 @@ def usuario_predeterminado(ajustes: dict, cuentas: list[dict]) -> str:
     predeterminado = str(ajustes.get("usuario_predeterminado") or "").strip()
     if predeterminado and any(c["usuario"] == predeterminado for c in cuentas):
         return predeterminado
-    ultimo = str(ajustes.get("ultimo_usuario") or "").strip()
-    if ultimo and any(c["usuario"] == ultimo for c in cuentas):
-        return ultimo
+    for ultimo in (ultimo_usuario_de_sddm(),
+                   str(ajustes.get("ultimo_usuario") or "").strip()):
+        if ultimo and any(c["usuario"] == ultimo for c in cuentas):
+            return ultimo
     return cuentas[0]["usuario"] if cuentas else ""
 
 
@@ -131,26 +158,32 @@ def foto_del_usuario(usuario: str) -> str:
     """
     if not usuario:
         return ""
-    publicada = FOTOS / usuario
-    try:
-        if publicada.is_file() and os.access(publicada, os.R_OK):
-            return publicada.as_uri() + "?v=" + str(int(publicada.stat().st_mtime))
-    except OSError:
-        pass
-
+    candidatos = [FOTOS / usuario]
     try:
         import pwd
         casa = Path(pwd.getpwnam(usuario).pw_dir)
+        candidatos += [casa / ".face", casa / ".face.icon"]
     except (KeyError, ImportError):
-        return ""
-    for candidato in (casa / ".face", casa / ".face.icon",
-                      Path("/var/lib/AccountsService/icons") / usuario):
+        pass
+    # AccountsService: es donde guarda la foto «Cambiar foto» (kcm_users y
+    # Configuration → Pantalla de acceso) y su carpeta es legible por `sddm`.
+    candidatos.append(ICONOS_ACCOUNTS / usuario)
+
+    # Gana la foto MÁS RECIENTE que el greeter pueda leer: una copia publicada
+    # hace tiempo no debe tapar la foto que el usuario acaba de cambiar.
+    elegida, fecha = None, -1.0
+    for candidato in candidatos:
         try:
-            if candidato.is_file() and os.access(candidato, os.R_OK):
-                return candidato.as_uri() + "?v=" + str(int(candidato.stat().st_mtime))
+            if (candidato.is_file() and candidato.stat().st_size > 0
+                    and os.access(candidato, os.R_OK)):
+                modificada = candidato.stat().st_mtime
+                if modificada > fecha:
+                    elegida, fecha = candidato, modificada
         except OSError:
             continue
-    return ""
+    if elegida is None:
+        return ""
+    return elegida.as_uri() + "?v=" + str(int(fecha))
 
 
 # --- reloj --------------------------------------------------------------
@@ -802,7 +835,9 @@ def estado_sistema(usuario: str = "", equipo: str = "",
     return {
         "usuario": activo,
         "nombre": next((c["nombre"] for c in cuentas if c["usuario"] == activo), activo),
-        "cuentas": cuentas,
+        # Cada cuenta lleva su foto: el login deja cambiar de cuenta y tiene
+        # que pintar la de cada una sin volver a preguntar al sistema.
+        "cuentas": [dict(c, foto=foto_del_usuario(c["usuario"])) for c in cuentas],
         "foto": foto_del_usuario(activo),
         "reloj": reloj(momento),
         "bateria": estado_bateria(),
@@ -838,6 +873,26 @@ def recordatorios(ajustes: dict, preferencias: dict | None = None) -> list[dict]
             limpios.append({"texto": str(elemento["texto"]),
                             "hecho": bool(elemento.get("hecho"))})
     return limpios
+
+
+def acento_del_login(apariencia: dict) -> str:
+    """Color de acento del login.
+
+    Con «Usar el acento de DylanOS» encendido (lo de fábrica) se usa el acento
+    que Configuration copió al guardar (`color_acento_sistema`): el greeter no
+    puede leer el kdeglobals del usuario. Si no hay copia, o el interruptor
+    está apagado, manda el color propio del login. De fábrica ambos son el
+    carmesí del prototipo.
+    """
+    def valido(valor) -> str:
+        texto = str(valor or "").strip()
+        return texto if re.fullmatch(r"#[0-9a-fA-F]{6}", texto) else ""
+
+    if apariencia.get("usar_acento_del_sistema", True):
+        sistema = valido(apariencia.get("color_acento_sistema"))
+        if sistema:
+            return sistema
+    return valido(apariencia.get("color_primario")) or "#DC143C"
 
 
 def datos_para_tema(estado: dict, ajustes: dict) -> dict:
@@ -900,7 +955,7 @@ def datos_para_tema(estado: dict, ajustes: dict) -> dict:
         "PosicionPaneles": composicion.get("posicion_paneles") or "clasica",
         "TamanoReloj": float(composicion.get("tamano_reloj") or 1.0),
         "TamanoAcceso": float(composicion.get("tamano_bloque_acceso") or 1.0),
-        "Acento": deps.get("color_primario") or "#DC143C",
+        "Acento": acento_del_login(deps),
         "ModoOscuro": True,
         "NoMolestar": bool((estado.get("preferencias") or {}).get("no_molestar", False)),
         "WifiActivo": bool(red.get("wifi")),

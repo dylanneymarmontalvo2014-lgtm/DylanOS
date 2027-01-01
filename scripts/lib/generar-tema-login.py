@@ -20,7 +20,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PROTOTIPO = ROOT / ".zwork/prototipo/index.html"
+# El paquete del prototipo tal como se entregó (index.html, script.js, assets).
+PROTOTIPO = ROOT / "apps/dylanos-login-manager/prototipo/index.html"
 TEMA = ROOT / "themes/sddm/DylanOS-Crimson/web/index.html"
 
 # --- piezas que se insertan ---------------------------------------------
@@ -68,7 +69,20 @@ CAPA_PERSONALIZACION = """
    * Ajuste a la pantalla. El prototipo es un lienzo fijo de 1440×960; se
    * escala con transform (no con zoom, que reflowaría y movería las columnas)
    * y se centra. A 1440×960 el factor es 1 y no cambia un píxel.
+   *
+   * Si la pantalla no es 3:2 (1920×1080, 1366×768, 1280×1024…), el lienzo NO
+   * deja bandas: el tema lo ensancha (o lo alarga) en píxeles CSS hasta la
+   * proporción de la pantalla y luego lo escala. Fondo, velo y resplandor son
+   * relativos al lienzo, así que cubren la pantalla entera sin costuras; las
+   * columnas laterales quedan ancladas a los bordes como en el prototipo.
+   * `data-lienzo-alto` solo aparece cuando el lienzo es más alto que 960 px.
    */
+  .theme-root[data-lienzo-alto] #dylanos-columnas{
+    height:calc(var(--dylanos-lienzo-alto) - 80px) !important;
+  }
+  .theme-root[data-lienzo-alto] #dylanos-columna-centro{
+    height:calc(var(--dylanos-lienzo-alto) - 102px) !important;
+  }
   #dylanos-fondo{
     position:fixed; inset:0; background:#000 center/cover no-repeat;
     background-image:url('assets/fondo-seleccionado.png');
@@ -97,6 +111,25 @@ CAPA_PERSONALIZACION = """
 
   /* Un widget que el usuario no elige no ocupa celda. */
   .theme-root #dylanos-columnas .glass-panel[data-oculto]{ display:none !important; }
+
+  /*
+   * Con la selección libre puede haber más tarjetas que en el prototipo. La
+   * clase `dylanos-desborda` la pone el tema SOLO cuando el contenido no cabe:
+   * entonces la columna hace scroll. No se declara `overflow` por defecto
+   * porque crea un recorte que corta la sombra de 60 px de las tarjetas y
+   * cambiaría el dibujo del prototipo (aunque fuese un píxel).
+   * Se compensa el ancho con márgenes negativos + padding igual, de modo que
+   * la tarjeta sigue midiendo 370 px y no se mueve nada.
+   */
+  .theme-root #dylanos-columna-izquierda.dylanos-desborda,
+  .theme-root #dylanos-columna-derecha.dylanos-desborda{
+    overflow-y:auto; overflow-x:hidden; scrollbar-width:none;
+    max-height:calc(var(--dylanos-lienzo-alto, 960px) - 96px);
+  }
+  .theme-root #dylanos-columna-izquierda.dylanos-desborda::-webkit-scrollbar,
+  .theme-root #dylanos-columna-derecha.dylanos-desborda::-webkit-scrollbar{
+    width:0; height:0;
+  }
 
   .theme-root[data-escala-reloj] #groupClock{
     transform:scale(var(--dylanos-reloj)); transform-origin:center top;
@@ -291,7 +324,7 @@ def main(argv: list[str]) -> int:
 
     args.salida.parent.mkdir(parents=True, exist_ok=True)
     args.salida.write_text(generado, encoding="utf-8")
-    # El prototipo vive en .zwork; se conserva una copia junto al tema para
+    # El prototipo vive en apps/; se conserva una copia junto al tema para
     # poder regenerar sin depender de la carpeta de trabajo.
     respaldo = args.salida.parent / "origen" / "index.html"
     if args.prototipo.resolve() != respaldo.resolve():

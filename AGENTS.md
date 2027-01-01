@@ -276,10 +276,18 @@ El escritorio DylanOS ha sido modernizado con inspiración en macOS:
 - **QWebChannel es asíncrono**: los slots con retorno devuelven undefined sin callback;
   el estado inicial viaja como JSON literal en el puente. `quint32` del protocolo SDDM =
   4 bytes big-endian (escribirlos a mano); la longitud de QString son bytes UTF-16.
-- **QA**: `python3 -m unittest scripts.tests.test_login_manager` (25 tests; fidelidad diff 0
-  con Playwright, variantes PNG, helper, staging, protocolo). Detalles y límites en
-  `docs/login-manager.md`. Escala del lienzo: `transform: scale()` sobre 1440×960 —
-  `zoom` reflowa y movería las columnas; `max-width:100%` del prototipo hay que anularlo.
+- **QA**: `python3 -m unittest scripts.tests.test_login_manager` (fidelidad diff 0
+  con Playwright o el Chromium del sistema, variantes PNG, lienzo sin bandas, cambio de
+  cuenta, helper, staging, protocolo) y `tst_loginmanager` (servicio de Configuration).
+  Detalles y límites en `docs/login-manager.md`. Escala del lienzo: `transform: scale()`
+  sobre 1440×960 — `zoom` reflowa y movería las columnas; en otra proporción el lienzo se
+  ensancha/alarga en px CSS (sin bandas). `max-width:100%` del prototipo hay que anularlo.
+- **Prototipo versionado** en `apps/dylanos-login-manager/prototipo/` (no se instala);
+  `web/index.html` SOLO se regenera con `scripts/lib/generar-tema-login.py` (`--check`
+  en los tests). `fonts-liberation` es obligatorio: sin él los atajos salen con serifa.
+- **QWebChannel devuelve Promises**: nunca comparar una llamada con `=== true`. Cuenta:
+  `usuario_predeterminado` → `[Last] User=` de `/var/lib/sddm/state.conf` → primera; foto
+  más reciente legible (AccountsService en la práctica, homes 0700).
 
 ## DylanOS Console
 

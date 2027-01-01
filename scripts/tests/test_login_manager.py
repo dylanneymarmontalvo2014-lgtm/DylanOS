@@ -24,13 +24,15 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 TEMA = ROOT / "themes/sddm/DylanOS-Crimson/web"
 CATALOGO = ROOT / "apps/dylanos-login-manager/catalog/catalogo.json"
 PLANTILLA = TEMA / "config/variables.json"
-PERFIL = ROOT / "artifacts/login-manager-qa/captura/perfil-prototipo.json"
+PROTOTIPO = ROOT / "apps/dylanos-login-manager/prototipo"
+PERFIL = PROTOTIPO / "perfil-prototipo.json"
 CAPTURADOR = ROOT / "scripts/lib/capturar-login.py"
 QA = ROOT / "artifacts/login-manager-qa"
 
@@ -312,6 +314,113 @@ class TestDatosReales(unittest.TestCase):
         self.assertEqual(datos["Fondo"], "assets/fondo-seleccionado.png")
 
 
+def _modulo_datos():
+    sys.path.insert(0, str(ROOT / "apps/dylanos-login-manager/host"))
+    try:
+        import datos_sistema
+    finally:
+        sys.path.pop(0)
+    return datos_sistema
+
+
+class TestCuentaYFoto(unittest.TestCase):
+    """Qué cuenta y qué foto salen en el login."""
+
+    def test_lee_el_ultimo_usuario_que_guarda_sddm(self):
+        datos_sistema = _modulo_datos()
+        with tempfile.TemporaryDirectory() as carpeta:
+            estado = Path(carpeta) / "state.conf"
+            estado.write_text("[General]\nUser=otro\n\n[Last]\nSession=/usr/share/xsessions/plasma.desktop\n"
+                              "User=ana\n", encoding="utf-8")
+            self.assertEqual(datos_sistema.ultimo_usuario_de_sddm(estado), "ana")
+            cuentas = [{"usuario": "ana"}, {"usuario": "beto"}]
+            with unittest.mock.patch.dict(os.environ, {"DYLANOS_LOGIN_ESTADO_SDDM": str(estado)}):
+                # Sin predeterminado: gana el último que entró, no la primera cuenta.
+                self.assertEqual(datos_sistema.usuario_predeterminado({}, cuentas), "ana")
+                # El que fija Configuration manda sobre el último.
+                self.assertEqual(datos_sistema.usuario_predeterminado(
+                    {"usuario_predeterminado": "beto"}, cuentas), "beto")
+            self.assertEqual(datos_sistema.ultimo_usuario_de_sddm(Path(carpeta) / "no-existe"), "")
+
+    def test_gana_la_foto_mas_reciente(self):
+        """Una copia publicada antigua no tapa la foto recién cambiada."""
+        datos_sistema = _modulo_datos()
+        with tempfile.TemporaryDirectory() as carpeta:
+            fotos = Path(carpeta) / "fotos"
+            iconos = Path(carpeta) / "icons"
+            fotos.mkdir()
+            iconos.mkdir()
+            vieja = fotos / "ana"
+            nueva = iconos / "ana"
+            vieja.write_bytes(b"vieja")
+            nueva.write_bytes(b"nueva")
+            os.utime(vieja, (1000, 1000))
+            os.utime(nueva, (2000, 2000))
+            with unittest.mock.patch.object(datos_sistema, "FOTOS", fotos), \
+                    unittest.mock.patch.object(datos_sistema, "ICONOS_ACCOUNTS", iconos):
+                self.assertTrue(datos_sistema.foto_del_usuario("ana").startswith(nueva.as_uri()))
+                os.utime(vieja, (3000, 3000))
+                self.assertTrue(datos_sistema.foto_del_usuario("ana").startswith(vieja.as_uri()))
+                # Sin ninguna foto: vacío, y el tema dibuja la silueta.
+                self.assertEqual(datos_sistema.foto_del_usuario("nadie"), "")
+
+    def test_cada_cuenta_lleva_su_foto(self):
+        datos_sistema = _modulo_datos()
+        estado = datos_sistema.estado_sistema()
+        for cuenta in estado["cuentas"]:
+            self.assertIn("foto", cuenta)
+
+
+class TestAcento(unittest.TestCase):
+    """«Usar el acento de DylanOS» de Configuration llega de verdad al login."""
+
+    def test_el_interruptor_elige_el_acento(self):
+        acento = _modulo_datos().acento_del_login
+        # De fábrica, sin copia del acento: el carmesí del prototipo.
+        self.assertEqual(acento({}), "#DC143C")
+        self.assertEqual(acento({"usar_acento_del_sistema": True, "color_primario": "#DC143C"}),
+                         "#DC143C")
+        # Encendido y con copia: manda el acento del sistema.
+        self.assertEqual(acento({"usar_acento_del_sistema": True, "color_primario": "#DC143C",
+                                 "color_acento_sistema": "#2f7be8"}), "#2f7be8")
+        # Apagado: manda el color propio aunque haya copia.
+        self.assertEqual(acento({"usar_acento_del_sistema": False, "color_primario": "#8B5CF6",
+                                 "color_acento_sistema": "#2f7be8"}), "#8B5CF6")
+        # Un valor roto no rompe el login.
+        self.assertEqual(acento({"color_acento_sistema": "rojo", "color_primario": "x"}), "#DC143C")
+
+
+class TestPuenteDelHost(unittest.TestCase):
+    """El puente JS del host y la autenticación."""
+
+    def _fuente(self) -> str:
+        return (ROOT / "apps/dylanos-login-manager/host/dylanos-login-greeter.py").read_text(encoding="utf-8")
+
+    def test_no_compara_con_true_una_llamada_de_qwebchannel(self):
+        """En Qt 6 los métodos de QWebChannel devuelven una Promise.
+
+        `window.dylanos.entrar(u, c) === true` era siempre falso: el login
+        mostraba «La autenticación no está disponible» con la contraseña
+        correcta mientras SDDM ya estaba abriendo la sesión.
+        """
+        fuente = self._fuente()
+        self.assertNotIn("window.dylanos.entrar(u, c) === true", fuente)
+        self.assertIn("respuesta.then", fuente)
+        # Una sola definición de `entrar` en el objeto del puente.
+        self.assertEqual(fuente.count("    entrar: function (u, c) {"), 1)
+
+    def test_el_puente_permite_elegir_cuenta(self):
+        fuente = self._fuente()
+        self.assertIn("def elegirUsuario(self, usuario: str) -> bool:", fuente)
+        self.assertIn("elegirUsuario: function (u)", fuente)
+
+    def test_el_tema_usa_el_usuario_de_la_cuenta_para_entrar(self):
+        """A SDDM se le manda `dylan`, nunca el nombre visible «Dylan Rodríguez»."""
+        js = (TEMA / "js/dylanos-login.js").read_text(encoding="utf-8")
+        self.assertIn("return DATOS.UsuarioCuenta || DATOS.Usuario || '';", js)
+        self.assertIn('datos["UsuarioCuenta"] = estado.get("usuario", "")', self._fuente())
+
+
 class TestHelper(unittest.TestCase):
     """El helper privilegiado: lista cerrada, sin comandos arbitrarios."""
 
@@ -585,6 +694,160 @@ class TestPanelSistema(unittest.TestCase):
         self.assertFalse(visibles["disco"])
 
 
+class TestGenerador(unittest.TestCase):
+    """index.html sale del prototipo por el generador: nada de ediciones sueltas."""
+
+    def test_el_tema_esta_al_dia_con_el_prototipo(self):
+        resultado = subprocess.run(
+            [sys.executable, str(ROOT / "scripts/lib/generar-tema-login.py"), "--check"],
+            capture_output=True, text=True, cwd=ROOT)
+        self.assertEqual(resultado.returncode, 0, resultado.stderr)
+
+    def test_el_prototipo_entregado_esta_completo(self):
+        for relativo in ("index.html", "script.js", "assets/wallpaper.png",
+                         "assets/logo.png", "perfil-prototipo.json"):
+            with self.subTest(archivo=relativo):
+                self.assertTrue((PROTOTIPO / relativo).is_file(), relativo)
+
+
+class TestFuenteDeLosAtajos(unittest.TestCase):
+    """Los botones del prototipo usan la fuente de controles de Chromium (Arial).
+
+    QtWebEngine solo acepta sustitutos métricos de Arial; sin Liberation Sans
+    caía a DejaVu Serif y los atajos salían con serifa en la ISO 1.1.0.
+    """
+
+    def test_la_iso_instala_liberation(self):
+        paquetes = (ROOT / "packages/default/packages.list").read_text(encoding="utf-8")
+        self.assertIn("\nfonts-liberation\n", "\n" + paquetes)
+
+
+@unittest.skipUnless(hay_playwright(), "Playwright/Chromium no disponible: se omiten los PNG")
+class TestLienzoSinBandas(unittest.TestCase):
+    """En pantallas que no son 3:2 el lienzo cubre la pantalla entera.
+
+    Antes se escalaba «contain»: a 1920×1080 quedaban 150 px por lado con el
+    fondo sin velo y una costura vertical visible en cada borde del lienzo.
+    """
+
+    def _medir(self, ancho: int, alto: int) -> dict:
+        import importlib.util
+        from playwright.sync_api import sync_playwright
+
+        spec = importlib.util.spec_from_file_location("capturar", CAPTURADOR)
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+        perfil = modulo.cargar_perfil(None, None)
+        guion = "window.__PERFIL__ = " + json.dumps(perfil, ensure_ascii=False) + ";\n" + modulo.ARRANQUE
+        with sync_playwright() as playwright:
+            navegador = playwright.chromium.launch(executable_path=modulo.chromium(playwright))
+            pagina = navegador.new_page(viewport={"width": ancho, "height": alto})
+            pagina.add_init_script(guion)
+            pagina.goto((TEMA / "index.html").as_uri())
+            pagina.wait_for_function("document.documentElement.dataset.listo === '1'",
+                                     timeout=15000)
+            medidas = pagina.evaluate("""() => {
+              const caja = (id) => {
+                const r = document.getElementById(id).getBoundingClientRect();
+                return { x: r.left, y: r.top, ancho: r.width, alto: r.height };
+              };
+              return { lienzo: caja('themeRoot'), acceso: caja('groupLogin'),
+                       reloj: caja('groupClock'),
+                       izquierda: caja('dylanos-columna-izquierda'),
+                       derecha: caja('dylanos-columna-derecha') };
+            }""")
+            navegador.close()
+        return medidas
+
+    def _cubre(self, ancho: int, alto: int) -> dict:
+        medidas = self._medir(ancho, alto)
+        lienzo = medidas["lienzo"]
+        self.assertAlmostEqual(lienzo["x"], 0, delta=0.5)
+        self.assertAlmostEqual(lienzo["y"], 0, delta=0.5)
+        self.assertAlmostEqual(lienzo["ancho"], ancho, delta=0.5)
+        self.assertAlmostEqual(lienzo["alto"], alto, delta=0.5)
+        # El bloque de acceso queda entero dentro de la pantalla y centrado.
+        acceso = medidas["acceso"]
+        self.assertLessEqual(acceso["y"] + acceso["alto"], alto + 0.5)
+        self.assertAlmostEqual(acceso["x"] + acceso["ancho"] / 2, ancho / 2, delta=1)
+        return medidas
+
+    def test_16_9_sin_bandas_laterales(self):
+        medidas = self._cubre(1920, 1080)
+        # Las columnas laterales siguen ancladas a los bordes (36 px × 1,125).
+        self.assertAlmostEqual(medidas["izquierda"]["x"], 36 * 1.125, delta=1)
+        derecha = medidas["derecha"]
+        self.assertAlmostEqual(derecha["x"] + derecha["ancho"], 1920 - 36 * 1.125, delta=1)
+
+    def test_5_4_sin_bandas_arriba_ni_abajo(self):
+        self._cubre(1280, 1024)
+
+    def test_3_2_es_el_lienzo_del_prototipo(self):
+        medidas = self._cubre(1440, 960)
+        self.assertEqual(medidas["lienzo"]["ancho"], 1440)
+
+
+@unittest.skipUnless(hay_playwright(), "Playwright/Chromium no disponible: se omiten los PNG")
+class TestCambioDeCuenta(unittest.TestCase):
+    """Con varias cuentas el login deja elegir; con una, no añade nada."""
+
+    def _abrir(self, cuentas: list[dict], acciones: str) -> dict:
+        import importlib.util
+        from playwright.sync_api import sync_playwright
+
+        spec = importlib.util.spec_from_file_location("capturar", CAPTURADOR)
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+        perfil = modulo.cargar_perfil(None, None)
+        perfil["datos"]["Cuentas"] = cuentas
+        perfil["datos"]["UsuarioCuenta"] = cuentas[0]["usuario"]
+        perfil["datos"]["Usuario"] = cuentas[0]["nombre"]
+        guion = ("window.__PERFIL__ = " + json.dumps(perfil, ensure_ascii=False) + ";\n"
+                 + modulo.ARRANQUE
+                 + "window.__elegidos = []; window.DYLANOS_LOGIN.elegirUsuario = "
+                   "function (u) { window.__elegidos.push(u); };")
+        with sync_playwright() as playwright:
+            navegador = playwright.chromium.launch(executable_path=modulo.chromium(playwright))
+            pagina = navegador.new_page(viewport={"width": 1440, "height": 960})
+            pagina.add_init_script(guion)
+            pagina.goto((TEMA / "index.html").as_uri())
+            pagina.wait_for_function("document.documentElement.dataset.listo === '1'",
+                                     timeout=15000)
+            pagina.evaluate(acciones)
+            resultado = pagina.evaluate("""() => {
+              const boton = document.getElementById('dylanos-otra-cuenta');
+              const retrato = document.getElementById('dylanos-retrato');
+              return {
+                boton: Boolean(boton && boton.getClientRects().length),
+                nombre: document.getElementById('username').textContent,
+                foto: retrato.hasAttribute('data-hidden') ? '' : retrato.getAttribute('src'),
+                elegidos: window.__elegidos,
+              };
+            }""")
+            navegador.close()
+        return resultado
+
+    def test_una_cuenta_no_anade_nada(self):
+        r = self._abrir([{"usuario": "dylan", "nombre": "Dylan Rodríguez", "foto": ""}], "0")
+        self.assertFalse(r["boton"])
+        self.assertEqual(r["nombre"], "Dylan Rodríguez")
+
+    def test_dos_cuentas_se_alternan_con_su_foto(self):
+        cuentas = [{"usuario": "dylan", "nombre": "Dylan Rodríguez", "foto": ""},
+                   {"usuario": "ana", "nombre": "Ana", "foto": "assets/logo.png"}]
+        r = self._abrir(cuentas, "document.getElementById('dylanos-otra-cuenta').click()")
+        self.assertTrue(r["boton"])
+        self.assertEqual(r["nombre"], "Ana")
+        self.assertEqual(r["foto"], "assets/logo.png")
+        self.assertEqual(r["elegidos"], ["ana"])
+        # El nombre también cambia de cuenta, y vuelve a la primera.
+        r = self._abrir(cuentas, "document.getElementById('dylanos-otra-cuenta').click();"
+                                 "document.getElementById('username').click()")
+        self.assertEqual(r["nombre"], "Dylan Rodríguez")
+        self.assertEqual(r["foto"], "")
+        self.assertEqual(r["elegidos"], ["ana", "dylan"])
+
+
 class TestFidelidadYCapturas(unittest.TestCase):
     """Las capturas PNG y la prueba de fidelidad diff 0."""
 
@@ -616,9 +879,11 @@ class TestFidelidadYCapturas(unittest.TestCase):
                    "font-display:block;src:url('file://"
                    + str(TEMA / "fonts/inter-latin.woff2") + "') format('woff2');}")
             async with async_playwright() as playwright:
-                navegador = await playwright.chromium.launch()
+                propio = Path(playwright.chromium.executable_path).is_file()
+                navegador = await playwright.chromium.launch(
+                    executable_path=None if propio else shutil.which("chromium"))
                 pagina = await navegador.new_page(viewport={"width": 1440, "height": 960})
-                await pagina.goto((ROOT / ".zwork/prototipo/index.html").as_uri())
+                await pagina.goto((PROTOTIPO / "index.html").as_uri())
                 await pagina.add_style_tag(content=css)
                 await pagina.wait_for_timeout(1200)
                 await pagina.screenshot(path=str(destino))
@@ -630,10 +895,10 @@ class TestFidelidadYCapturas(unittest.TestCase):
     def test_regenera_las_capturas_de_qa(self):
         # Referencia del prototipo: el original con Inter (así se diseñó).
         referencia = QA / "prototipo.png"
-        if (ROOT / ".zwork/prototipo/index.html").is_file():
+        if (PROTOTIPO / "index.html").is_file():
             self._capturar_prototipo(referencia)
         else:
-            self.skipTest("Falta el prototipo original (.zwork); sin él no hay "
+            self.skipTest("Falta el prototipo original; sin él no hay "
                           "referencia de fidelidad")
         # El tema con los datos del prototipo.
         tema = self._capturar(QA / "tema-con-datos-del-prototipo.png", self.perfil)

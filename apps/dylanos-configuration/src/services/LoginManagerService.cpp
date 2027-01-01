@@ -13,6 +13,20 @@
 #include <QTimer>
 #include <QHash>
 #include <QUuid>
+#include <QDBusConnection>
+#include <QDBusInterface>
+#include <QDBusObjectPath>
+#include <QDBusReply>
+#include <QGuiApplication>
+#include <QImage>
+#include <QScreen>
+#include <QUrl>
+
+#include <algorithm>
+#include <pwd.h>
+#include <unistd.h>
+
+#include "../dylanosaccent.h"
 
 /**
  * Implementación del servicio del login.
@@ -36,6 +50,9 @@ const char *kCarpetaFondos = "/usr/share/dylanos/login-manager/fondos";
 const char *kCatalogo = "/usr/share/dylanos/login-manager/catalog/catalogo.json";
 const char *kGreeter = "/usr/bin/dylanos-login-greeter";
 const char *kTema = "/usr/share/sddm/themes/DylanOS-Crimson";
+// Donde AccountsService guarda la foto de cada cuenta. Es legible por `sddm`
+// (0755/0644), al contrario que ~/.face, que vive en una carpeta 0700.
+const char *kIconosAccounts = "/var/lib/AccountsService/icons";
 
 QString rutaDeTrabajo(const QString &sufijo)
 {
@@ -53,6 +70,7 @@ LoginManagerService::LoginManagerService(QObject *parent)
 {
     loadCatalogo();
     loadSettings();
+    loadAccounts();
 }
 
 int LoginManagerService::maximumShortcuts() const
@@ -179,6 +197,15 @@ bool LoginManagerService::loadSettings()
 
 bool LoginManagerService::saveSettings()
 {
+    // El greeter corre como `sddm` y no puede leer el kdeglobals del usuario:
+    // con «Usar el acento de DylanOS» encendido, cada guardado lleva una copia
+    // del acento actual y el login la usa (datos_sistema.acento_del_login).
+    QVariantMap apariencia = m_settings.value(QStringLiteral("apariencia")).toMap();
+    if (apariencia.value(QStringLiteral("usar_acento_del_sistema"), true).toBool()) {
+        apariencia.insert(QStringLiteral("color_acento_sistema"), DylanosAccent::current().name());
+        m_settings.insert(QStringLiteral("apariencia"), apariencia);
+    }
+
     const QString ruta = settingsPath();
     const QByteArray contenido = QJsonDocument(QJsonObject::fromVariantMap(m_settings))
                                      .toJson(QJsonDocument::Indented);
@@ -228,7 +255,8 @@ void LoginManagerService::loadCatalogo()
     m_shortcuts.clear();
     m_variants.clear();
 
-    QFile fichero(QString::fromLatin1(kCatalogo));
+    // También respeta DYLANOS_LOGIN_ROOT: QA sin tocar el sistema.
+    QFile fichero(rutaDeTrabajo(QString::fromLatin1(kCatalogo)));
     if (!fichero.open(QIODevice::ReadOnly)) {
         // Sin catálogo instalado se ofrece lo mínimo para no dejar la página
         // vacía, pero se avisa: no se inventan widgets.
@@ -314,6 +342,16 @@ bool LoginManagerService::setValue(const QString &ruta, const QVariant &valor)
         const double escala = valor.toDouble();
         if (escala < 0.6 || escala > 1.6) {
             emit actionFailed(tr("La escala debe estar entre 60 % y 160 %"));
+            return false;
+        }
+    }
+    if (ruta == QLatin1String("usuario_predeterminado")) {
+        const QString usuario = valor.toString();
+        bool existe = usuario.isEmpty();
+        for (const QVariant &cuenta : std::as_const(m_accounts))
+            existe = existe || cuenta.toMap().value(QStringLiteral("usuario")).toString() == usuario;
+        if (!existe) {
+            emit actionFailed(tr("La cuenta %1 no existe en este equipo").arg(usuario));
             return false;
         }
     }
@@ -522,6 +560,22 @@ bool LoginManagerService::resetToPrototype()
     return true;
 }
 
+namespace {
+// La vista previa se captura con la proporción de la pantalla real: el login
+// se adapta a ella (en 16:9 el lienzo se ensancha), y así la captura es lo que
+// se verá al arrancar. Se limita el ancho para que la captura sea rápida.
+QString tamanoDeVistaPrevia()
+{
+    const QScreen *pantalla = QGuiApplication::primaryScreen();
+    if (!pantalla || pantalla->size().isEmpty())
+        return QStringLiteral("1440x960");
+    const QSize real = pantalla->size() * pantalla->devicePixelRatio();
+    const double escala = real.width() > 1920 ? 1920.0 / real.width() : 1.0;
+    return QStringLiteral("%1x%2").arg(qRound(real.width() * escala))
+                                  .arg(qRound(real.height() * escala));
+}
+} // namespace
+
 bool LoginManagerService::capturePreview(const QString &destino)
 {
     // La vista previa es una captura del login REAL, no un dibujo aparte: se
@@ -541,7 +595,7 @@ bool LoginManagerService::capturePreview(const QString &destino)
     }
     argumentos << QStringLiteral("--preview") << QStringLiteral("--theme")
                << rutaDeTrabajo(QString::fromLatin1(kTema))
-               << QStringLiteral("--size") << QStringLiteral("1440x960")
+               << QStringLiteral("--size") << tamanoDeVistaPrevia()
                << QStringLiteral("--screenshot") << destino;
 
     QProcess proceso;
@@ -569,4 +623,218 @@ void LoginManagerService::reload()
 {
     loadCatalogo();
     loadSettings();
+    loadAccounts();
 }
+
+// ---------------------------------------------------------------- cuentas
+
+namespace {
+
+QString usuarioActual()
+{
+    const struct passwd *propia = getpwuid(getuid());
+    return propia ? QString::fromLocal8Bit(propia->pw_name) : qEnvironmentVariable("USER");
+}
+
+QPair<uint, uint> rangoDeUids()
+{
+    uint minimo = 1000;
+    uint maximo = 60000;
+    QFile defs(QStringLiteral("/etc/login.defs"));
+    if (defs.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        while (!defs.atEnd()) {
+            const QStringList partes = QString::fromUtf8(defs.readLine()).simplified()
+                                           .split(QLatin1Char(' '));
+            if (partes.size() != 2)
+                continue;
+            bool ok = false;
+            const uint numero = partes.at(1).toUInt(&ok);
+            if (!ok)
+                continue;
+            if (partes.at(0) == QLatin1String("UID_MIN"))
+                minimo = numero;
+            else if (partes.at(0) == QLatin1String("UID_MAX"))
+                maximo = qMin<uint>(numero, 60000);
+        }
+    }
+    return {minimo, maximo};
+}
+
+QFileInfo masReciente(const QStringList &rutas)
+{
+    QFileInfo elegida;
+    for (const QString &ruta : rutas) {
+        if (ruta.isEmpty())
+            continue;
+        const QFileInfo info(ruta);
+        if (!info.isFile() || !info.isReadable() || info.size() == 0)
+            continue;
+        if (!elegida.exists() || info.lastModified() > elegida.lastModified())
+            elegida = info;
+    }
+    return elegida;
+}
+
+} // namespace
+
+void LoginManagerService::loadAccounts()
+{
+    // Las mismas reglas que datos_sistema.cuentas_del_sistema(): cuentas con
+    // UID de usuario y un shell de verdad.
+    const QPair<uint, uint> rango = rangoDeUids();
+    const QString propia = usuarioActual();
+    const QString iconos = rutaDeTrabajo(QString::fromLatin1(kIconosAccounts));
+
+    QVariantList cuentas;
+    setpwent();
+    while (const struct passwd *cuenta = getpwent()) {
+        if (cuenta->pw_uid < rango.first || cuenta->pw_uid > rango.second)
+            continue;
+        const QString shell = QString::fromLocal8Bit(cuenta->pw_shell);
+        if (shell.endsWith(QLatin1String("nologin")) || shell.endsWith(QLatin1String("false")))
+            continue;
+        const QString usuario = QString::fromLocal8Bit(cuenta->pw_name);
+        QString nombre = QString::fromLocal8Bit(cuenta->pw_gecos).section(QLatin1Char(','), 0, 0);
+        if (nombre.isEmpty())
+            nombre = usuario;
+        const QString casa = QString::fromLocal8Bit(cuenta->pw_dir);
+        const bool esPropia = usuario == propia;
+
+        // Lo que el login puede leer: la foto de AccountsService.
+        const QFileInfo enLogin(iconos + QLatin1Char('/') + usuario);
+        const bool llegaAlLogin = enLogin.isFile() && enLogin.size() > 0;
+        // Lo que ve el escritorio: ~/.face (solo se puede leer la propia).
+        const QFileInfo local = esPropia
+            ? masReciente({casa + QStringLiteral("/.face"), casa + QStringLiteral("/.face.icon")})
+            : QFileInfo();
+        const QFileInfo mostrada = masReciente({llegaAlLogin ? enLogin.filePath() : QString(),
+                                                local.exists() ? local.filePath() : QString()});
+        // La ~/.face es más nueva que la del login (o el login no tiene): hay
+        // que llevarla; si no, el login seguiría con la vieja o con la silueta.
+        const bool pendiente = local.exists()
+            && (!llegaAlLogin || local.lastModified() > enLogin.lastModified());
+
+        QVariantMap datos;
+        datos.insert(QStringLiteral("usuario"), usuario);
+        datos.insert(QStringLiteral("nombre"), nombre);
+        datos.insert(QStringLiteral("propia"), esPropia);
+        datos.insert(QStringLiteral("foto"),
+                     mostrada.exists()
+                         ? QUrl::fromLocalFile(mostrada.filePath()).toString() + QStringLiteral("?v=")
+                               + QString::number(mostrada.lastModified().toSecsSinceEpoch())
+                         : QString());
+        datos.insert(QStringLiteral("fotoRuta"), mostrada.exists() ? mostrada.filePath() : QString());
+        datos.insert(QStringLiteral("fotoEnLogin"), llegaAlLogin);
+        datos.insert(QStringLiteral("fotoPendiente"), pendiente);
+        cuentas << datos;
+    }
+    endpwent();
+    std::sort(cuentas.begin(), cuentas.end(), [](const QVariant &a, const QVariant &b) {
+        return a.toMap().value(QStringLiteral("usuario")).toString()
+             < b.toMap().value(QStringLiteral("usuario")).toString();
+    });
+    m_accounts = cuentas;
+    emit accountsChanged();
+}
+
+void LoginManagerService::refreshAccounts()
+{
+    loadAccounts();
+}
+
+QString LoginManagerService::defaultUser() const
+{
+    return m_settings.value(QStringLiteral("usuario_predeterminado")).toString();
+}
+
+bool LoginManagerService::setDefaultUser(const QString &usuario)
+{
+    if (!setValue(QStringLiteral("usuario_predeterminado"), usuario))
+        return false;
+    emit actionDone(usuario.isEmpty()
+                        ? tr("El login mostrará la última cuenta que inició sesión")
+                        : tr("El login mostrará siempre la cuenta %1").arg(usuario));
+    return true;
+}
+
+bool LoginManagerService::publicarEnAccountsService(const QString &foto)
+{
+    // AccountsService deja a cada usuario cambiar su propia foto sin
+    // contraseña (polkit: change-own-user-data) y la copia a
+    // /var/lib/AccountsService/icons/<usuario>, que el greeter sí puede leer.
+    QDBusInterface cuentas(QStringLiteral("org.freedesktop.Accounts"),
+                           QStringLiteral("/org/freedesktop/Accounts"),
+                           QStringLiteral("org.freedesktop.Accounts"),
+                           QDBusConnection::systemBus());
+    if (!cuentas.isValid()) {
+        emit actionFailed(tr("AccountsService no está disponible: la foto no llega al login"));
+        return false;
+    }
+    const QDBusReply<QDBusObjectPath> ruta =
+        cuentas.call(QStringLiteral("FindUserByName"), usuarioActual());
+    if (!ruta.isValid()) {
+        emit actionFailed(tr("AccountsService no encontró tu cuenta: %1").arg(ruta.error().message()));
+        return false;
+    }
+    QDBusInterface cuenta(QStringLiteral("org.freedesktop.Accounts"), ruta.value().path(),
+                          QStringLiteral("org.freedesktop.Accounts.User"),
+                          QDBusConnection::systemBus());
+    cuenta.setInteractiveAuthorizationAllowed(true);
+    const QDBusMessage respuesta = cuenta.call(QStringLiteral("SetIconFile"), foto);
+    if (respuesta.type() == QDBusMessage::ErrorMessage) {
+        emit actionFailed(tr("No se pudo llevar la foto al login: %1").arg(respuesta.errorMessage()));
+        return false;
+    }
+    return true;
+}
+
+bool LoginManagerService::setOwnPhoto(const QString &origen)
+{
+    const QString ruta = origen.startsWith(QLatin1String("file:")) ? QUrl(origen).toLocalFile()
+                                                                  : origen;
+    QImage imagen(ruta);
+    if (imagen.isNull()) {
+        emit actionFailed(tr("No se pudo abrir la imagen: %1").arg(ruta));
+        return false;
+    }
+    // Recorte cuadrado centrado a 512 px: AccountsService rechaza archivos
+    // grandes y el avatar del login es un círculo.
+    const int lado = qMin(imagen.width(), imagen.height());
+    imagen = imagen.copy((imagen.width() - lado) / 2, (imagen.height() - lado) / 2, lado, lado)
+                 .scaled(512, 512, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+
+    const QString face = QDir::homePath() + QStringLiteral("/.face");
+    const QString icono = QDir::homePath() + QStringLiteral("/.face.icon");
+    QFile::remove(face);
+    if (!imagen.save(face, "PNG")) {
+        emit actionFailed(tr("No se pudo guardar la foto en %1").arg(face));
+        return false;
+    }
+    // ~/.face.icon suele ser un enlace a ~/.face; si es una copia, se renueva.
+    const QFileInfo infoIcono(icono);
+    if (infoIcono.exists() && !infoIcono.isSymLink()) {
+        QFile::remove(icono);
+        QFile::copy(face, icono);
+    }
+    const bool ok = publicarEnAccountsService(face);
+    loadAccounts();
+    if (ok)
+        emit actionDone(tr("Foto actualizada: ya aparece en la pantalla de acceso"));
+    return ok;
+}
+
+bool LoginManagerService::useOwnPhotoInLogin()
+{
+    const QFileInfo local = masReciente({QDir::homePath() + QStringLiteral("/.face"),
+                                         QDir::homePath() + QStringLiteral("/.face.icon")});
+    if (!local.exists()) {
+        emit actionFailed(tr("Tu cuenta no tiene foto de perfil"));
+        return false;
+    }
+    const bool ok = publicarEnAccountsService(local.canonicalFilePath());
+    loadAccounts();
+    if (ok)
+        emit actionDone(tr("Tu foto ya aparece en la pantalla de acceso"));
+    return ok;
+}
+

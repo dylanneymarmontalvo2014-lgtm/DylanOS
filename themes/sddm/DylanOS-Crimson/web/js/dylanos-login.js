@@ -43,16 +43,40 @@
 
   /* ===== Escalado del lienzo =====
      El prototipo es un lienzo fijo de 1440×960. Se escala con transform para
-     que no reflowe: a 1440×960 el factor es 1 y el dibujo es el original. */
+     que no reflowe: a 1440×960 el factor es 1 y el dibujo es el original.
+
+     En una pantalla con otra proporción (1920×1080, 1366×768, 1280×1024…) el
+     lienzo se ensancha o se alarga en píxeles CSS hasta la proporción de la
+     pantalla antes de escalarlo. Así fondo, velo y resplandor la cubren
+     entera: antes quedaban bandas laterales con el fondo sin velo y una
+     costura visible a cada lado. El lado que manda conserva la medida del
+     prototipo (960 de alto en 16:9), de modo que nada cambia de tamaño. */
   const LIENZO_ANCHO = 1440;
   const LIENZO_ALTO = 960;
+  let altoLienzo = LIENZO_ALTO;
 
   function ajustarLienzo() {
     const raiz = $('themeRoot');
     if (!raiz) return;
-    const factor = Math.min(window.innerWidth / LIENZO_ANCHO,
-                            window.innerHeight / LIENZO_ALTO);
+    const ancho = window.innerWidth || LIENZO_ANCHO;
+    const alto = window.innerHeight || LIENZO_ALTO;
+    const factor = Math.min(ancho / LIENZO_ANCHO, alto / LIENZO_ALTO);
+    const anchoLienzo = Math.max(LIENZO_ANCHO, ancho / factor);
+    altoLienzo = Math.max(LIENZO_ALTO, alto / factor);
+    // Medio píxel de tolerancia: a 1440×960 no se toca ni un estilo.
+    raiz.style.width = anchoLienzo - LIENZO_ANCHO > 0.5 ? anchoLienzo + 'px' : '';
+    if (altoLienzo - LIENZO_ALTO > 0.5) {
+      raiz.style.height = altoLienzo + 'px';
+      raiz.style.setProperty('--dylanos-lienzo-alto', altoLienzo + 'px');
+      raiz.setAttribute('data-lienzo-alto', '');
+    } else {
+      altoLienzo = LIENZO_ALTO;
+      raiz.style.height = '';
+      raiz.style.removeProperty('--dylanos-lienzo-alto');
+      raiz.removeAttribute('data-lienzo-alto');
+    }
     raiz.style.transform = 'scale(' + factor + ')';
+    ajustarDesbordamiento();
   }
 
   /* ===== Acento y personalización ===== */
@@ -551,6 +575,96 @@
         ? 'Introduce tu contraseña para desbloquear'
         : 'Usa tu huella o presiona cualquier tecla para desbloquear';
     }
+    prepararCambioDeCuenta();
+  }
+
+  /* ===== Varias cuentas =====
+     El prototipo dibuja una sola cuenta. Si el equipo tiene más, el avatar
+     lleva un distintivo para pasar a la siguiente (y el nombre también
+     responde al clic). Con una sola cuenta no se añade nada: el dibujo es el
+     del prototipo. La contraseña siempre se comprueba con la cuenta que se
+     ve en pantalla. */
+  function cuentasDelEquipo() {
+    return (Array.isArray(DATOS.Cuentas) ? DATOS.Cuentas : [])
+      .filter((c) => c && typeof c.usuario === 'string' && c.usuario);
+  }
+
+  function prepararCambioDeCuenta() {
+    const nombre = $('username');
+    const retrato = $('dylanos-retrato');
+    const marco = retrato ? retrato.parentElement : null;
+    const contenedor = marco ? marco.parentElement : null;
+    let boton = $('dylanos-otra-cuenta');
+    const varias = cuentasDelEquipo().length > 1;
+
+    if (!varias) {
+      if (boton) boton.setAttribute('data-hidden', '');
+      if (nombre) {
+        nombre.removeAttribute('role');
+        nombre.removeAttribute('tabindex');
+        nombre.style.cursor = '';
+      }
+      return;
+    }
+    if (!boton && contenedor) {
+      boton = crear('button', 'icon-btn glass-panel',
+        'position:absolute; right:-4px; bottom:-4px; width:34px; height:34px; ' +
+        'border-radius:50%; padding:0; z-index:2;');
+      boton.id = 'dylanos-otra-cuenta';
+      boton.setAttribute('aria-label', 'Cambiar de usuario');
+      boton.setAttribute('title', 'Cambiar de usuario');
+      boton.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none">' +
+        '<path d="M7 4v13M7 17l-3-3M7 17l3-3M17 20V7M17 7l-3 3M17 7l3 3" stroke="currentColor" ' +
+        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>';
+      boton.addEventListener('click', (evento) => {
+        evento.stopPropagation();
+        cambiarCuenta(1);
+      });
+      contenedor.appendChild(boton);
+    }
+    if (boton) boton.removeAttribute('data-hidden');
+    if (nombre && !nombre.dataset.cambiaCuenta) {
+      nombre.dataset.cambiaCuenta = '1';
+      nombre.addEventListener('click', () => {
+        if (cuentasDelEquipo().length > 1) cambiarCuenta(1);
+      });
+      nombre.addEventListener('keydown', (evento) => {
+        if (cuentasDelEquipo().length < 2) return;
+        if (evento.key === 'Enter' || evento.key === ' ') {
+          evento.preventDefault();
+          cambiarCuenta(1);
+        }
+      });
+    }
+    if (nombre) {
+      nombre.setAttribute('role', 'button');
+      nombre.setAttribute('tabindex', '0');
+      nombre.setAttribute('aria-label', 'Cambiar de usuario: ' + (nombre.textContent || ''));
+      nombre.style.cursor = 'pointer';
+    }
+  }
+
+  function cambiarCuenta(paso) {
+    const lista = cuentasDelEquipo();
+    if (lista.length < 2 || state.ocupado) return;
+    const actual = lista.findIndex((c) => c.usuario === datosUsuario());
+    const siguiente = lista[((actual < 0 ? 0 : actual) + paso + lista.length) % lista.length];
+    DATOS.UsuarioCuenta = siguiente.usuario;
+    DATOS.Usuario = siguiente.nombre || siguiente.usuario;
+    DATOS.Retrato = siguiente.foto || '';
+    pintarCuenta(DATOS);
+    state.pwError = false;
+    const entrada = $('pwInput');
+    if (entrada) {
+      entrada.value = '';
+      entrada.classList.remove('is-error');
+      entrada.focus();
+    }
+    ocultarError();
+    // El host recuerda la cuenta elegida para que el refresco periódico no
+    // vuelva a pintar la predeterminada.
+    const api = perfil();
+    if (typeof api.elegirUsuario === 'function') api.elegirUsuario(siguiente.usuario);
   }
 
   /* ===== Contraseña: autenticación real (PAM a través de SDDM) ===== */
@@ -897,8 +1011,8 @@
       const columna = $('dylanos-columna-' + lado);
       if (!columna) return;
       // La columna no tiene altura propia: se compara con la altura útil del
-      // lienzo (960 px menos la barra superior).
-      const disponible = LIENZO_ALTO - 96;
+      // lienzo (su alto actual menos la barra superior).
+      const disponible = altoLienzo - 96;
       columna.classList.toggle('dylanos-desborda', columna.scrollHeight > disponible + 1);
     });
   }

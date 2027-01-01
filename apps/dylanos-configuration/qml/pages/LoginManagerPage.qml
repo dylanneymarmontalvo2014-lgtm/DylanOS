@@ -30,6 +30,21 @@ ScrollView {
     readonly property var elegidos: valores.widgets || ({})
     readonly property var atajosActivos: (valores.atajos || ({})).activos || []
     readonly property int maxAtajos: LoginManager.maximumShortcuts
+    property var cuentas: LoginManager.accounts
+    readonly property var propia: cuentas.find(function (c) { return c.propia }) || null
+    readonly property string opcionUltima: "La última que inició sesión"
+
+    function etiquetaCuenta(c) { return c.nombre === c.usuario ? c.usuario : c.nombre + " (" + c.usuario + ")" }
+    function cuentaElegida() {
+        const fija = cuentas.find(function (c) { return c.usuario === LoginManager.defaultUser })
+        return fija ? etiquetaCuenta(fija) : opcionUltima
+    }
+    function estadoFoto() {
+        if (!propia) return "Tu cuenta no aparece en el login (no es una cuenta de usuario)"
+        if (propia.fotoPendiente) return "Cambiaste tu foto, pero el login todavía no la tiene"
+        if (propia.fotoEnLogin) return "Es la que aparece en la pantalla de acceso"
+        return "Sin foto: el login muestra la silueta"
+    }
 
     function sincronizar() {
         valores = LoginManager.settings
@@ -46,6 +61,7 @@ ScrollView {
         function onActionFailed(mensaje) { root.mostrarAviso(mensaje, true) }
         function onActionDone(mensaje) { root.mostrarAviso(mensaje, false) }
         function onPreviewReady(ruta) { root.vistaPrevia = ruta + "?v=" + Date.now() }
+        function onAccountsChanged() { root.cuentas = LoginManager.accounts }
     }
 
     function mostrarAviso(texto, error) {
@@ -140,7 +156,7 @@ ScrollView {
                         height: 96
                         radius: Theme.radiusCard
                         color: (root.comp.variante || "completa") === modelData.id
-                               ? Theme.c.surfaceHigh : Theme.c.surface
+                               ? Theme.c.surfaceStrong : Theme.c.surface
                         border.width: 1
                         border.color: (root.comp.variante || "completa") === modelData.id
                                       ? Theme.accent : Theme.c.border
@@ -168,6 +184,87 @@ ScrollView {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
                             onClicked: LoginManager.applyVariant(modelData.id)
+                        }
+                    }
+                }
+            }
+
+            Text { text: "Cuenta"; font.pixelSize: 18; color: Theme.c.text }
+            Text {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                text: "La cuenta y la foto que muestra la pantalla de acceso. La contraseña la comprueba el sistema al entrar; aquí no se guarda."
+                font.pixelSize: 13
+                color: Theme.c.textDim
+            }
+            GroupBox {
+                width: parent.width
+                RowItem {
+                    width: parent.width
+                    icon: "user"
+                    iconColor: Theme.accent
+                    title: "Cuenta que aparece"
+                    desc: root.cuentas.length > 1
+                          ? "En el login se cambia de cuenta con el botón del avatar o tocando el nombre"
+                          : "Es la única cuenta de usuario del equipo"
+                    DSelect {
+                        width: 260
+                        value: root.cuentaElegida()
+                        options: [root.opcionUltima].concat(root.cuentas.map(root.etiquetaCuenta))
+                        onPicked: function (opcion) {
+                            const c = root.cuentas.find(function (x) { return root.etiquetaCuenta(x) === opcion })
+                            LoginManager.setDefaultUser(c ? c.usuario : "")
+                        }
+                    }
+                }
+                RowItem {
+                    width: parent.width
+                    icon: "camera"
+                    iconColor: Theme.accent
+                    title: "Tu foto en el login"
+                    desc: root.estadoFoto()
+                    last: true
+                    Row {
+                        spacing: 10
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 40
+                            height: 40
+                            radius: 20
+                            color: Theme.c.surfaceStrong
+                            border.width: 1
+                            border.color: Theme.accent
+                            LucideIcon {
+                                anchors.centerIn: parent
+                                visible: fotoPropia.status !== Image.Ready
+                                name: "user"
+                                size: 18
+                                color: Theme.c.textDim
+                            }
+                            Image {
+                                id: fotoPropia
+                                anchors.fill: parent
+                                anchors.margins: 1
+                                source: root.propia && root.propia.fotoRuta
+                                        ? "image://avatar/" + encodeURIComponent(root.propia.fotoRuta)
+                                        : ""
+                                sourceSize: Qt.size(80, 80)
+                                smooth: true
+                                visible: status === Image.Ready
+                            }
+                        }
+                        ActionButton {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: root.propia !== null && root.propia.fotoPendiente === true
+                            text: "Llevar al login"
+                            variant: "primary"
+                            onClicked: LoginManager.useOwnPhotoInLogin()
+                        }
+                        ActionButton {
+                            anchors.verticalCenter: parent.verticalCenter
+                            enabled: root.propia !== null
+                            text: "Elegir foto…"
+                            onClicked: selectorFoto.open()
                         }
                     }
                 }
@@ -425,6 +522,7 @@ ScrollView {
                     model: root.widgets
                     delegate: RowItem {
                         required property var modelData
+                        required property int index
                         width: parent.width
                         last: index === root.widgets.length - 1
                         icon: modelData.columna === "derecha" ? "panel-right" : "panel-left"
@@ -464,6 +562,7 @@ ScrollView {
                     model: root.atajos
                     delegate: RowItem {
                         required property var modelData
+                        required property int index
                         width: parent.width
                         last: index === root.atajos.length - 1
                         icon: "zap"
@@ -548,6 +647,12 @@ ScrollView {
         }
     }
 
+    FileDialog {
+        id: selectorFoto
+        title: "Elegir tu foto de perfil"
+        nameFilters: ["Imágenes (*.png *.jpg *.jpeg *.webp *.bmp)"]
+        onAccepted: LoginManager.setOwnPhoto(selectedFile.toString())
+    }
     FileDialog {
         id: selectorFondo
         title: "Elegir el fondo de la pantalla de acceso"

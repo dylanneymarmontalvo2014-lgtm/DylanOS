@@ -200,4 +200,16 @@ if(BUILD_TESTING)
     target_include_directories(tst_crimsonglass PRIVATE src/services)
     target_link_libraries(tst_crimsonglass PRIVATE Qt6::Core Qt6::DBus Qt6::Test)
     add_test(NAME crimsonglass COMMAND tst_crimsonglass)
+
+    qt_add_executable(tst_loginmanager
+        tests/tst_loginmanager.cpp
+        src/services/LoginManagerService.cpp
+    )
+    target_include_directories(tst_loginmanager PRIVATE src/services)
+    # La prueba copia el catálogo y la plantilla del login desde el repositorio.
+    target_compile_definitions(tst_loginmanager PRIVATE
+        DYLANOS_REPO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../..")
+    target_link_libraries(tst_loginmanager PRIVATE
+        Qt6::Core Qt6::Gui Qt6::Qml Qt6::DBus Qt6::Test)
+    add_test(NAME loginmanager COMMAND tst_loginmanager)
 endif()

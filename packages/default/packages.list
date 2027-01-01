@@ -53,6 +53,11 @@ plymouth
 plymouth-themes
 fonts-inter
 fonts-jetbrains-mono
+# Pantalla de acceso: los botones del prototipo usan la fuente de controles de
+# Chromium (Arial). QtWebEngine solo acepta sustitutos métricos de Arial
+# (Liberation Sans); sin este paquete cae a DejaVu Serif y los atajos salen
+# con serifa.
+fonts-liberation
 # Símbolos ⏮ ⏭ del widget de música (Inter no los tiene).
 fonts-symbola
 # Terminal DylanOS: Kitty + neofetch con logo PNG (icat requiere ImageMagick)

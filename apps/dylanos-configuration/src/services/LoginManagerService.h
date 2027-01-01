@@ -25,6 +25,10 @@ class LoginManagerService : public QObject
     Q_PROPERTY(int maximumShortcuts READ maximumShortcuts CONSTANT)
     Q_PROPERTY(QString settingsPath READ settingsPath CONSTANT)
     Q_PROPERTY(QString backgroundPath READ backgroundPath NOTIFY settingsChanged)
+    /** Cuentas reales que puede mostrar el login (UID_MIN..UID_MAX, con shell). */
+    Q_PROPERTY(QVariantList accounts READ accounts NOTIFY accountsChanged)
+    /** Cuenta fija del login; vacío = la última que inició sesión. */
+    Q_PROPERTY(QString defaultUser READ defaultUser NOTIFY settingsChanged)
 
 public:
     explicit LoginManagerService(QObject *parent = nullptr);
@@ -36,6 +40,8 @@ public:
     int maximumShortcuts() const;
     QString settingsPath() const;
     QString backgroundPath() const;
+    QVariantList accounts() const { return m_accounts; }
+    QString defaultUser() const;
 
     /** Cambia un valor y lo guarda. `ruta` es una clave con puntos:
      *  "apariencia.crimson_glass", "composicion.posicion_paneles"… */
@@ -54,10 +60,21 @@ public:
     Q_INVOKABLE bool capturePreview(const QString &destino);
     /** Relee el archivo (por si lo cambió otro proceso). */
     Q_INVOKABLE void reload();
+    /** Cuenta que aparece en el login. "" = la última que inició sesión. */
+    Q_INVOKABLE bool setDefaultUser(const QString &usuario);
+    /** Pone una imagen como foto de la cuenta propia: recorta a cuadrado,
+     *  la guarda en ~/.face y la entrega a AccountsService, que es la copia
+     *  que el login (usuario `sddm`) puede leer. */
+    Q_INVOKABLE bool setOwnPhoto(const QString &origen);
+    /** Lleva al login la ~/.face actual (cuando aún no llegó). */
+    Q_INVOKABLE bool useOwnPhotoInLogin();
+    /** Relee las cuentas y el estado de sus fotos. */
+    Q_INVOKABLE void refreshAccounts();
 
 signals:
     void settingsChanged();
     void catalogoChanged();
+    void accountsChanged();
     void previewReady(const QString &ruta);
     void actionFailed(const QString &message);
     void actionDone(const QString &message);
@@ -67,11 +84,14 @@ private:
     bool saveSettings();
     QVariantMap defaultSettings() const;
     void loadCatalogo();
+    void loadAccounts();
+    bool publicarEnAccountsService(const QString &foto);
 
     QVariantMap m_settings;
     QVariantList m_widgets;
     QVariantList m_shortcuts;
     QVariantList m_variants;
+    QVariantList m_accounts;
 };
 
 #endif // LOGINMANAGERSERVICE_H

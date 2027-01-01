@@ -25,12 +25,31 @@ El binario original de SDDM se conserva como
 `/usr/bin/sddm-greeter-qt6.sddm-original`; el lanzador lo usa cuando el tema
 activo no es DylanOS, así que cambiar el tema a mano sigue funcionando.
 
+## El prototipo y la pantalla
+
+El paquete del prototipo tal como se entregó (`index.html`, `script.js`,
+`assets/`, `README.md`) vive en `apps/dylanos-login-manager/prototipo/`, junto
+a `perfil-prototipo.json` (su objeto `DATA` en variables del tema). No se
+instala en la ISO: es la referencia del generador
+(`scripts/lib/generar-tema-login.py`) y del test de fidelidad.
+`web/index.html` se regenera SIEMPRE con el generador; no se edita a mano.
+
+El lienzo del prototipo mide 1440×960 (3:2). En otra proporción el tema lo
+ensancha (16:9, 16:10) o lo alarga (5:4, 4:3) en píxeles CSS antes de
+escalarlo, así que fondo, velo y resplandor cubren la pantalla entera: nada
+de bandas laterales ni costuras. A 1440×960 no cambia un píxel.
+
+Los botones del prototipo no declaran fuente y Chromium les da la de
+controles (`Arial`). QtWebEngine solo acepta sustitutos métricos de Arial:
+sin `fonts-liberation` caía a DejaVu Serif y los atajos salían con serifa.
+El paquete va en `packages/default/packages.list`.
+
 ## Qué se sustituyó del prototipo
 
 | Prototipo | Ahora | Sin dato |
 |---|---|---|
 | Reloj y fecha fijos | Hora y fecha reales, cada segundo | — (siempre hay) |
-| «DylanOS live», avatar genérico | Usuario real y foto de `~/.face` | silueta del prototipo |
+| «Dylan Rodríguez», avatar genérico | Cuenta real y su foto (ver «Cuenta y foto») | silueta del prototipo |
 | Pronóstico de ejemplo | open-meteo (abierto, sin clave), caché 30 min | no se pinta |
 | «Dream It Possible» | Reproductor MPRIS activo | no se pinta |
 | «237 GB libres» | Espacio libre real (`statvfs`) | fila oculta |
@@ -65,6 +84,24 @@ La plantilla `web/config/variables.json` (instalada como
 }
 ```
 
+## Cuenta y foto
+
+- **Qué cuenta sale**: la que fija Configuration (`usuario_predeterminado`);
+  si no hay, la última que entró según el daemon de SDDM
+  (`/var/lib/sddm/state.conf`, `[Last] User=`); si no, la primera cuenta.
+- **Varias cuentas**: el avatar lleva un botón para pasar a la siguiente (el
+  nombre también responde al clic). Con una sola cuenta no se añade nada.
+  El host recuerda la elegida (`elegirUsuario`) para que el refresco no la
+  cambie.
+- **Foto**: gana la más reciente que el greeter (usuario `sddm`) pueda leer
+  entre la copia publicada, `~/.face` y la de AccountsService
+  (`/var/lib/AccountsService/icons/<usuario>`). Las carpetas personales son
+  0700, así que en la práctica es la de AccountsService.
+- **Contraseña**: a SDDM se le manda el usuario de la cuenta (`dylan`), nunca
+  el nombre visible. Los métodos de QWebChannel devuelven una Promise: el
+  puente no puede compararlos con `true` (eso mostraba «La autenticación no
+  está disponible» con la contraseña correcta).
+
 ## Variantes
 
 | Variante | Widgets | Composición |
@@ -88,6 +125,11 @@ tema.
 
 Todo se cambia desde la aplicación de Configuración, sin terminal:
 
+- **Cuenta**: qué cuenta aparece (o «la última que inició sesión») y tu
+  foto. «Elegir foto…» recorta la imagen a 512 px, la guarda en `~/.face` y
+  la entrega a AccountsService (`SetIconFile`, sin contraseña para la cuenta
+  propia); «Llevar al login» hace lo mismo con la `~/.face` actual cuando el
+  login todavía muestra otra.
 - **Fondo**: galería del sistema o archivo propio; se copia al catálogo del
   login (`/usr/share/dylanos/login-manager/fondos`) porque el greeter no puede
   leer `/home`.
@@ -99,9 +141,11 @@ Todo se cambia desde la aplicación de Configuración, sin terminal:
   añadir un quinto.
 - **Crimson Glass**: activar o desactivar el vidrio de las tarjetas.
 - **Color**: heredar el acento del sistema (`kdeglobals → AccentColor`) o uno
-  propio entre los propuestos.
-- **Vista previa**: captura del greeter real (`--preview --screenshot`), no un
-  dibujo aparte.
+  propio entre los propuestos. El greeter no puede leer el kdeglobals del
+  usuario: con el interruptor encendido, cada guardado de la página copia el
+  acento actual en `apariencia.color_acento_sistema`.
+- **Vista previa**: captura del greeter real (`--preview --screenshot`) con
+  la proporción de la pantalla, no un dibujo aparte.
 - **Restablecer al prototipo**: vuelve a los valores del diseño.
 
 ## El acento

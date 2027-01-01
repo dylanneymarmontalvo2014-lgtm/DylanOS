@@ -294,9 +294,24 @@ class Puente(QObject):
     def entrar(self, usuario: str, clave: str) -> bool:
         if not usuario or not self._host.protocolo:
             return False
+        # Solo cuentas reales: el tema no puede pedir un usuario inventado.
+        if not any(c["usuario"] == usuario for c in self._host.cuentas):
+            return False
         sesion = self._host.sesion_activa()
         self._host.usuario_actual = usuario
         self._host.protocolo.iniciar_sesion(usuario, clave, sesion["tipo"], sesion["fichero"])
+        return True
+
+    @Slot(str, result=bool)
+    def elegirUsuario(self, usuario: str) -> bool:
+        """La cuenta que se ve en el login cambió (hay varias en el equipo).
+
+        Se recuerda para que el refresco periódico pinte esa cuenta y su foto
+        en vez de volver a la predeterminada.
+        """
+        if not any(c["usuario"] == usuario for c in self._host.cuentas):
+            return False
+        self._host.usuario_actual = usuario
         return True
 
     @Slot(str)
@@ -552,11 +567,28 @@ def main() -> int:
     iniciar: function () { return PERFIL; },
     listo: true,
     alCambiarEstado: function (fn) { window.__dylanosAlCambiar = fn; },
+    // Los métodos de QWebChannel son asíncronos: en Qt 6 devuelven una
+    // Promise, nunca `true`. Antes se comparaba con `=== true` y el login
+    // mostraba «La autenticación no está disponible» aunque la contraseña
+    // fuese correcta. Ahora «entregado» significa que la petición salió hacia
+    // SDDM; el resultado llega por LoginSucceeded/LoginFailed, y si el host la
+    // rechaza (sin conexión con el daemon) se avisa al resolverse.
     entrar: function (u, c) {
-      try { return window.dylanos.entrar(u, c) === true; } catch (e) { return false; }
+      if (!window.dylanos || typeof window.dylanos.entrar !== 'function') return false;
+      try {
+        var respuesta = window.dylanos.entrar(u, c);
+        if (respuesta && typeof respuesta.then === 'function') {
+          respuesta.then(function (ok) {
+            if (ok !== true && window.dylanosAccesoFallido) {
+              window.dylanosAccesoFallido('La autenticación no está disponible');
+            }
+          });
+        }
+        return true;
+      } catch (e) { return false; }
     },
-    entrar: function (u, c) {
-      try { return window.dylanos.entrar(u, c) === true; } catch (e) { return false; }
+    elegirUsuario: function (u) {
+      try { if (window.dylanos) window.dylanos.elegirUsuario(u); } catch (e) {}
     },
     accion: function (n) { try { window.dylanos.accion(n); } catch (e) {} },
     guardarPreferencia: function (d) {

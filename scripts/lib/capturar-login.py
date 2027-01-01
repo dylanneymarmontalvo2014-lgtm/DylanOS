@@ -16,12 +16,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 TEMA = ROOT / "themes/sddm/DylanOS-Crimson/web"
-PERFIL_PROTOTIPO = ROOT / "artifacts/login-manager-qa/captura/perfil-prototipo.json"
+# Datos del prototipo (su objeto DATA) en variables del tema. Versionado junto
+# al prototipo original: la prueba de fidelidad no depende de artifacts/.
+PROTOTIPO = ROOT / "apps/dylanos-login-manager/prototipo"
+PERFIL_PROTOTIPO = PROTOTIPO / "perfil-prototipo.json"
 
 # Variantes de composición: lo que pide el usuario en tres pasos.
 VARIANTES = {
@@ -56,6 +60,7 @@ ARRANQUE = """
     iniciar: function () { return perfil.datos; },
     alCambiarEstado: function () {},
     entrar: function () { return false; },
+    elegirUsuario: function () {},
     accion: function () {},
     guardarPreferencia: function () {},
     ordenar: function () {}
@@ -88,6 +93,13 @@ def cargar_perfil(ruta: Path | None, variante: str | None) -> dict:
     return base
 
 
+def chromium(playwright) -> str | None:
+    """El Chromium de Playwright o, si no está descargado, el del sistema."""
+    if Path(playwright.chromium.executable_path).is_file():
+        return None
+    return shutil.which("chromium") or shutil.which("chromium-browser")
+
+
 def capturar(tema: Path, salida: Path, perfil: dict, ancho: int, alto: int) -> int:
     from playwright.sync_api import sync_playwright
 
@@ -101,7 +113,7 @@ def capturar(tema: Path, salida: Path, perfil: dict, ancho: int, alto: int) -> i
     salida.parent.mkdir(parents=True, exist_ok=True)
 
     with sync_playwright() as playwright:
-        navegador = playwright.chromium.launch()
+        navegador = playwright.chromium.launch(executable_path=chromium(playwright))
         pagina = navegador.new_page(viewport={"width": ancho, "height": alto},
                                     device_scale_factor=1)
         pagina.add_init_script(guion)
