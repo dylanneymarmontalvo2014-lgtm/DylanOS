@@ -50,15 +50,26 @@ El paquete va en `packages/default/packages.list`.
 |---|---|---|
 | Reloj y fecha fijos | Hora y fecha reales, cada segundo | — (siempre hay) |
 | «Dylan Rodríguez», avatar genérico | Cuenta real y su foto (ver «Cuenta y foto») | silueta del prototipo |
-| Pronóstico de ejemplo | open-meteo (abierto, sin clave), caché 30 min | no se pinta |
-| «Dream It Possible» | Reproductor MPRIS activo | no se pinta |
+| Pronóstico de ejemplo | open-meteo (abierto, sin clave), caché 30 min; ubicación de Configuration o la ciudad de la zona horaria | «--°» y el motivo (consultando, sin conexión, sin ubicación) |
+| «Reunión de proyecto» | Próximo evento del `.ics` elegido en Configuration | «Sin eventos próximos» y cómo añadir el calendario |
+| «Dream It Possible» | Reproductor MPRIS activo | «Nada en reproducción», barra a cero |
+| Recordatorios de ejemplo | Los que escribes en Configuration (máx. 4) | «Sin recordatorios» y dónde añadirlos |
 | «237 GB libres» | Espacio libre real (`statvfs`) | fila oculta |
 | Anillo al 78 % | Batería real de `/sys/class/power_supply` | anillo oculto |
 | Contraseña de ejemplo | PAM real a través de SDDM | — |
 | Atajos decorativos | Acciones reales (red, energía, preferencias) | — |
 
 Regla que se respeta en todo el tema: **lo que el sistema no puede saber antes
-del login no se inventa**. El widget se oculta y el marcado no cambia.
+del login no se inventa**. Las siete tarjetas del prototipo se ven siempre
+(salvo que el usuario las quite en Configuration); sin dato, la tarjeta queda
+vacía y dice por qué. Nunca se pinta una cifra de ejemplo.
+
+El clima no retrasa el arranque: el greeter lo consulta en un hilo aparte
+(`ClimaEnSegundoPlano`, cada 2 min hasta tener dato y luego cada 30 min) y
+repinta al llegar. Sin coordenadas en Configuration usa la ciudad de la zona
+horaria (coordenadas de `zone1970.tab` de tzdata); en UTC, como en la sesión
+live, no hay ciudad y la tarjeta lo dice. Se puede apagar («Clima
+automático»).
 
 ## Variables: cada elemento separado por nombre
 
@@ -130,6 +141,9 @@ Todo se cambia desde la aplicación de Configuración, sin terminal:
   la entrega a AccountsService (`SetIconFile`, sin contraseña para la cuenta
   propia); «Llevar al login» hace lo mismo con la `~/.face` actual cuando el
   login todavía muestra otra.
+- **Datos**: ubicación del clima (o automática por zona horaria), calendario
+  `.ics` (se copia a `/var/lib/dylanos/login-manager/agenda.ics`, 0644, porque
+  el greeter no puede leer la carpeta personal) y hasta cuatro recordatorios.
 - **Fondo**: galería del sistema o archivo propio; se copia al catálogo del
   login (`/usr/share/dylanos/login-manager/fondos`) porque el greeter no puede
   leer `/home`.
@@ -232,7 +246,8 @@ tema con sus datos y las tres variantes.
 ## Límites declarados
 
 - **Clima, agenda y reproducción**: sin ubicación, sin `.ics` y sin
-  reproductor, esos widgets no aparecen. No hay datos falsos.
+  reproductor, esas tarjetas se ven vacías con su motivo. No hay datos falsos.
+  El `.ics` es una copia: hay que volver a elegirlo cuando cambie.
 - **KWin no compone antes del login**: el Crimson Glass del login es el
   desenfoque real del navegador (`backdrop-filter`), no el del compositor. El
   interruptor y la persistencia son reales.

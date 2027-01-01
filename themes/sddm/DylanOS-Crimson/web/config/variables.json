@@ -30,7 +30,8 @@
   "clima": {
     "latitud": null,
     "longitud": null,
-    "ciudad": ""
+    "ciudad": "",
+    "automatico": true
   },
   "agenda": {
     "ics": ""

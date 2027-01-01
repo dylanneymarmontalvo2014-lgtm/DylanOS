@@ -29,6 +29,7 @@ CACHE_CLIMA = Path("/var/cache/dylanos/login-manager/clima.json")
 # Es del usuario `sddm`, así que el greeter lo puede leer.
 ESTADO_SDDM = Path("/var/lib/sddm/state.conf")
 ICONOS_ACCOUNTS = Path("/var/lib/AccountsService/icons")
+ZONAS = Path("/usr/share/zoneinfo")
 
 
 # --- configuración -------------------------------------------------------
@@ -418,28 +419,142 @@ def sesion_activa(ajustes: dict, sesiones: list[dict]) -> dict:
 
 # --- clima --------------------------------------------------------------
 
-def clima(ajustes: dict) -> dict:
-    """Clima real por open-meteo (abierto y sin clave), con caché de 30 min.
+def zona_horaria() -> str:
+    """Zona horaria del sistema en formato tz («America/Bogota»), o vacío."""
+    tz = os.environ.get("TZ", "").lstrip(":")
+    if "/" in tz and not tz.startswith("/"):
+        return tz
+    try:
+        nombre = Path("/etc/timezone").read_text(encoding="utf-8").strip()
+        if nombre:
+            return nombre
+    except OSError:
+        pass
+    try:
+        destino = os.readlink("/etc/localtime")
+    except OSError:
+        return ""
+    return destino.split("zoneinfo/", 1)[1] if "zoneinfo/" in destino else ""
 
-    Sin coordenadas configuradas no se consulta nada y el widget no aparece.
-    Sin red se usa el último dato bueno; si nunca hubo, tampoco se inventa.
+
+def _coordenadas_iso6709(texto: str) -> tuple[float, float] | None:
+    """«+0436-07405» o «+043600-0740500» → (4.6, -74.0833)."""
+    m = re.fullmatch(r"([+-])(\d{2})(\d{2})(\d{2})?([+-])(\d{3})(\d{2})(\d{2})?", texto)
+    if not m:
+        return None
+    def grados(signo, g, mi, se):
+        valor = int(g) + int(mi) / 60 + int(se or 0) / 3600
+        return -valor if signo == "-" else valor
+    return (round(grados(*m.group(1, 2, 3, 4)), 4), round(grados(*m.group(5, 6, 7, 8)), 4))
+
+
+def ubicacion_por_zona(zona: str | None = None, tablas: list[Path] | None = None) -> dict:
+    """Ciudad de referencia de la zona horaria, con sus coordenadas reales.
+
+    tzdata publica en zone1970.tab (y zone.tab) las coordenadas de la ciudad
+    que da nombre a cada zona: es una ubicación aproximada pero verdadera, y
+    no requiere preguntar nada al usuario ni a ningún servicio.
     """
+    zona = zona if zona is not None else zona_horaria()
+    if not zona or zona.startswith("Etc/") or zona in ("UTC", "GMT"):
+        return {}
+    for tabla in tablas or [ZONAS / "zone1970.tab", ZONAS / "zone.tab"]:
+        try:
+            lineas = tabla.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            continue
+        for linea in lineas:
+            if linea.startswith("#"):
+                continue
+            partes = linea.split("\t")
+            if len(partes) >= 3 and partes[2] == zona:
+                coordenadas = _coordenadas_iso6709(partes[1])
+                if coordenadas:
+                    return {"latitud": coordenadas[0], "longitud": coordenadas[1],
+                            "ciudad": zona.rsplit("/", 1)[-1].replace("_", " "),
+                            "automatica": True}
+    return {}
+
+
+def ubicacion_del_clima(ajustes: dict) -> dict:
+    """Coordenadas del clima: las de Configuration o, si no hay, las de la zona horaria."""
     ubicacion = ajustes.get("clima") or {}
     try:
-        latitud = float(ubicacion.get("latitud"))
-        longitud = float(ubicacion.get("longitud"))
+        return {"latitud": float(ubicacion.get("latitud")),
+                "longitud": float(ubicacion.get("longitud")),
+                "ciudad": str(ubicacion.get("ciudad") or ""), "automatica": False}
     except (TypeError, ValueError):
+        pass
+    if ubicacion.get("automatico", True) is False:
         return {}
+    return ubicacion_por_zona()
 
-    guardado = _leer_cache_clima()
-    if guardado and _cache_vigente(guardado):
-        return guardado.get("datos") or {}
 
-    datos = _consultar_clima(latitud, longitud)
+# Último dato bueno por coordenadas. El greeter corre como `sddm` y no puede
+# escribir en /var/cache: la memoria del proceso es la caché que sí funciona.
+_CLIMA_EN_MEMORIA: dict = {}
+# Coordenadas ya consultadas (con o sin éxito): distingue «consultando» de
+# «sin conexión» mientras el greeter arranca.
+_CLIMA_INTENTADO: set = set()
+
+
+def _clave(ubicacion: dict) -> str:
+    return "%.2f,%.2f" % (ubicacion["latitud"], ubicacion["longitud"])
+
+
+def _clima_guardado(ubicacion: dict) -> dict:
+    """{"instante", "datos"} más reciente para esas coordenadas (memoria o disco)."""
+    candidatos = [_CLIMA_EN_MEMORIA.get(_clave(ubicacion)) or {}]
+    disco = _leer_cache_clima()
+    if disco.get("clave") == _clave(ubicacion):
+        candidatos.append(disco)
+    return max(candidatos, key=lambda g: float(g.get("instante") or 0))
+
+
+def actualizar_clima(ajustes: dict) -> bool:
+    """Consulta open-meteo y guarda el resultado. Devuelve si hubo dato nuevo."""
+    ubicacion = ubicacion_del_clima(ajustes)
+    if not ubicacion:
+        return False
+    datos = _consultar_clima(ubicacion["latitud"], ubicacion["longitud"])
+    _CLIMA_INTENTADO.add(_clave(ubicacion))
+    if not datos:
+        return False
+    guardado = {"instante": time.time(), "clave": _clave(ubicacion), "datos": datos}
+    _CLIMA_EN_MEMORIA[_clave(ubicacion)] = guardado
+    _guardar_cache_clima(guardado)
+    return True
+
+
+def clima(ajustes: dict, consultar: bool = True) -> dict:
+    """Clima real por open-meteo (abierto y sin clave), con caché de 30 min.
+
+    Sin red se usa el último dato bueno; si nunca hubo, no se inventa: el tema
+    pinta la tarjeta vacía y dice por qué (`estado_del_clima`). Con
+    `consultar=False` no se toca la red (el greeter consulta en segundo plano
+    para no retrasar el arranque).
+    """
+    ubicacion = ubicacion_del_clima(ajustes)
+    if not ubicacion:
+        return {}
+    guardado = _clima_guardado(ubicacion)
+    if consultar and not _cache_vigente(guardado):
+        actualizar_clima(ajustes)
+        guardado = _clima_guardado(ubicacion)
+    datos = dict(guardado.get("datos") or {})
     if datos:
-        _guardar_cache_clima({"instante": time.time(), "datos": datos})
-        return datos
-    return (guardado or {}).get("datos") or {}
+        datos["ciudad"] = ubicacion.get("ciudad", "")
+    return datos
+
+
+def estado_del_clima(ajustes: dict, datos: dict) -> str:
+    """Por qué la tarjeta de clima no tiene datos: lo dice el tema, no lo inventa."""
+    if datos:
+        return "ok"
+    ubicacion = ubicacion_del_clima(ajustes)
+    if not ubicacion:
+        return "sin-ubicacion"
+    return "sin-conexion" if _clave(ubicacion) in _CLIMA_INTENTADO else "consultando"
 
 
 def _leer_cache_clima() -> dict:
@@ -784,16 +899,8 @@ def _gib(kilobytes: int) -> str:
 
 def sol(ajustes: dict) -> dict:
     """Salida y puesta de sol reales de la ubicación del clima (open-meteo)."""
-    ubicacion = ajustes.get("clima") or {}
-    try:
-        latitud = float(ubicacion.get("latitud"))
-        longitud = float(ubicacion.get("longitud"))
-    except (TypeError, ValueError):
-        return {}
-    guardado = _leer_cache_clima()
-    datos = guardado.get("datos") or {}
-    if not datos:
-        datos = _consultar_clima(latitud, longitud) or {}
+    # Sale del mismo dato que el clima: nunca consulta la red por su cuenta.
+    datos = clima(ajustes, consultar=False)
     salida, puesta = datos.get("amanecer"), datos.get("atardecer")
     if not salida or not puesta:
         return {}
@@ -826,12 +933,14 @@ def informacion_sistema() -> dict:
 
 def estado_sistema(usuario: str = "", equipo: str = "",
                    capacidades: dict | None = None,
-                   momento: float | None = None) -> dict:
+                   momento: float | None = None,
+                   consultar_red: bool = True) -> dict:
     """Todo lo que el tema necesita, con los datos reales de este equipo."""
     ajustes = leer_ajustes()
     cuentas = cuentas_del_sistema()
     activo = usuario or usuario_predeterminado(ajustes, cuentas)
     preferencias = leer_estado_usuario(activo) if activo else {}
+    datos_clima = clima(ajustes, consultar=consultar_red)
     return {
         "usuario": activo,
         "nombre": next((c["nombre"] for c in cuentas if c["usuario"] == activo), activo),
@@ -843,7 +952,8 @@ def estado_sistema(usuario: str = "", equipo: str = "",
         "bateria": estado_bateria(),
         "almacenamiento": almacenamiento(),
         "red": estado_red(),
-        "clima": clima(ajustes),
+        "clima": datos_clima,
+        "climaEstado": estado_del_clima(ajustes, datos_clima),
         "evento": proximo_evento(ajustes),
         "reproduccion": reproduccion(),
         "sistema": informacion_sistema(),
@@ -856,6 +966,7 @@ def estado_sistema(usuario: str = "", equipo: str = "",
         "preferencias": preferencias,
         "recordatorios": recordatorios(ajustes, preferencias),
         "zonaHoraria": time.tzname[0] if time.tzname else "",
+        "agendaConfigurada": bool(str((ajustes.get("agenda") or {}).get("ics") or "").strip()),
     }
 
 
@@ -929,7 +1040,11 @@ def datos_para_tema(estado: dict, ajustes: dict) -> dict:
         # Clima: sin proveedor configurado no hay tarjeta.
         "Clima": ({"temperatura": clima_datos.get("temperatura"),
                    "condicion": clima_datos.get("condicion", ""),
+                   "ciudad": clima_datos.get("ciudad", ""),
                    "pronostico": pronostico} if clima_datos else None),
+        # Por qué falta un dato: el tema muestra la tarjeta vacía con el motivo.
+        "ClimaEstado": estado.get("climaEstado") or ("ok" if clima_datos else "sin-ubicacion"),
+        "AgendaConfigurada": bool(estado.get("agendaConfigurada")),
         "Evento": ({"titulo": evento.get("titulo", ""),
                     "cuando": evento.get("cuando", "")} if evento else None),
         "Reproduccion": ({"titulo": reproduccion_datos.get("titulo", ""),

@@ -113,9 +113,9 @@
       "nombre": "Clima",
       "columna": "izquierda",
       "fuente": "open-meteo (abierto, sin clave)",
-      "requiere": "latitud y longitud en la configuración",
-      "sin_datos": "no se pinta",
-      "nota": "Se consulta con caché de 30 min; sin red se usa el último dato bueno. Sin ubicación configurada no se muestra.",
+      "requiere": "ubicación: la de la configuración o la ciudad de la zona horaria",
+      "sin_datos": "tarjeta vacía con el motivo (consultando, sin conexión o sin ubicación)",
+      "nota": "Se consulta en segundo plano con caché de 30 min; sin red se usa el último dato bueno. Nunca se inventa una temperatura.",
       "por_defecto": true
     },
     {
@@ -123,9 +123,9 @@
       "nombre": "Próximo evento",
       "columna": "izquierda",
       "fuente": "calendario .ics indicado en la configuración",
-      "requiere": "ruta a un .ics local",
-      "sin_datos": "no se pinta",
-      "nota": "Sin fichero .ics no se muestra: el login no tiene calendario de sistema.",
+      "requiere": "un .ics elegido en Configuration (se copia para el login)",
+      "sin_datos": "«Sin eventos próximos» y cómo añadir el calendario",
+      "nota": "El .ics se copia a /var/lib/dylanos/login-manager/agenda.ics: el greeter no puede leer la carpeta personal.",
       "por_defecto": true
     },
     {
@@ -134,8 +134,8 @@
       "columna": "izquierda",
       "fuente": "reproductor MPRIS activo",
       "requiere": "reproductor en ejecución",
-      "sin_datos": "no se pinta",
-      "nota": "Antes de iniciar sesión normalmente no hay reproductor: se oculta.",
+      "sin_datos": "«Nada en reproducción», barra a cero y controles atenuados",
+      "nota": "Antes de iniciar sesión normalmente no hay reproductor: la tarjeta lo dice en vez de desaparecer.",
       "por_defecto": true
     },
     {
@@ -193,9 +193,9 @@
       "nombre": "Recordatorios",
       "columna": "derecha",
       "fuente": "lista en /etc/dylanos/login-manager.json",
-      "requiere": "recordatorios guardados",
-      "sin_datos": "no se pinta",
-      "nota": "Los define la configuración del login; máximo cuatro, como el prototipo.",
+      "requiere": "recordatorios escritos en Configuration",
+      "sin_datos": "«Sin recordatorios» y dónde añadirlos",
+      "nota": "Se escriben en Configuration → Pantalla de acceso; máximo cuatro, como el prototipo.",
       "por_defecto": true
     },
     {

@@ -337,6 +337,32 @@ class Puente(QObject):
         self._host.ordenar_red(datos)
 
 
+class ClimaEnSegundoPlano(QObject):
+    """Consulta el clima fuera del hilo de la interfaz.
+
+    Una consulta a open-meteo puede tardar segundos (DNS, red que aún no
+    levantó al arrancar): hecha en el hilo de la vista retrasaba el login y lo
+    congelaba en cada refresco. Aquí se reintenta cada 2 min hasta tener dato y
+    después cada 30 min; al terminar se avisa para repintar.
+    """
+
+    actualizado = Signal()
+
+    def iniciar(self) -> None:
+        import threading
+        threading.Thread(target=self._bucle, name="clima", daemon=True).start()
+
+    def _bucle(self) -> None:
+        import time as tiempo
+        while True:
+            try:
+                ok = datos_sistema.actualizar_clima(datos_sistema.leer_ajustes())
+            except Exception:  # la red nunca debe tumbar el login
+                ok = False
+            self.actualizado.emit()
+            tiempo.sleep(1800 if ok else 120)
+
+
 class Pagina(QWebEnginePage):
     """Página del tema que reporta los errores de JavaScript a stderr.
 
@@ -387,7 +413,10 @@ class Host:
 
     def estado_sistema(self) -> dict:
         usuario = self.usuario_actual or self.usuario_predeterminado()
-        return datos_sistema.estado_sistema(usuario, self.equipo, self.capacidades)
+        # El greeter no espera a la red: el clima se consulta en segundo plano
+        # (ver `ClimaEnSegundoPlano`). La vista previa sí lo consulta en línea.
+        return datos_sistema.estado_sistema(usuario, self.equipo, self.capacidades,
+                                            consultar_red=self.previsualizar)
 
     def datos_tema(self) -> dict:
         """Lo que dibuja el tema: estado real ya resuelto y presentación."""
@@ -659,6 +688,9 @@ def main() -> int:
             "window.dylanosAccesoFallido && window.dylanosAccesoFallido("
             + json.dumps(texto, ensure_ascii=False) + ")"))
         protocolo.capacidades.connect(lambda *_: QTimer.singleShot(50, empujar_estado))
+        clima = ClimaEnSegundoPlano()
+        clima.actualizado.connect(empujar_estado, Qt.QueuedConnection)
+        clima.iniciar()
         protocolo.nombreEquipo.connect(lambda *_: QTimer.singleShot(50, empujar_estado))
 
     vista.load(QUrl.fromLocalFile(str(indice)))

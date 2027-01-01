@@ -260,10 +260,15 @@ El escritorio DylanOS ha sido modernizado con inspiración en macOS:
   (artifacts/login-manager-qa/prototipo.png). La personalización vive en una capa CSS
   inerte salvo con `data-dylanos="personalizado"`; el acento pasa por
   `--dylanos-primario(-rgb)` con el MISMO valor por defecto (#DC143C / 220,20,60).
-- **Regla de datos**: widget sin dato real se OCULTA (no se rellena). Clima → open-meteo
-  (caché 30 min, requiere lat/lon), evento → .ics local, música → MPRIS, batería →
-  /sys/class/power_supply, disco → statvfs, foto → `~/.face` publicada por el helper en
+- **Regla de datos**: nunca se inventa un valor. Las 7 tarjetas del prototipo se ven
+  siempre; sin dato muestran un estado vacío con su motivo («Sin eventos próximos»,
+  «--°» + «Consultando el clima…»…). Clima: ubicación de Configuration o ciudad de la
+  zona horaria (zone1970.tab), consultado en segundo plano (`ClimaEnSegundoPlano`).
+  Evento → .ics, música → MPRIS, batería → /sys/class/power_supply, disco → statvfs.
+  El `.ics` se copia a /var/lib/dylanos/login-manager/agenda.ics. Fotos en
   /var/lib/dylanos/login-manager/fotos. El greeter corre como `sddm` y no puede leer /home.
+- **Configuración del login**: `loadSettings` solo fusiona objetos con objetos (antes
+  listas y textos se volvían `{}` al releer y se perdían recordatorios/usuario).
 - **Atajos: máximo 4** (`MAXIMO_ATAJOS` en el tema, `maximumShortcuts()` en el servicio).
   Catálogo: `apps/dylanos-login-manager/catalog/catalogo.json` (12 atajos, 18 widgets).
 - **Variantes**: completa (7 widgets del prototipo), sencilla (3), mínima (solo reloj y

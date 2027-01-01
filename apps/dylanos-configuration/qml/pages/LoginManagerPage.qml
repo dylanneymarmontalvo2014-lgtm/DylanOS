@@ -39,6 +39,27 @@ ScrollView {
         const fija = cuentas.find(function (c) { return c.usuario === LoginManager.defaultUser })
         return fija ? etiquetaCuenta(fija) : opcionUltima
     }
+    property var recordatorios: LoginManager.reminders
+    function copiaRecordatorios() {
+        return recordatorios.map(function (r) { return { texto: r.texto, hecho: r.hecho === true } })
+    }
+    function anadirRecordatorio() {
+        const texto = campoRecordatorio.text.trim()
+        if (texto === "" || recordatorios.length >= 4) return
+        const lista = copiaRecordatorios()
+        lista.push({ texto: texto, hecho: false })
+        if (LoginManager.setReminders(lista)) campoRecordatorio.text = ""
+    }
+    function marcarRecordatorio(i, hecho) {
+        const lista = copiaRecordatorios()
+        lista[i].hecho = hecho
+        LoginManager.setReminders(lista)
+    }
+    function quitarRecordatorio(i) {
+        const lista = copiaRecordatorios()
+        lista.splice(i, 1)
+        LoginManager.setReminders(lista)
+    }
     function estadoFoto() {
         if (!propia) return "Tu cuenta no aparece en el login (no es una cuenta de usuario)"
         if (propia.fotoPendiente) return "Cambiaste tu foto, pero el login todavía no la tiene"
@@ -48,6 +69,7 @@ ScrollView {
 
     function sincronizar() {
         valores = LoginManager.settings
+        recordatorios = LoginManager.reminders
         fondoActual = LoginManager.backgroundPath
     }
     function refrescarFondos() {
@@ -451,7 +473,7 @@ ScrollView {
                     icon: "cloud-sun"
                     iconColor: Theme.accent
                     title: "Ubicación del clima"
-                    desc: "Sin coordenadas, el widget de clima no aparece. Se usa open-meteo, sin clave."
+                    desc: "Vacío: la ciudad de tu zona horaria. Se usa open-meteo, sin clave."
                     Row {
                         spacing: 8
                         TextField {
@@ -478,11 +500,21 @@ ScrollView {
                 }
                 RowItem {
                     width: parent.width
+                    icon: "cloud-sun"
+                    iconColor: Theme.accent
+                    title: "Clima automático"
+                    desc: "Sin coordenadas, consulta el clima de la ciudad de tu zona horaria. Apágalo y la tarjeta queda vacía."
+                    DToggle {
+                        on: (root.valores.clima || ({})).automatico !== false
+                        onToggled: function (v) { root.aplicar("clima.automatico", v) }
+                    }
+                }
+                RowItem {
+                    width: parent.width
                     icon: "calendar-days"
                     iconColor: Theme.accent
                     title: "Calendario (.ics)"
-                    desc: "Archivo local del que se lee el próximo evento"
-                    last: true
+                    desc: "Se copia para el login (no puede leer tu carpeta): vuelve a elegirlo cuando cambie"
                     Row {
                         spacing: 10
                         Text {
@@ -495,6 +527,61 @@ ScrollView {
                         ActionButton {
                             text: "Elegir…"
                             onClicked: selectorAgenda.open()
+                        }
+                        ActionButton {
+                            visible: ((root.valores.agenda || ({})).ics || "") !== ""
+                            text: "Quitar"
+                            onClicked: LoginManager.setCalendar("")
+                        }
+                    }
+                }
+                RowItem {
+                    width: parent.width
+                    icon: "bell"
+                    iconColor: Theme.accent
+                    title: "Recordatorios"
+                    desc: root.recordatorios.length + " de 4 · se ven en la pantalla de acceso"
+                    last: root.recordatorios.length === 0
+                    Row {
+                        spacing: 8
+                        TextField {
+                            id: campoRecordatorio
+                            width: 220
+                            placeholderText: "Nuevo recordatorio"
+                            maximumLength: 80
+                            enabled: root.recordatorios.length < 4
+                            onAccepted: root.anadirRecordatorio()
+                        }
+                        ActionButton {
+                            text: "Añadir"
+                            variant: "primary"
+                            enabled: root.recordatorios.length < 4 && campoRecordatorio.text.trim() !== ""
+                            onClicked: root.anadirRecordatorio()
+                        }
+                    }
+                }
+                Repeater {
+                    model: root.recordatorios
+                    delegate: RowItem {
+                        required property var modelData
+                        required property int index
+                        width: parent.width
+                        last: index === root.recordatorios.length - 1
+                        icon: modelData.hecho ? "circle-check-big" : "bell"
+                        iconColor: Theme.accent
+                        title: modelData.texto
+                        desc: modelData.hecho ? "Hecho" : "Pendiente"
+                        Row {
+                            spacing: 10
+                            DToggle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                on: modelData.hecho === true
+                                onToggled: function (v) { root.marcarRecordatorio(index, v) }
+                            }
+                            ActionButton {
+                                text: "Quitar"
+                                onClicked: root.quitarRecordatorio(index)
+                            }
                         }
                     }
                 }
@@ -664,7 +751,6 @@ ScrollView {
         id: selectorAgenda
         title: "Elegir el calendario (.ics)"
         nameFilters: ["Calendario (*.ics)", "Todos los archivos (*)"]
-        onAccepted: root.aplicar("agenda.ics",
-                                 selectedFile.toString().replace("file://", ""))
+        onAccepted: LoginManager.setCalendar(selectedFile.toString())
     }
 }

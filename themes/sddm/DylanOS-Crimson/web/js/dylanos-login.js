@@ -200,18 +200,42 @@
     return ultimo;
   }
 
+  /* ===== Tarjetas sin dato =====
+     Las siete tarjetas del prototipo se ven siempre (si el usuario no las
+     quitó en Configuration). Cuando el sistema no tiene el dato, la tarjeta
+     dice por qué, con el mismo estilo de texto secundario del prototipo:
+     nunca se rellena con cifras de ejemplo. */
+  const ESTILO_VACIO = 'font-size:12.5px; color:rgba(255,255,255,.55);';
+
+  function fijarTexto(id, valor) {
+    const nodo = $(id);
+    if (nodo) nodo.textContent = valor == null ? '' : String(valor);
+  }
+
   /* ===== Clima ===== */
+  const MOTIVO_CLIMA = {
+    'consultando': 'Consultando el clima…',
+    'sin-conexion': 'Sin conexión: se actualizará al volver la red',
+    'sin-ubicacion': 'Elige tu ciudad en Configuración'
+  };
+
   function pintarClima(datos) {
     const panel = $('dylanos-widget-clima');
     if (!panel) return;
+    panel.removeAttribute('data-hidden');
+    const fila = $('forecastRow');
     if (!datos || datos.temperatura === null || datos.temperatura === undefined) {
-      panel.setAttribute('data-hidden', '');
+      panel.setAttribute('data-vacio', '');
+      fijarTexto('weatherTemp', '--');
+      fijarTexto('weatherCondition', MOTIVO_CLIMA[DATOS.ClimaEstado] || MOTIVO_CLIMA['sin-ubicacion']);
+      if (fila) fila.innerHTML = '';
       return;
     }
-    panel.removeAttribute('data-hidden');
-    ponerTexto('weatherTemp', datos.temperatura);
-    ponerTexto('weatherCondition', datos.condicion || '');
-    const fila = $('forecastRow');
+    panel.removeAttribute('data-vacio');
+    fijarTexto('weatherTemp', datos.temperatura);
+    // La ciudad solo se añade si el host la manda (ubicación real); el
+    // prototipo no la trae y su dibujo no cambia.
+    fijarTexto('weatherCondition', (datos.condicion || '') + (datos.ciudad ? ' · ' + datos.ciudad : ''));
     if (fila) {
       fila.innerHTML = (datos.pronostico || []).map((d) =>
         '<div style="display:flex; flex-direction:column; align-items:center; gap:4px;">' +
@@ -226,31 +250,63 @@
   function pintarEvento(datos) {
     const panel = $('dylanos-widget-proximo-evento');
     if (!panel) return;
+    panel.removeAttribute('data-hidden');
     if (!datos || !datos.titulo) {
-      panel.setAttribute('data-hidden', '');
+      panel.setAttribute('data-vacio', '');
+      fijarTexto('eventTitle', 'Sin eventos próximos');
+      fijarTexto('eventTime', DATOS.AgendaConfigurada
+        ? 'Tu calendario no tiene nada pendiente'
+        : 'Elige tu calendario en Configuración');
       return;
     }
-    panel.removeAttribute('data-hidden');
-    ponerTexto('eventTitle', datos.titulo);
-    ponerTexto('eventTime', datos.cuando);
+    panel.removeAttribute('data-vacio');
+    fijarTexto('eventTitle', datos.titulo);
+    fijarTexto('eventTime', datos.cuando || '');
   }
 
   /* ===== En reproducción ===== */
+  function partesReproduccion(panel) {
+    const pista = panel.querySelector('div[style*="height:3px"]');
+    const tiempos = panel.querySelector('div[style*="font-size:11px"]');
+    const controles = panel.querySelector('div[style*="gap:22px"]');
+    return {
+      barra: pista ? pista.firstElementChild : null,
+      tiempos: tiempos ? tiempos.querySelectorAll('span') : [],
+      controles
+    };
+  }
+
   function pintarReproduccion(datos) {
     const panel = $('dylanos-widget-reproduccion');
     if (!panel) return;
+    panel.removeAttribute('data-hidden');
+    const partes = partesReproduccion(panel);
+    const barra = partes.barra;
+    if (barra && barra.dataset.anchoOriginal === undefined) {
+      barra.dataset.anchoOriginal = barra.style.width;
+    }
     if (!datos || !datos.titulo) {
-      panel.setAttribute('data-hidden', '');
+      // Antes de iniciar sesión no hay reproductor: se dice, no se finge.
+      panel.setAttribute('data-vacio', '');
+      fijarTexto('trackTitle', 'Nada en reproducción');
+      fijarTexto('trackArtist', 'Tu música aparece al reproducir algo');
+      if (barra) barra.style.width = '0%';
+      if (partes.tiempos.length >= 2) {
+        partes.tiempos[0].textContent = '0:00';
+        partes.tiempos[1].textContent = '0:00';
+      }
+      if (partes.controles) partes.controles.style.opacity = '0.35';
       return;
     }
-    panel.removeAttribute('data-hidden');
-    ponerTexto('trackTitle', datos.titulo);
-    ponerTexto('trackArtist', datos.artista || '');
-    const tiempos = panel.querySelectorAll('div[style*="font-size:11px"]');
-    if (tiempos.length >= 2) {
-      tiempos[0].textContent = datos.posicion || '0:00';
-      tiempos[1].textContent = datos.duracion || '0:00';
+    panel.removeAttribute('data-vacio');
+    fijarTexto('trackTitle', datos.titulo);
+    fijarTexto('trackArtist', datos.artista || '');
+    if (barra) barra.style.width = barra.dataset.anchoOriginal || '';
+    if (partes.tiempos.length >= 2) {
+      partes.tiempos[0].textContent = datos.posicion || '0:00';
+      partes.tiempos[1].textContent = datos.duracion || '0:00';
     }
+    if (partes.controles) partes.controles.style.opacity = '';
   }
 
   /* ===== Sistema (batería y almacenamiento) ===== */
@@ -320,11 +376,15 @@
     const panel = $('dylanos-widget-recordatorios');
     const contenedor = $('remindersList');
     if (!panel || !contenedor) return;
+    panel.removeAttribute('data-hidden');
     if (!Array.isArray(lista) || !lista.length) {
-      panel.setAttribute('data-hidden', '');
+      panel.setAttribute('data-vacio', '');
+      contenedor.innerHTML =
+        '<div style="font-size:13.5px; color:rgba(255,255,255,.75);">Sin recordatorios</div>' +
+        '<div style="' + ESTILO_VACIO + ' margin-top:-6px;">Añádelos en Configuración → Pantalla de acceso</div>';
       return;
     }
-    panel.removeAttribute('data-hidden');
+    panel.removeAttribute('data-vacio');
     contenedor.innerHTML = lista.map((r) => {
       const hecho = Boolean(r.hecho);
       const anillo = hecho ? 'var(--crimson)' : 'rgba(255,255,255,0.3)';

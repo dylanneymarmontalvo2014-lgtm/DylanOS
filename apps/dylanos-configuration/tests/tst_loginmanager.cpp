@@ -1,7 +1,9 @@
 #include <QDir>
 #include <QFile>
 #include <QJsonDocument>
+#include <QJsonArray>
 #include <QJsonObject>
+#include <QUrl>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -26,6 +28,10 @@ private slots:
     void everySaveCarriesTheSystemAccent();
     void accentIsNotCopiedWhenTheToggleIsOff();
     void photoInAccountsServiceReachesTheLogin();
+    void calendarIsCopiedWhereTheGreeterCanReadIt();
+    void notACalendarIsRejected();
+    void remindersAreCleanedAndCapped();
+    void listsAndTextsSurviveAReload();
 
 private:
     QJsonObject savedSettings() const;
@@ -162,6 +168,85 @@ void LoginManagerServiceTest::photoInAccountsServiceReachesTheLogin()
         QVERIFY(datos.value(QStringLiteral("fotoEnLogin")).toBool());
         QVERIFY(!datos.value(QStringLiteral("foto")).toString().isEmpty());
     }
+}
+
+void LoginManagerServiceTest::calendarIsCopiedWhereTheGreeterCanReadIt()
+{
+    // El .ics del usuario vive en su carpeta (0700): se copia a /var/lib.
+    QTemporaryDir casa;
+    const QString ics = casa.path() + QStringLiteral("/agenda.ics");
+    QFile fichero(ics);
+    QVERIFY(fichero.open(QIODevice::WriteOnly));
+    fichero.write("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:Prueba\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n");
+    fichero.close();
+
+    LoginManagerService servicio;
+    QVERIFY(servicio.setCalendar(QUrl::fromLocalFile(ics).toString()));
+    const QString copia = m_root->path() + QStringLiteral("/var/lib/dylanos/login-manager/agenda.ics");
+    QVERIFY(QFileInfo::exists(copia));
+    QVERIFY(QFileInfo(copia).permissions() & QFile::ReadOther);
+    QCOMPARE(savedSettings().value(QStringLiteral("agenda")).toObject()
+                 .value(QStringLiteral("ics")).toString(), copia);
+
+    QVERIFY(servicio.setCalendar(QString()));
+    QCOMPARE(savedSettings().value(QStringLiteral("agenda")).toObject()
+                 .value(QStringLiteral("ics")).toString(), QString());
+}
+
+void LoginManagerServiceTest::notACalendarIsRejected()
+{
+    QTemporaryDir casa;
+    const QString falso = casa.path() + QStringLiteral("/foto.ics");
+    QFile fichero(falso);
+    QVERIFY(fichero.open(QIODevice::WriteOnly));
+    fichero.write("no soy un calendario");
+    fichero.close();
+    LoginManagerService servicio;
+    QSignalSpy fallos(&servicio, &LoginManagerService::actionFailed);
+    QVERIFY(!servicio.setCalendar(falso));
+    QCOMPARE(fallos.count(), 1);
+}
+
+void LoginManagerServiceTest::remindersAreCleanedAndCapped()
+{
+    LoginManagerService servicio;
+    auto recordatorio = [](const QString &texto, bool hecho) {
+        return QVariant(QVariantMap{{QStringLiteral("texto"), texto}, {QStringLiteral("hecho"), hecho}});
+    };
+    QVERIFY(servicio.setReminders({recordatorio(QStringLiteral("  Estudiar  "), false),
+                                   recordatorio(QString(), true),
+                                   recordatorio(QStringLiteral("Entrenar"), true)}));
+    const QJsonArray guardados = savedSettings().value(QStringLiteral("recordatorios")).toArray();
+    QCOMPARE(guardados.size(), 2);
+    QCOMPARE(guardados.at(0).toObject().value(QStringLiteral("texto")).toString(), QStringLiteral("Estudiar"));
+    QVERIFY(guardados.at(1).toObject().value(QStringLiteral("hecho")).toBool());
+
+    QVariantList cinco;
+    for (int i = 0; i < 5; ++i)
+        cinco << recordatorio(QStringLiteral("R%1").arg(i), false);
+    QVERIFY(!servicio.setReminders(cinco));
+    QCOMPARE(savedSettings().value(QStringLiteral("recordatorios")).toArray().size(), 2);
+}
+
+void LoginManagerServiceTest::listsAndTextsSurviveAReload()
+{
+    const QVariant recordatorio(QVariantMap{{QStringLiteral("texto"), QStringLiteral("Entrenar")},
+                                            {QStringLiteral("hecho"), true}});
+    {
+        LoginManagerService servicio;
+        QVERIFY(servicio.setReminders({recordatorio}));
+        QVERIFY(servicio.setDefaultUser(QString()));
+    }
+    // Otra instancia relee el archivo y vuelve a guardar: nada se pierde.
+    LoginManagerService releido;
+    QCOMPARE(releido.reminders().size(), 1);
+    QCOMPARE(releido.reminders().first().toMap().value(QStringLiteral("texto")).toString(),
+             QStringLiteral("Entrenar"));
+    QVERIFY(releido.setValue(QStringLiteral("composicion.tamano_reloj"), 1.1));
+    const QJsonObject guardado = savedSettings();
+    QVERIFY(guardado.value(QStringLiteral("recordatorios")).isArray());
+    QCOMPARE(guardado.value(QStringLiteral("recordatorios")).toArray().size(), 1);
+    QVERIFY(guardado.value(QStringLiteral("usuario_predeterminado")).isString());
 }
 
 QTEST_GUILESS_MAIN(LoginManagerServiceTest)

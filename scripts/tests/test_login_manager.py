@@ -258,9 +258,20 @@ class TestDatosReales(unittest.TestCase):
             import datos_sistema
         finally:
             sys.path.pop(0)
-        estado = datos_sistema.estado_sistema()
-        # Sin ubicación configurada, no hay clima.
+        # Sin coordenadas y con el clima automático apagado no hay ubicación:
+        # no se consulta nada ni se inventa una temperatura.
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False,
+                                         encoding="utf-8") as ajustes:
+            json.dump({"clima": {"latitud": None, "longitud": None, "automatico": False}}, ajustes)
+        try:
+            with unittest.mock.patch.dict(os.environ, {"DYLANOS_LOGIN_AJUSTES": ajustes.name}), \
+                    unittest.mock.patch.object(datos_sistema, "_consultar_clima",
+                                               side_effect=AssertionError("no debe consultar")):
+                estado = datos_sistema.estado_sistema()
+        finally:
+            os.unlink(ajustes.name)
         self.assertEqual(estado.get("clima") or {}, {})
+        self.assertEqual(estado["climaEstado"], "sin-ubicacion")
         # Con batería (portátil) hay porcentaje; sin ella el dict viene vacío.
         bateria = estado.get("bateria") or {}
         if bateria:
@@ -369,6 +380,55 @@ class TestCuentaYFoto(unittest.TestCase):
         estado = datos_sistema.estado_sistema()
         for cuenta in estado["cuentas"]:
             self.assertIn("foto", cuenta)
+
+
+class TestClimaPorZonaHoraria(unittest.TestCase):
+    """Sin configurar nada, el clima usa la ciudad real de la zona horaria."""
+
+    def test_coordenadas_de_tzdata(self):
+        d = _modulo_datos()
+        self.assertEqual(d._coordenadas_iso6709("+0436-07405"), (4.6, -74.0833))
+        self.assertEqual(d._coordenadas_iso6709("+404800-0735800"), (40.8, -73.9667))
+        self.assertIsNone(d._coordenadas_iso6709("basura"))
+
+    def test_ciudad_de_la_zona(self):
+        d = _modulo_datos()
+        with tempfile.TemporaryDirectory() as carpeta:
+            tabla = Path(carpeta) / "zone1970.tab"
+            tabla.write_text("# comentario\nCO\t+0436-07405\tAmerica/Bogota\n"
+                             "AR\t-3436-05827\tAmerica/Argentina/Buenos_Aires\n", encoding="utf-8")
+            self.assertEqual(d.ubicacion_por_zona("America/Bogota", [tabla])["ciudad"], "Bogota")
+            self.assertEqual(d.ubicacion_por_zona("America/Argentina/Buenos_Aires", [tabla])["ciudad"],
+                             "Buenos Aires")
+            # UTC no es un lugar: no se inventa una ciudad.
+            self.assertEqual(d.ubicacion_por_zona("Etc/UTC", [tabla]), {})
+            self.assertEqual(d.ubicacion_por_zona("Europe/Nada", [tabla]), {})
+
+    def test_la_configuracion_manda_y_el_automatico_se_puede_apagar(self):
+        d = _modulo_datos()
+        with unittest.mock.patch.object(d, "ubicacion_por_zona",
+                                        return_value={"latitud": 1.0, "longitud": 2.0,
+                                                      "ciudad": "Zona", "automatica": True}):
+            self.assertEqual(d.ubicacion_del_clima({"clima": {"latitud": 10, "longitud": 20}})["latitud"], 10.0)
+            self.assertEqual(d.ubicacion_del_clima({})["ciudad"], "Zona")
+            self.assertEqual(d.ubicacion_del_clima({"clima": {"automatico": False}}), {})
+
+    def test_estados_de_la_tarjeta(self):
+        d = _modulo_datos()
+        ubicacion = {"latitud": 3.0, "longitud": 4.0, "ciudad": "X", "automatica": True}
+        with unittest.mock.patch.object(d, "ubicacion_del_clima", return_value=ubicacion), \
+                unittest.mock.patch.object(d, "_consultar_clima", return_value={}), \
+                unittest.mock.patch.object(d, "_guardar_cache_clima"):
+            d._CLIMA_INTENTADO.discard(d._clave(ubicacion))
+            self.assertEqual(d.estado_del_clima({}, {}), "consultando")
+            self.assertFalse(d.actualizar_clima({}))
+            self.assertEqual(d.estado_del_clima({}, {}), "sin-conexion")
+            self.assertEqual(d.estado_del_clima({}, {"temperatura": 20}), "ok")
+
+    def test_el_greeter_no_espera_a_la_red(self):
+        fuente = (ROOT / "apps/dylanos-login-manager/host/dylanos-login-greeter.py").read_text(encoding="utf-8")
+        self.assertIn("consultar_red=self.previsualizar", fuente)
+        self.assertIn("class ClimaEnSegundoPlano(QObject):", fuente)
 
 
 class TestAcento(unittest.TestCase):
@@ -846,6 +906,72 @@ class TestCambioDeCuenta(unittest.TestCase):
         self.assertEqual(r["nombre"], "Dylan Rodríguez")
         self.assertEqual(r["foto"], "")
         self.assertEqual(r["elegidos"], ["ana", "dylan"])
+
+
+@unittest.skipUnless(hay_playwright(), "Playwright/Chromium no disponible: se omiten los PNG")
+class TestTarjetasSinDatos(unittest.TestCase):
+    """Las siete tarjetas del prototipo se ven aunque el sistema no tenga el dato.
+
+    En la ISO 1.1.0 un equipo recién instalado mostraba solo Sistema,
+    Calendario y Atajos: clima, evento, música y recordatorios se ocultaban.
+    Ahora la tarjeta queda y dice por qué está vacía, sin cifras inventadas.
+    """
+
+    def _textos(self, cambios: dict) -> dict:
+        import importlib.util
+        from playwright.sync_api import sync_playwright
+
+        spec = importlib.util.spec_from_file_location("capturar", CAPTURADOR)
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+        perfil = modulo.cargar_perfil(None, None)
+        perfil["datos"].update(cambios)
+        guion = "window.__PERFIL__ = " + json.dumps(perfil, ensure_ascii=False) + ";\n" + modulo.ARRANQUE
+        with sync_playwright() as playwright:
+            navegador = playwright.chromium.launch(executable_path=modulo.chromium(playwright))
+            pagina = navegador.new_page(viewport={"width": 1440, "height": 960})
+            pagina.add_init_script(guion)
+            pagina.goto((TEMA / "index.html").as_uri())
+            pagina.wait_for_function("document.documentElement.dataset.listo === '1'",
+                                     timeout=15000)
+            textos = pagina.evaluate("""() => {
+              const ve = (id) => Boolean(document.getElementById(id).getClientRects().length);
+              const t = (id) => document.getElementById(id).textContent.trim();
+              return {
+                visibles: ['clima', 'proximo-evento', 'reproduccion', 'sistema', 'calendario',
+                           'recordatorios', 'atajos'].filter((w) => ve('dylanos-widget-' + w)),
+                temperatura: t('weatherTemp'), condicion: t('weatherCondition'),
+                pronostico: document.getElementById('forecastRow').children.length,
+                evento: t('eventTitle'), cuando: t('eventTime'),
+                pista: t('trackTitle'), recordatorios: t('remindersList'),
+              };
+            }""")
+            navegador.close()
+        return textos
+
+    def test_sin_datos_se_ven_las_siete_tarjetas(self):
+        r = self._textos({"Clima": None, "ClimaEstado": "sin-ubicacion", "Evento": None,
+                          "AgendaConfigurada": False, "Reproduccion": None, "Recordatorios": []})
+        self.assertEqual(len(r["visibles"]), 7, r["visibles"])
+        self.assertEqual(r["temperatura"], "--")
+        self.assertEqual(r["condicion"], "Elige tu ciudad en Configuración")
+        self.assertEqual(r["pronostico"], 0)
+        self.assertEqual(r["evento"], "Sin eventos próximos")
+        self.assertEqual(r["cuando"], "Elige tu calendario en Configuración")
+        self.assertEqual(r["pista"], "Nada en reproducción")
+        self.assertIn("Sin recordatorios", r["recordatorios"])
+
+    def test_el_motivo_del_clima_vacio(self):
+        self.assertEqual(self._textos({"Clima": None, "ClimaEstado": "consultando"})["condicion"],
+                         "Consultando el clima…")
+        self.assertEqual(self._textos({"Clima": None, "ClimaEstado": "sin-conexion"})["condicion"],
+                         "Sin conexión: se actualizará al volver la red")
+        self.assertEqual(self._textos({"Evento": None, "AgendaConfigurada": True})["cuando"],
+                         "Tu calendario no tiene nada pendiente")
+
+    def test_con_ciudad_se_nombra(self):
+        clima = {"temperatura": 17, "condicion": "Llovizna", "ciudad": "Bogota", "pronostico": []}
+        self.assertEqual(self._textos({"Clima": clima})["condicion"], "Llovizna · Bogota")
 
 
 class TestFidelidadYCapturas(unittest.TestCase):

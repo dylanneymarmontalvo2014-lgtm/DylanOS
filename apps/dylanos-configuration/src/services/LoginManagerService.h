@@ -29,6 +29,8 @@ class LoginManagerService : public QObject
     Q_PROPERTY(QVariantList accounts READ accounts NOTIFY accountsChanged)
     /** Cuenta fija del login; vacío = la última que inició sesión. */
     Q_PROPERTY(QString defaultUser READ defaultUser NOTIFY settingsChanged)
+    /** Recordatorios del login: [{texto, hecho}], cuatro como máximo. */
+    Q_PROPERTY(QVariantList reminders READ reminders NOTIFY settingsChanged)
 
 public:
     explicit LoginManagerService(QObject *parent = nullptr);
@@ -42,12 +44,18 @@ public:
     QString backgroundPath() const;
     QVariantList accounts() const { return m_accounts; }
     QString defaultUser() const;
+    QVariantList reminders() const;
 
     /** Cambia un valor y lo guarda. `ruta` es una clave con puntos:
      *  "apariencia.crimson_glass", "composicion.posicion_paneles"… */
     Q_INVOKABLE bool setValue(const QString &ruta, const QVariant &valor);
     /** Elige el fondo: copia el archivo al catálogo del login y lo activa. */
     Q_INVOKABLE bool setBackground(const QString &origen);
+    /** Calendario del widget «Próximo evento»: copia el .ics a una ruta que
+     *  el greeter (usuario `sddm`) puede leer y lo activa. "" lo quita. */
+    Q_INVOKABLE bool setCalendar(const QString &origen);
+    /** Recordatorios del login (cuatro como máximo, como el prototipo). */
+    Q_INVOKABLE bool setReminders(const QVariantList &lista);
     /** Widgets elegidos: los pone en la columna que declara el catálogo. */
     Q_INVOKABLE bool setWidgetEnabled(const QString &id, bool activo);
     /** Atajos elegidos. Devuelve false si ya hay cuatro (el límite real). */

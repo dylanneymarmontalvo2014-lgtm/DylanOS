@@ -53,6 +53,9 @@ const char *kTema = "/usr/share/sddm/themes/DylanOS-Crimson";
 // Donde AccountsService guarda la foto de cada cuenta. Es legible por `sddm`
 // (0755/0644), al contrario que ~/.face, que vive en una carpeta 0700.
 const char *kIconosAccounts = "/var/lib/AccountsService/icons";
+// Copia del calendario elegido: ~/ es 0700 y el greeter no podría leerlo.
+// Es 0644 a propósito: lo que contiene se muestra en la pantalla de acceso.
+const char *kAgenda = "/var/lib/dylanos/login-manager/agenda.ics";
 
 QString rutaDeTrabajo(const QString &sufijo)
 {
@@ -127,6 +130,8 @@ QVariantMap LoginManagerService::defaultSettings() const
     clima.insert(QStringLiteral("latitud"), QVariant());
     clima.insert(QStringLiteral("longitud"), QVariant());
     clima.insert(QStringLiteral("ciudad"), QString());
+    // Sin coordenadas, el login usa la ciudad de la zona horaria.
+    clima.insert(QStringLiteral("automatico"), true);
 
     QVariantMap agenda;
     agenda.insert(QStringLiteral("ics"), QString());
@@ -179,8 +184,14 @@ bool LoginManagerService::loadSettings()
     // actualización que añada claves nuevas no deja huecos.
     QVariantMap base = defaultSettings();
     const QVariantMap guardado = documento.object().toVariantMap();
+    // Solo se fusionan objetos con objetos. Antes cualquier otro valor (la
+    // lista de recordatorios, el texto de usuario_predeterminado) pasaba por
+    // toMap() y se guardaba como {}: se perdía al releer y al guardar.
+    const auto esObjeto = [](const QVariant &valor) {
+        return valor.typeId() == QMetaType::QVariantMap;
+    };
     for (auto it = guardado.constBegin(); it != guardado.constEnd(); ++it) {
-        if (it.value().toMap().isEmpty() || !base.value(it.key()).toMap().isEmpty()) {
+        if (esObjeto(it.value()) && esObjeto(base.value(it.key()))) {
             QVariantMap fusion = base.value(it.key()).toMap();
             const QVariantMap parcial = it.value().toMap();
             for (auto jt = parcial.constBegin(); jt != parcial.constEnd(); ++jt)
@@ -409,6 +420,71 @@ bool LoginManagerService::setBackground(const QString &origen)
                                            | QFile::ReadOther | QFile::WriteOwner);
     }
     return setValue(QStringLiteral("apariencia.fondo_seleccionado"), destino);
+}
+
+bool LoginManagerService::setCalendar(const QString &origen)
+{
+    if (origen.isEmpty())
+        return setValue(QStringLiteral("agenda.ics"), QString());
+    const QString ruta = origen.startsWith(QLatin1String("file:")) ? QUrl(origen).toLocalFile()
+                                                                  : origen;
+    QFile fichero(ruta);
+    if (!fichero.open(QIODevice::ReadOnly) || !fichero.read(4096).contains("BEGIN:VCALENDAR")) {
+        emit actionFailed(tr("No es un calendario .ics válido: %1").arg(ruta));
+        return false;
+    }
+    fichero.close();
+
+    const QString destino = rutaDeTrabajo(QString::fromLatin1(kAgenda));
+    QDir().mkpath(QFileInfo(destino).absolutePath());
+    QFile::remove(destino);
+    if (QFile::copy(ruta, destino)) {
+        QFile::setPermissions(destino, QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup
+                                           | QFile::ReadOther);
+    } else {
+        QProcess proceso;
+        proceso.start(QStringLiteral("pkexec"),
+                      {QStringLiteral("install"), QStringLiteral("-Dm644"), ruta, destino});
+        if (!proceso.waitForFinished(60000) || proceso.exitCode() != 0) {
+            emit actionFailed(tr("No se pudo copiar el calendario para el login"));
+            return false;
+        }
+    }
+    if (!setValue(QStringLiteral("agenda.ics"), destino))
+        return false;
+    emit actionDone(tr("Calendario copiado: vuelve a elegirlo cuando cambie"));
+    return true;
+}
+
+QVariantList LoginManagerService::reminders() const
+{
+    QVariantList lista;
+    for (const QVariant &elemento : m_settings.value(QStringLiteral("recordatorios")).toList()) {
+        const QVariantMap datos = elemento.toMap();
+        if (!datos.value(QStringLiteral("texto")).toString().isEmpty())
+            lista << datos;
+    }
+    return lista;
+}
+
+bool LoginManagerService::setReminders(const QVariantList &lista)
+{
+    QVariantList limpios;
+    for (const QVariant &elemento : lista) {
+        const QVariantMap datos = elemento.toMap();
+        const QString texto = datos.value(QStringLiteral("texto")).toString().trimmed();
+        if (texto.isEmpty())
+            continue;
+        if (limpios.size() == 4) {
+            emit actionFailed(tr("El login muestra cuatro recordatorios como máximo"));
+            return false;
+        }
+        QVariantMap limpio;
+        limpio.insert(QStringLiteral("texto"), texto.left(80));
+        limpio.insert(QStringLiteral("hecho"), datos.value(QStringLiteral("hecho")).toBool());
+        limpios << limpio;
+    }
+    return setValue(QStringLiteral("recordatorios"), limpios);
 }
 
 bool LoginManagerService::setWidgetEnabled(const QString &id, bool activo)
