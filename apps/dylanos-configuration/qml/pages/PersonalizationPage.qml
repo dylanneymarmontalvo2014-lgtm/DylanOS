@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Dialogs
 import org.dylanos.configuration
 
 // Personalización: apariencia, fondo de pantalla y escritorio.
@@ -23,6 +24,13 @@ ScrollView {
         glassOn = CrimsonGlass.settings.enabled
     }
     Component.onCompleted: Qt.callLater(refresh)
+
+    function aplicarFondo(ruta, nombre) {
+        if (System.applyWallpaper(ruta)) {
+            walls = System.wallpapers()
+            toast.show("Fondo aplicado: " + nombre)
+        }
+    }
     Connections {
         target: System
         function onIconThemeChanged() { root.iconThemeList = System.iconThemes() }
@@ -306,7 +314,33 @@ ScrollView {
             width: parent.width
             spacing: 16
 
-            Text { text: "Galería"; font.pixelSize: 18; color: Theme.c.text }
+            Item {
+                width: parent.width
+                height: 36
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Galería"
+                    font.pixelSize: 18
+                    color: Theme.c.text
+                }
+                ActionButton {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Elegir imagen…"
+                    icon: "image"
+                    variant: "primary"
+                    onClicked: selectorFondo.open()
+                }
+            }
+
+            Text {
+                visible: root.walls.length === 0
+                width: parent.width
+                wrapMode: Text.WordWrap
+                text: "No se encontraron fondos en /usr/share/wallpapers ni en ~/.local/share/wallpapers. Usa «Elegir imagen…» para aplicar una imagen propia."
+                font.pixelSize: 14
+                color: Theme.c.textDim
+            }
 
             Flow {
                 width: parent.width
@@ -319,39 +353,51 @@ ScrollView {
                         height: 150
                         radius: Theme.radiusCard
                         color: Theme.c.surface
-                        border.width: 1.5
-                        border.color: Theme.c.border
+                        border.width: modelData.current ? 3 : 1.5
+                        border.color: modelData.current ? Theme.accent : Theme.c.border
                         clip: true
 
                         Image {
                             anchors.fill: parent
-                            source: modelData.path
+                            anchors.margins: parent.border.width
+                            // Ruta con esquema file://: una ruta sin esquema se
+                            // resolvería contra qrc:/ y la vista previa saldría vacía.
+                            source: modelData.url
+                            sourceSize.width: 480
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                         }
                         Rectangle {
                             anchors.bottom: parent.bottom
-                            width: parent.width
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.margins: parent.border.width
                             height: 36
                             color: Qt.rgba(0, 0, 0, 0.55)
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
                                 anchors.left: parent.left
                                 anchors.leftMargin: 12
-                                width: parent.width - 24
+                                width: parent.width - 48
                                 text: modelData.name
                                 font.pixelSize: 14
                                 color: "#ffffff"
                                 elide: Text.ElideRight
                             }
+                            LucideIcon {
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.right: parent.right
+                                anchors.rightMargin: 10
+                                visible: modelData.current
+                                name: "check"
+                                color: "#ffffff"
+                                size: 18
+                            }
                         }
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                if (System.applyWallpaper(modelData.path))
-                                    toast.show("Fondo aplicado: " + modelData.name)
-                            }
+                            onClicked: root.aplicarFondo(modelData.path, modelData.name)
                         }
                     }
                 }
@@ -404,6 +450,13 @@ ScrollView {
                 }
             }
         }
+    }
+
+    FileDialog {
+        id: selectorFondo
+        title: "Elegir fondo de pantalla"
+        nameFilters: ["Imágenes (*.png *.jpg *.jpeg *.webp)"]
+        onAccepted: root.aplicarFondo(selectedFile.toString(), "imagen propia")
     }
 
     Toast {

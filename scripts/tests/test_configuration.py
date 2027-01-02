@@ -288,6 +288,21 @@ class TestDylanOSConfiguration(unittest.TestCase):
         self.assertIn("m_watcher.files().contains(path)", cpp)
         self.assertIn("m_watcher.addPath(path)", cpp)
 
+    def test_galeria_de_fondos_encuentra_y_aplica_fondos_reales(self):
+        cpp = (APP / "src/services/SystemService.cpp").read_text(encoding="utf-8")
+        page = (APP / "qml/pages/PersonalizationPage.qml").read_text(encoding="utf-8")
+        # Los fondos de DylanOS son imágenes sueltas en /usr/share/wallpapers/DylanOS,
+        # no un paquete con contents/images: la galería debe listarlas.
+        self.assertIn("isWallpaperImage(image)", cpp)
+        self.assertIn('"/contents/images"', cpp)
+        # Vista previa con URL file://: una ruta sin esquema se resuelve contra qrc:/.
+        self.assertIn("QUrl::fromLocalFile(path)", cpp)
+        self.assertIn("source: modelData.url", page)
+        self.assertNotIn("source: modelData.path", page)
+        # Se marca el fondo actual y se puede elegir una imagen propia.
+        self.assertIn("modelData.current", page)
+        self.assertIn("selectorFondo.open()", page)
+
     def test_selector_nativo_de_iconos(self):
         # El selector de tema de iconos es nativo (no atajo al KCM externo),
         # lista los temas instalados y aplica vía kdeglobals [Icons] Theme.

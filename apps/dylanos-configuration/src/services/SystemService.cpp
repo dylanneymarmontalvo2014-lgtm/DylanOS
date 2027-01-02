@@ -8,6 +8,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QFileSystemWatcher>
+#include <QImageReader>
 #include <QProcess>
 #include <QRegularExpression>
 #include <QSet>
@@ -642,24 +643,72 @@ bool SystemService::applyColorScheme(const QString &name)
     return true;
 }
 
+// Imagen representativa de un paquete de fondos de KDE (contents/images/):
+// la de 1920x1080 si existe; si no, la más grande.
 QString SystemService::resolveWallpaperImage(const QString &dir) const
 {
-    QDir base(dir);
-    const QStringList patterns = {QStringLiteral("contents/images/*dark*"),
-                                  QStringLiteral("contents/images/*Dark*"),
-                                  QStringLiteral("contents/images/1280x720.png"),
-                                  QStringLiteral("contents/images/1920x1080.png"),
-                                  QStringLiteral("contents/images/*")};
-    for (const QString &pattern : patterns) {
-        const QStringList matches = base.entryList(QStringList() << pattern.split(QLatin1Char('/')).value(1),
-                                                   QDir::Files, QDir::Name);
-        const QString sub = pattern.section(QLatin1Char('/'), 0, 1);
-        for (const QString &m : matches) {
-            const QString candidate = base.filePath(sub + QLatin1Char('/') + m);
-            if (QFileInfo(candidate).suffix().toLower() == QStringLiteral("png")
-                || QFileInfo(candidate).suffix().toLower() == QStringLiteral("jpg"))
-                return candidate;
+    const QDir images(dir + QStringLiteral("/contents/images"));
+    const QStringList files = images.entryList({QStringLiteral("*.png"), QStringLiteral("*.jpg"),
+                                                QStringLiteral("*.jpeg"), QStringLiteral("*.webp")},
+                                               QDir::Files, QDir::Name);
+    QString best;
+    qint64 bestArea = -1;
+    for (const QString &f : files) {
+        const QString path = images.filePath(f);
+        if (QFileInfo(f).completeBaseName() == QStringLiteral("1920x1080"))
+            return path;
+        const QSize size = QImageReader(path).size();
+        const qint64 area = qint64(size.width()) * size.height();
+        if (area > bestArea) {
+            bestArea = area;
+            best = path;
         }
+    }
+    return best;
+}
+
+// Los fondos pueden venir como paquete de KDE (carpeta con contents/images)
+// o como imágenes sueltas dentro de una carpeta (así instala DylanOS los
+// suyos en /usr/share/wallpapers/DylanOS). Se descartan las imágenes pequeñas:
+// son fondos de la pantalla de bloqueo o de acceso, no de escritorio.
+static bool isWallpaperImage(const QFileInfo &info)
+{
+    static const QStringList exts{QStringLiteral("png"), QStringLiteral("jpg"), QStringLiteral("jpeg"),
+                                  QStringLiteral("webp")};
+    if (!info.isFile() || !exts.contains(info.suffix().toLower()))
+        return false;
+    const QSize size = QImageReader(info.filePath()).size();
+    return size.isValid() && size.width() >= 1024 && size.height() >= 576;
+}
+
+static QString wallpaperDisplayName(QString name)
+{
+    name.replace(QLatin1Char('-'), QLatin1Char(' '));
+    name.replace(QLatin1Char('_'), QLatin1Char(' '));
+    return name;
+}
+
+QString SystemService::currentWallpaper() const
+{
+    QFile file(configPath(QStringLiteral("plasma-org.kde.plasma.desktop-appletsrc")));
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+        return QString();
+    bool inWallpaper = false;
+    while (!file.atEnd()) {
+        const QString line = QString::fromUtf8(file.readLine()).trimmed();
+        if (line.startsWith(QLatin1Char('['))) {
+            inWallpaper = line.contains(QStringLiteral("[Wallpaper][org.kde.image][General]"));
+            continue;
+        }
+        if (!inWallpaper || !line.startsWith(QStringLiteral("Image=")))
+            continue;
+        QString value = line.mid(6).trimmed();
+        if (value.startsWith(QStringLiteral("file://")))
+            value = QUrl(value).toLocalFile();
+        if (QFileInfo(value).isDir())
+            value = resolveWallpaperImage(value);
+        if (!value.isEmpty())
+            return value;
     }
     return QString();
 }
@@ -667,32 +716,72 @@ QString SystemService::resolveWallpaperImage(const QString &dir) const
 QVariantList SystemService::wallpapers()
 {
     QVariantList result;
-    QStringList dirs{QStringLiteral("/usr/share/wallpapers"),
-                     QDir::homePath() + QStringLiteral("/.local/share/wallpapers")};
+    const QString current = currentWallpaper();
+    QSet<QString> seen;
+    // path = imagen de la vista previa; target = lo que recibe Plasma (la
+    // carpeta en los paquetes, para que elija resolución y variante oscura).
+    auto add = [&](const QString &name, const QString &path, const QString &target) {
+        const QString canonical = QFileInfo(path).canonicalFilePath();
+        if (canonical.isEmpty() || seen.contains(canonical))
+            return;
+        seen.insert(canonical);
+        QVariantMap wp;
+        wp.insert(QStringLiteral("name"), wallpaperDisplayName(name));
+        wp.insert(QStringLiteral("path"), target);
+        // Las vistas previas necesitan una URL file://: una ruta sin esquema
+        // se resolvería contra qrc:/ (donde vive la interfaz) y no cargaría.
+        wp.insert(QStringLiteral("url"), QUrl::fromLocalFile(path).toString());
+        wp.insert(QStringLiteral("current"),
+                  !current.isEmpty() && QFileInfo(current).canonicalFilePath() == canonical);
+        // Los fondos de DylanOS aparecen primero en la galería.
+        wp.insert(QStringLiteral("dylanos"), path.contains(QStringLiteral("/DylanOS")));
+        result.append(wp);
+    };
+
+    const QStringList dirs{QStringLiteral("/usr/share/wallpapers"),
+                           QDir::homePath() + QStringLiteral("/.local/share/wallpapers")};
     for (const QString &dir : dirs) {
         const QDir d(dir);
         if (!d.exists())
             continue;
-        for (const QString &entry : d.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
-            const QString path = resolveWallpaperImage(dir + QLatin1Char('/') + entry);
-            if (path.isEmpty())
+        for (const QFileInfo &entry : d.entryInfoList(QDir::Dirs | QDir::Files | QDir::NoDotAndDotDot, QDir::Name)) {
+            if (entry.isFile()) {
+                if (isWallpaperImage(entry))
+                    add(entry.completeBaseName(), entry.filePath(), entry.filePath());
                 continue;
-            QVariantMap wp;
-            wp.insert(QStringLiteral("name"), entry);
-            wp.insert(QStringLiteral("path"), path);
-            // Los fondos de DylanOS aparecen primero en la galería.
-            wp.insert(QStringLiteral("dylanos"), entry.startsWith(QLatin1String("DylanOS")));
-            result.append(wp);
+            }
+            if (QFileInfo::exists(entry.filePath() + QStringLiteral("/contents/images"))) {
+                const QString path = resolveWallpaperImage(entry.filePath());
+                if (!path.isEmpty())
+                    add(entry.fileName(), path, entry.filePath());
+                continue;
+            }
+            const QDir folder(entry.filePath());
+            for (const QFileInfo &image : folder.entryInfoList(QDir::Files, QDir::Name)) {
+                if (isWallpaperImage(image))
+                    add(image.completeBaseName(), image.filePath(), image.filePath());
+            }
         }
     }
+    // Un fondo propio elegido desde el selector también se muestra.
+    if (!current.isEmpty() && QFileInfo(current).isFile())
+        add(QFileInfo(current).completeBaseName(), current, current);
+
     std::stable_sort(result.begin(), result.end(), [](const QVariant &a, const QVariant &b) {
         return a.toMap().value("dylanos").toBool() && !b.toMap().value("dylanos").toBool();
     });
     return result;
 }
 
-bool SystemService::applyWallpaper(const QString &path)
+bool SystemService::applyWallpaper(const QString &pathOrUrl)
 {
+    const QString path = pathOrUrl.startsWith(QStringLiteral("file:")) ? QUrl(pathOrUrl).toLocalFile() : pathOrUrl;
+    const QFileInfo info(path);
+    if (path.isEmpty() || !info.exists() || !info.isReadable()) {
+        m_lastError = QStringLiteral("No se puede leer la imagen %1").arg(path);
+        emit actionFailed(m_lastError);
+        return false;
+    }
     if (!has(QStringLiteral("plasma-apply-wallpaperimage"))) {
         m_lastError = QStringLiteral("plasma-apply-wallpaperimage no está disponible");
         emit actionFailed(m_lastError);

@@ -59,7 +59,8 @@ public:
     Q_INVOKABLE QVariantList colorSchemes();
     Q_INVOKABLE bool applyColorScheme(const QString &name);
     Q_INVOKABLE QVariantList wallpapers();
-    Q_INVOKABLE bool applyWallpaper(const QString &path);
+    Q_INVOKABLE bool applyWallpaper(const QString &pathOrUrl);
+    Q_INVOKABLE QString currentWallpaper() const;
     Q_INVOKABLE void applyCursor(const QString &theme);
 
     // Tema de iconos (kdeglobals [Icons] Theme).
